@@ -1,0 +1,253 @@
+/* Icons, drawn with Font Awesome Free solid as in My Intellego.
+
+   Views, and the categories and goals people have saved, name their
+   icons the Bootstrap Icons way ("bi-basket"). Each name in use is
+   drawn here with the matching Font Awesome glyph; a name not listed,
+   such as the Google or GitHub mark, falls back to Bootstrap Icons. */
+
+.bi-airplane::before,
+.bi-alarm::before,
+.bi-archive::before,
+.bi-arrow-counterclockwise::before,
+.bi-arrow-down-left::before,
+.bi-arrow-down-short::before,
+.bi-arrow-left-right::before,
+.bi-arrow-repeat::before,
+.bi-arrow-right::before,
+.bi-arrow-up-right::before,
+.bi-arrow-up-short::before,
+.bi-bag::before,
+.bi-bag-heart::before,
+.bi-bank::before,
+.bi-bar-chart::before,
+.bi-bar-chart-line::before,
+.bi-basket::before,
+.bi-bell::before,
+.bi-book::before,
+.bi-box-arrow-in-down-left::before,
+.bi-box-arrow-right::before,
+.bi-box-arrow-up::before,
+.bi-box-arrow-up-right::before,
+.bi-box-seam::before,
+.bi-briefcase::before,
+.bi-bus-front::before,
+.bi-calendar-check::before,
+.bi-calendar-day::before,
+.bi-capsule::before,
+.bi-car-front::before,
+.bi-cart::before,
+.bi-cash-coin::before,
+.bi-cash-stack::before,
+.bi-check-circle::before,
+.bi-check2::before,
+.bi-check2-circle::before,
+.bi-chevron-down::before,
+.bi-chevron-left::before,
+.bi-chevron-right::before,
+.bi-controller::before,
+.bi-credit-card::before,
+.bi-cup-hot::before,
+.bi-currency-exchange::before,
+.bi-dash::before,
+.bi-dash-circle::before,
+.bi-dash-lg::before,
+.bi-database::before,
+.bi-download::before,
+.bi-droplet::before,
+.bi-envelope::before,
+.bi-exclamation-octagon::before,
+.bi-exclamation-octagon-fill::before,
+.bi-exclamation-triangle::before,
+.bi-exclamation-triangle-fill::before,
+.bi-eye::before,
+.bi-eye-slash::before,
+.bi-filetype-csv::before,
+.bi-filetype-pdf::before,
+.bi-film::before,
+.bi-flag::before,
+.bi-fuel-pump::before,
+.bi-funnel::before,
+.bi-gear::before,
+.bi-gift::before,
+.bi-graph-up-arrow::before,
+.bi-hash::before,
+.bi-heart::before,
+.bi-heart-pulse::before,
+.bi-hourglass-bottom::before,
+.bi-hourglass-split::before,
+.bi-house::before,
+.bi-house-door::before,
+.bi-house-heart::before,
+.bi-info-circle::before,
+.bi-key::before,
+.bi-laptop::before,
+.bi-lightning-charge::before,
+.bi-link-45deg::before,
+.bi-list::before,
+.bi-list-check::before,
+.bi-list-ul::before,
+.bi-lock::before,
+.bi-moon::before,
+.bi-mortarboard::before,
+.bi-music-note::before,
+.bi-paperclip::before,
+.bi-paw::before,
+.bi-pencil::before,
+.bi-people::before,
+.bi-percent::before,
+.bi-person::before,
+.bi-person-circle::before,
+.bi-person-down::before,
+.bi-phone::before,
+.bi-pie-chart::before,
+.bi-piggy-bank::before,
+.bi-plus-circle::before,
+.bi-plus-lg::before,
+.bi-receipt::before,
+.bi-rocket-takeoff::before,
+.bi-safe2::before,
+.bi-scissors::before,
+.bi-search::before,
+.bi-shield-check::before,
+.bi-shield-lock::before,
+.bi-shop::before,
+.bi-signpost-split::before,
+.bi-skip-forward::before,
+.bi-sliders::before,
+.bi-speedometer::before,
+.bi-speedometer2::before,
+.bi-sun::before,
+.bi-tag::before,
+.bi-tags::before,
+.bi-three-dots::before,
+.bi-tools::before,
+.bi-trash3::before,
+.bi-wallet2::before,
+.bi-water::before,
+.bi-wifi::before,
+.bi-x-lg::before {
+    font-family: "Font Awesome 6 Free" !important;
+    font-weight: 900 !important;
+}
+
+.bi-airplane::before { content: "\f072"; }
+.bi-alarm::before { content: "\f017"; }
+.bi-archive::before { content: "\f187"; }
+.bi-arrow-counterclockwise::before { content: "\f2ea"; }
+.bi-arrow-down-left::before { content: "\f063"; }
+.bi-arrow-down-short::before { content: "\f063"; }
+.bi-arrow-left-right::before { content: "\f362"; }
+.bi-arrow-repeat::before { content: "\f021"; }
+.bi-arrow-right::before { content: "\f061"; }
+.bi-arrow-up-right::before { content: "\f062"; }
+.bi-arrow-up-short::before { content: "\f062"; }
+.bi-bag::before { content: "\f290"; }
+.bi-bag-heart::before { content: "\f290"; }
+.bi-bank::before { content: "\f19c"; }
+.bi-bar-chart::before { content: "\e0e3"; }
+.bi-bar-chart-line::before { content: "\e0e3"; }
+.bi-basket::before { content: "\f291"; }
+.bi-bell::before { content: "\f0f3"; }
+.bi-book::before { content: "\f02d"; }
+.bi-box-arrow-in-down-left::before { content: "\f090"; }
+.bi-box-arrow-right::before { content: "\f08b"; }
+.bi-box-arrow-up::before { content: "\f49e"; }
+.bi-box-arrow-up-right::before { content: "\f08e"; }
+.bi-box-seam::before { content: "\f466"; }
+.bi-briefcase::before { content: "\f0b1"; }
+.bi-bus-front::before { content: "\f207"; }
+.bi-calendar-check::before { content: "\f274"; }
+.bi-calendar-day::before { content: "\f783"; }
+.bi-capsule::before { content: "\f46b"; }
+.bi-car-front::before { content: "\f1b9"; }
+.bi-cart::before { content: "\f07a"; }
+.bi-cash-coin::before { content: "\f4c0"; }
+.bi-cash-stack::before { content: "\e1f3"; }
+.bi-check-circle::before { content: "\f058"; }
+.bi-check2::before { content: "\f00c"; }
+.bi-check2-circle::before { content: "\f058"; }
+.bi-chevron-down::before { content: "\f078"; }
+.bi-chevron-left::before { content: "\f053"; }
+.bi-chevron-right::before { content: "\f054"; }
+.bi-controller::before { content: "\f11b"; }
+.bi-credit-card::before { content: "\f09d"; }
+.bi-cup-hot::before { content: "\f7b6"; }
+.bi-currency-exchange::before { content: "\e528"; }
+.bi-dash::before { content: "\f068"; }
+.bi-dash-circle::before { content: "\f056"; }
+.bi-dash-lg::before { content: "\f068"; }
+.bi-database::before { content: "\f1c0"; }
+.bi-download::before { content: "\f019"; }
+.bi-droplet::before { content: "\f043"; }
+.bi-envelope::before { content: "\f0e0"; }
+.bi-exclamation-octagon::before { content: "\f06a"; }
+.bi-exclamation-octagon-fill::before { content: "\f06a"; }
+.bi-exclamation-triangle::before { content: "\f071"; }
+.bi-exclamation-triangle-fill::before { content: "\f071"; }
+.bi-eye::before { content: "\f06e"; }
+.bi-eye-slash::before { content: "\f070"; }
+.bi-filetype-csv::before { content: "\f6dd"; }
+.bi-filetype-pdf::before { content: "\f1c1"; }
+.bi-film::before { content: "\f008"; }
+.bi-flag::before { content: "\f024"; }
+.bi-fuel-pump::before { content: "\f52f"; }
+.bi-funnel::before { content: "\f0b0"; }
+.bi-gear::before { content: "\f013"; }
+.bi-gift::before { content: "\f06b"; }
+.bi-graph-up-arrow::before { content: "\e098"; }
+.bi-hash::before { content: "\23"; }
+.bi-heart::before { content: "\f004"; }
+.bi-heart-pulse::before { content: "\f21e"; }
+.bi-hourglass-bottom::before { content: "\f253"; }
+.bi-hourglass-split::before { content: "\f252"; }
+.bi-house::before { content: "\f015"; }
+.bi-house-door::before { content: "\f015"; }
+.bi-house-heart::before { content: "\e3af"; }
+.bi-info-circle::before { content: "\f05a"; }
+.bi-key::before { content: "\f084"; }
+.bi-laptop::before { content: "\f109"; }
+.bi-lightning-charge::before { content: "\f0e7"; }
+.bi-link-45deg::before { content: "\f0c1"; }
+.bi-list::before { content: "\f0c9"; }
+.bi-list-check::before { content: "\f0ae"; }
+.bi-list-ul::before { content: "\f0ca"; }
+.bi-lock::before { content: "\f023"; }
+.bi-moon::before { content: "\f186"; }
+.bi-mortarboard::before { content: "\f19d"; }
+.bi-music-note::before { content: "\f001"; }
+.bi-paperclip::before { content: "\f0c6"; }
+.bi-paw::before { content: "\f1b0"; }
+.bi-pencil::before { content: "\f304"; }
+.bi-people::before { content: "\f500"; }
+.bi-percent::before { content: "\25"; }
+.bi-person::before { content: "\f007"; }
+.bi-person-circle::before { content: "\f2bd"; }
+.bi-person-down::before { content: "\f503"; }
+.bi-phone::before { content: "\f3cf"; }
+.bi-pie-chart::before { content: "\f200"; }
+.bi-piggy-bank::before { content: "\f4d3"; }
+.bi-plus-circle::before { content: "\f055"; }
+.bi-plus-lg::before { content: "\2b"; }
+.bi-receipt::before { content: "\f543"; }
+.bi-rocket-takeoff::before { content: "\f135"; }
+.bi-safe2::before { content: "\e2c5"; }
+.bi-scissors::before { content: "\f0c4"; }
+.bi-search::before { content: "\f002"; }
+.bi-shield-check::before { content: "\f3ed"; }
+.bi-shield-lock::before { content: "\f505"; }
+.bi-shop::before { content: "\f54e"; }
+.bi-signpost-split::before { content: "\f277"; }
+.bi-skip-forward::before { content: "\f051"; }
+.bi-sliders::before { content: "\f1de"; }
+.bi-speedometer::before { content: "\f625"; }
+.bi-speedometer2::before { content: "\f015"; }
+.bi-sun::before { content: "\f185"; }
+.bi-tag::before { content: "\f02b"; }
+.bi-tags::before { content: "\f02c"; }
+.bi-three-dots::before { content: "\f141"; }
+.bi-tools::before { content: "\f7d9"; }
+.bi-trash3::before { content: "\f2ed"; }
+.bi-wallet2::before { content: "\f555"; }
+.bi-water::before { content: "\f773"; }
+.bi-wifi::before { content: "\f1eb"; }
+.bi-x-lg::before { content: "\f00d"; }

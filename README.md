@@ -3,8 +3,7 @@
 A personal finance web app: accounts, income, expenses, transfers,
 budgets, savings goals, debts, bills, assets and reports, in every
 currency you use. ASP.NET Core MVC on .NET 10 with ASP.NET Identity and
-EF Core on PostgreSQL (Neon), hosted on Render — set up the same way as My
-Intellego (`HrPortal`).
+EF Core on Microsoft SQL Server.
 
 The architecture, schema and money rules are in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -34,22 +33,18 @@ The architecture, schema and money rules are in
 
 ## First run on a new machine
 
-You need the .NET 10 SDK and PostgreSQL 16 or later, with a login that
-may create databases. Create one once, as the `postgres` superuser:
-
-```sql
-CREATE ROLE myfinances_dev LOGIN CREATEDB PASSWORD 'choose-a-password';
-```
-
-(On the original development machine the existing `hrportal_dev` login
-is used instead; any login with `CREATEDB` works.)
-
-Put the connection string in user secrets, which live outside the
-repository — a password must never go in `appsettings.json`:
+You need the .NET 10 SDK and SQL Server (Developer, Express or LocalDB),
+with a login that may create databases. Put the connection string in
+user secrets, which live outside the repository — a password must never
+go in `appsettings.json`:
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=MyFinances;Username=myfinances_dev;Password=choose-a-password" --project MyFinances/MyFinances.csproj
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=MyFinances;Trusted_Connection=True;TrustServerCertificate=True" --project MyFinances/MyFinances.csproj
 ```
+
+That uses Windows sign-in on the default instance. For LocalDB use
+`Server=(localdb)\MSSQLLocalDB`; for a SQL login replace
+`Trusted_Connection=True` with `User Id=...;Password=...`.
 
 Run it:
 
@@ -65,11 +60,10 @@ pick.
 
 ### If the database will not open
 
-The startup log names the database and host it tried. Check that
-PostgreSQL is running, that the login exists and has `CREATEDB`, and
-that the password matches. `ConnectionStrings__DefaultConnection` as an
-environment variable works in place of user secrets, and so does a
-`postgres://user:password@host:5432/database` address in `DATABASE_URL`.
+The startup log names the database and server it tried. Check that SQL
+Server is running and that the login in the connection string can reach
+it and, locally, create databases. `ConnectionStrings__DefaultConnection`
+as an environment variable works in place of user secrets.
 
 ## Tests
 
@@ -96,27 +90,28 @@ dotnet ef migrations add <Name> --project MyFinances/MyFinances.csproj
 
 The migration is applied automatically the next time the app starts.
 
-## Hosting: Render + Neon
+## Hosting: Render + SQL Server
 
-Both are free and need no card:
-
-- **[Neon](https://neon.tech)** holds the PostgreSQL database. Its free
-  plan does not expire; the database pauses after five idle minutes and
-  wakes on the next request in about a second. It holds 0.5 GB.
 - **Render** runs the app from the [`Dockerfile`](Dockerfile), as
   described in [`render.yaml`](render.yaml). The free web service sleeps
   after 15 minutes without visits; the next visit takes about a minute.
+- **SQL Server** must be hosted elsewhere, since Render does not offer
+  it, and be reachable from Render over an encrypted connection.
 
 Setting it up once:
 
-1. In Neon, create a project in **AWS Europe (Frankfurt)**, next to
-   Render's Frankfurt region. On the project dashboard choose
-   **Connect**, turn **Connection pooling off** (the app pools its own
-   connections and runs migrations), and copy the connection string,
-   `postgresql://…?sslmode=require…`.
-2. In Render choose **New → Blueprint**, pick this repository, and paste
-   that string as `DATABASE_URL` when asked. Every push to `master`
-   redeploys; the first start creates all the tables.
+1. On the SQL Server, create an empty `MyFinances` database and a SQL
+   login that owns it (the app creates and migrates its own tables).
+2. In the Render service's **Environment** tab, set
+   `ConnectionStrings__DefaultConnection` to
+   `Server=tcp:<host>,1433;Database=MyFinances;User Id=<login>;Password=<password>;Encrypt=True`.
+   Every push to `master` redeploys; the first start creates all the
+   tables.
+
+> **Moving from Neon.** The app no longer reads `DATABASE_URL` or
+> PostgreSQL. Records in the old Neon database are not copied across;
+> do not push this to `master` until the SQL Server is ready and any
+> live records have been moved.
 
 The sign-in keys are kept in the database, so restarts do not sign
 anyone out. Render ends HTTPS at its proxy; the blueprint sets
@@ -182,17 +177,14 @@ the provider under *My profile → External logins*.
 
 ## Backups and recovery
 
-- **Database.** Neon can restore the database to an earlier moment
-  within its history window (short on the free plan) from the project's
-  **Restore** page. For
-  your own copy, take one from any machine with the PostgreSQL client:
+- **Database.** Take a full backup on the SQL Server:
 
-  ```bash
-  pg_dump --format=custom --no-owner --file=myfinances.dump "<Neon connection string>"
+  ```sql
+  BACKUP DATABASE MyFinances TO DISK = N'MyFinances.bak' WITH INIT, CHECKSUM;
   ```
 
-  and restore into an empty database with
-  `pg_restore --no-owner --dbname="<database URL>" myfinances.dump`.
+  or, where the host gives no access to its disk, export a `.bacpac`
+  with `sqlpackage /Action:Export`.
 - **Files.** Receipts live under `App_Data/receipts`. On the free plan
   that folder is wiped on every restart; with a disk, Render snapshots
   it daily.

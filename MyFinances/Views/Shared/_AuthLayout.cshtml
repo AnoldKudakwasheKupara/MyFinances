@@ -9,6 +9,10 @@
     <link rel="stylesheet" href="~/fonts/montserrat/montserrat.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/lib/fontawesome/css/solid.min.css" />
+    <link rel="stylesheet" href="~/css/icons.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app-core.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app-shell.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
 </head>
 <body class="auth-body">
@@ -18,21 +22,16 @@
         <aside class="auth-feature">
 
             <svg class="auth-feature-art" viewBox="0 0 600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-                <rect class="art-bar" x="60" y="620" width="46" height="280" rx="8" />
-                <rect class="art-bar" x="130" y="560" width="46" height="340" rx="8" />
-                <rect class="art-bar" x="200" y="600" width="46" height="300" rx="8" />
-                <rect class="art-bar" x="270" y="500" width="46" height="400" rx="8" />
-                <rect class="art-bar" x="340" y="450" width="46" height="450" rx="8" />
-                <rect class="art-bar" x="410" y="380" width="46" height="520" rx="8" />
-                <rect class="art-bar" x="480" y="330" width="46" height="570" rx="8" />
-                <path class="art-fill" d="M0 700 C 120 640, 200 690, 300 560 S 470 420, 600 300 L 600 900 L 0 900 Z" />
-                <path class="art-line" d="M0 700 C 120 640, 200 690, 300 560 S 470 420, 600 300" />
+                <circle cx="520" cy="110" r="300" class="art-wash" />
+                <circle cx="250" cy="820" r="340" class="art-wash" />
+                <path d="M600 0 C 430 250, 470 520, 300 900" class="art-thread" />
+                <path d="M600 120 C 400 330, 460 600, 250 900" class="art-thread is-faint" />
             </svg>
 
             <div class="auth-feature-inner">
 
                 <div class="auth-feature-brand">
-                    <span class="brand-mark" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+                    <i class="bi bi-wallet2" aria-hidden="true"></i>
                     <span class="brand-text">
                         <span class="brand-name">MyFinances</span>
                         <span class="brand-sub">Personal finance</span>
@@ -73,6 +72,11 @@
                     </li>
                 </ul>
 
+                <div class="auth-feature-foot">
+                    <span class="auth-feature-name">MyFinances</span>
+                    <span class="auth-feature-tagline">Track &nbsp;|&nbsp; Plan &nbsp;|&nbsp; Grow</span>
+                </div>
+
             </div>
 
         </aside>
@@ -82,7 +86,7 @@
             <div class="auth-card">
 
                 <div class="auth-brand">
-                    <span class="brand-mark" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+                    <i class="bi bi-wallet2" aria-hidden="true"></i>
                     MyFinances
                 </div>
 

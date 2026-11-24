@@ -5,12 +5,12 @@ using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using MyFinances.Data;
 using MyFinances.Security;
 using MyFinances.Services;
-using Npgsql;
 using System.Globalization;
 using System.IO.Compression;
 
@@ -22,25 +22,21 @@ var builder = WebApplication.CreateBuilder(args);
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var connectionString =
-    builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? PostgresUrl.ToConnectionString(
-        builder.Configuration["DATABASE_URL"]);
+    builder.Configuration.GetConnectionString("DefaultConnection");
 
 if (string.IsNullOrWhiteSpace(connectionString))
 {
     throw new InvalidOperationException(
-        "No database was configured. Set a PostgreSQL connection " +
-        "string in user secrets (dotnet user-secrets set " +
-        "\"ConnectionStrings:DefaultConnection\" \"Host=...;" +
-        "Database=...;Username=...;Password=...\"), in the " +
-        "ConnectionStrings__DefaultConnection environment variable, " +
-        "or as a postgres:// address in DATABASE_URL.");
+        "No database was configured. Set a SQL Server connection " +
+        "string as ConnectionStrings:DefaultConnection, in user " +
+        "secrets (dotnet user-secrets set) or the " +
+        "ConnectionStrings__DefaultConnection environment variable.");
 }
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(
+    options.UseSqlServer(
         connectionString,
-        npgsql => npgsql.EnableRetryOnFailure()
+        sql => sql.EnableRetryOnFailure()
     ));
 
 builder.Services.Configure<EmailOptions>(
@@ -89,13 +85,13 @@ var cookieSecurity = builder.Environment.IsDevelopment()
     : CookieSecurePolicy.Always;
 
 /// <summary>
-/// Render ends HTTPS at its own proxy and passes the request on over
-/// plain http, saying in X-Forwarded-Proto and X-Forwarded-For how it
-/// arrived and from where; render.yaml sets ForwardedHeaders:Enabled.
-/// Only the last hop is taken, the one the proxy adds. Without a proxy
-/// (running locally, or under IIS) the headers are ignored: trusting
-/// them there would let anyone claim any address and slip past the
-/// per-address sign-in limit.
+/// Behind a proxy that ends HTTPS itself (Render, or any container host)
+/// the scheme and visitor's address arrive in X-Forwarded-Proto and
+/// X-Forwarded-For; set ForwardedHeaders:Enabled there. Only the last
+/// hop is taken, the one the proxy adds. Without a proxy (running
+/// locally, or under IIS) the headers are ignored: trusting them there
+/// would let anyone claim any address and slip past the per-address
+/// sign-in limit.
 /// </summary>
 var trustForwardedHeaders = builder.Configuration.GetValue<bool>("ForwardedHeaders:Enabled");
 
@@ -237,18 +233,18 @@ using (var scope = app.Services.CreateScope())
     {
         await db.Database.MigrateAsync();
     }
-    catch (NpgsqlException ex)
+    catch (SqlException ex)
     {
-        var target = new NpgsqlConnectionStringBuilder(connectionString);
+        var target = new SqlConnectionStringBuilder(connectionString);
 
         app.Logger.LogError(
             ex,
             "Could not prepare the database '{Database}' on '{Host}'. " +
-            "Check that PostgreSQL is running and that the login in the " +
+            "Check that SQL Server is running and that the login in the " +
             "connection string can reach it (and, locally, create " +
             "databases). See README.md for first-run setup.",
-            target.Database,
-            target.Host);
+            target.InitialCatalog,
+            target.DataSource);
 
         throw;
     }

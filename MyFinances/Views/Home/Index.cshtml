@@ -47,35 +47,74 @@
 
     var shareJson = JsonSerializer.Serialize(new { labels = shareLabels, values = shareValues, currency = c.ToString() });
 
-    var quick = new[]
+    var from = Model.Range.Start.ToString("yyyy-MM-dd");
+    var to = Model.Range.End.ToString("yyyy-MM-dd");
+
+    string Filtered(string type) => Url.Action("Index", "Transactions", new { type, from, to })!;
+
+    var tiles = new[]
     {
-        ("Transactions", "Create", (object)new { type = "Income" }, "arrow-down-left", "tone-green", "Add income"),
-        ("Transactions", "Create", new { type = "Expense" }, "arrow-up-right", "tone-rose", "Record expense"),
-        ("Transactions", "Create", new { type = "Transfer" }, "arrow-left-right", "tone-blue", "Transfer money"),
-        ("Budgets", "Create", new { }, "pie-chart", "tone-teal", "Create budget"),
-        ("Goals", "Create", new { }, "piggy-bank", "tone-amber", "Add savings goal")
+        (Badge: "Balance", Icon: "wallet2", Title: "Total available", Value: Money.Format(Model.Available.Amount, c),
+            Note: Model.Available.IsComplete
+                ? ChangeBadge(Model.Available.Amount, Model.AvailableBefore, true)
+                : Html.Encode($"Leaves out {string.Join(", ", Model.Available.Unconverted.Select(u => Money.Format(u.Value, u.Key)))} — no rate"),
+            Cta: "See accounts", Tone: "tone-ink", Href: Url.Action("Index", "Accounts")!),
+        (Badge: "Money in", Icon: "arrow-down-left", Title: "Income", Value: Money.Format(Model.Flows.Income, c),
+            Note: ChangeBadge(Model.Flows.Income, Model.FlowsBefore?.Income, true),
+            Cta: "See income", Tone: "tone-green", Href: Filtered("Income")),
+        (Badge: "Money out", Icon: "arrow-up-right", Title: "Expenses", Value: Money.Format(Model.Flows.Expenses, c),
+            Note: ChangeBadge(Model.Flows.Expenses, Model.FlowsBefore?.Expenses, false),
+            Cta: "See expenses", Tone: "tone-rose", Href: Filtered("Expense")),
+        (Badge: "Wealth", Icon: "graph-up-arrow", Title: "Net worth", Value: Money.Format(Model.NetWorth.NetWorth, c),
+            Note: ChangeBadge(Model.NetWorth.NetWorth, Model.NetWorthBefore, true),
+            Cta: "See assets", Tone: "tone-teal", Href: Url.Action("Index", "Holdings")!)
+    };
+
+    var jumps = new[]
+    {
+        (Href: Url.Action("Create", "Transactions", new { type = "Income" })!, Icon: "arrow-down-left", Tint: "is-green",
+            Title: "Add income", Desc: "Record a salary, a sale or money received."),
+        (Href: Url.Action("Create", "Transactions", new { type = "Expense" })!, Icon: "arrow-up-right", Tint: "is-red",
+            Title: "Record an expense", Desc: "What you spent, where, and the receipt."),
+        (Href: Url.Action("Create", "Transactions", new { type = "Transfer" })!, Icon: "arrow-left-right", Tint: "is-blue",
+            Title: "Transfer money", Desc: "Move money between your own accounts."),
+        (Href: Url.Action("Create", "Budgets")!, Icon: "pie-chart", Tint: "",
+            Title: "Create a budget", Desc: "Set a limit and be warned before you pass it."),
+        (Href: Url.Action("Create", "Goals")!, Icon: "piggy-bank", Tint: "is-gold",
+            Title: "Add a savings goal", Desc: "Put money aside for something that matters."),
+        (Href: Url.Action("Index", "Reports")!, Icon: "bar-chart-line", Tint: "is-amber",
+            Title: "Open the reports", Desc: "Ten reports, each downloads as CSV or PDF.")
     };
 }
 
-<div class="dash-head">
+<div class="dash">
+
+<div class="dash-masthead">
     <div>
-        <div class="eyebrow">@MyFinances.Services.Clock.Today.ToString("dddd, d MMMM yyyy")</div>
-        <h1 class="dash-greeting">@greeting@(string.IsNullOrEmpty(name) ? "" : ", " + name)</h1>
+        <span class="dash-eyebrow"><i class="bi bi-calendar-day" aria-hidden="true"></i> @MyFinances.Services.Clock.Today.ToString("dddd, d MMMM yyyy")</span>
+        <h1>@greeting@if (!string.IsNullOrEmpty(name)) {<text>, <span class="dash-name">@name</span></text>}</h1>
+        <p class="dash-lede">Here's where your money stands.</p>
+        @if (Model.HasAccounts)
+        {
+            <div class="dash-meta">@Preferences.Date(Model.Range.Start) – @Preferences.Date(Model.Range.End)</div>
+        }
     </div>
     @if (Model.HasAccounts)
     {
-        <form method="get" class="period-picker" aria-label="Reporting period">
-            <label for="period" class="visually-hidden">Period</label>
-            <select id="period" name="period" class="form-select form-select-sm" onchange="this.form.submit()">
-                @foreach (var p in Enum.GetValues<DashboardPeriod>())
-                {
-                    <option value="@p" selected="@(p == Model.Period)">@p.Text()</option>
-                }
-            </select>
-            <input type="hidden" name="view" value="@Model.Grain" />
-            <noscript><button class="btn btn-sm btn-light" type="submit">Show</button></noscript>
-            <span class="text-muted small text-nowrap">@Preferences.Date(Model.Range.Start) – @Preferences.Date(Model.Range.End)</span>
-        </form>
+        <div class="dash-actions">
+            <form method="get" class="period-picker" aria-label="Reporting period">
+                <label for="period" class="visually-hidden">Period</label>
+                <select id="period" name="period" class="form-select" onchange="this.form.submit()">
+                    @foreach (var p in Enum.GetValues<DashboardPeriod>())
+                    {
+                        <option value="@p" selected="@(p == Model.Period)">@p.Text()</option>
+                    }
+                </select>
+                <input type="hidden" name="view" value="@Model.Grain" />
+                <noscript><button class="btn btn-sm btn-light" type="submit">Show</button></noscript>
+            </form>
+            <a class="dash-btn primary" asp-controller="Transactions" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</a>
+        </div>
     }
 </div>
 
@@ -103,54 +142,28 @@
         </div>
     </div>
 
-    if (!Model.HasAccounts)
-    {
-        return;
-    }
 }
 
-<nav class="quick-actions" aria-label="Quick actions">
-    @foreach (var (ctrl, act, route, icon, tone, text) in quick)
+@if (Model.HasAccounts)
+{
+
+<h2 class="visually-hidden">Key figures</h2>
+<div class="stat-grid" data-count="4">
+    @foreach (var t in tiles)
     {
-        <a class="quick-action" asp-controller="@ctrl" asp-action="@act" asp-all-route-data="@(route.GetType().GetProperties().ToDictionary(p => p.Name, p => p.GetValue(route)?.ToString() ?? ""))">
-            <span class="cat-icon @tone"><i class="bi bi-@icon" aria-hidden="true"></i></span>@text
+        <a class="bento-card @t.Tone" href="@t.Href">
+            <span class="bento-badge"><i class="bi bi-@t.Icon" aria-hidden="true"></i> @t.Badge</span>
+            <h3 class="bento-title">@t.Title</h3>
+            <span class="bento-figure">
+                <span class="bento-stat">@t.Value</span>
+                <span class="bento-stat-label">@Html.Raw(t.Note)</span>
+            </span>
+            <span class="bento-cta">@t.Cta <i class="bi bi-arrow-right" aria-hidden="true"></i></span>
         </a>
     }
-</nav>
-
-<div class="stat-grid">
-    <div class="stat-card is-hero">
-        <div class="stat-top"><span class="stat-label">Total available balance</span><span class="stat-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(Model.Available.Amount, c)</div>
-        <div class="stat-note">
-            @if (!Model.Available.IsComplete)
-            {
-                <span>Leaves out @string.Join(", ", Model.Available.Unconverted.Select(u => Money.Format(u.Value, u.Key))) — no rate</span>
-            }
-            else
-            {
-                @Html.Raw(ChangeBadge(Model.Available.Amount, Model.AvailableBefore, true))
-            }
-        </div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Income</span><span class="stat-icon tone-green"><i class="bi bi-arrow-down-left" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(Model.Flows.Income, c)</div>
-        <div class="stat-note">@Html.Raw(ChangeBadge(Model.Flows.Income, Model.FlowsBefore?.Income, true))</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Expenses</span><span class="stat-icon tone-rose"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(Model.Flows.Expenses, c)</div>
-        <div class="stat-note">@Html.Raw(ChangeBadge(Model.Flows.Expenses, Model.FlowsBefore?.Expenses, false))</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Net worth</span><span class="stat-icon tone-teal"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(Model.NetWorth.NetWorth, c)</div>
-        <div class="stat-note">@Html.Raw(ChangeBadge(Model.NetWorth.NetWorth, Model.NetWorthBefore, true))</div>
-    </div>
 </div>
 
-@if (Model.Flows.Unconverted > 0)
+if (Model.Flows.Unconverted > 0)
 {
     <div class="alert alert-warning" role="status">
         <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
@@ -162,7 +175,7 @@
 
     <section class="panel span-8" aria-labelledby="flows-title">
         <div class="panel-header">
-            <h2 class="panel-title" id="flows-title">Income vs expenses</h2>
+            <h2 class="panel-title" id="flows-title"><i class="bi bi-bar-chart-line" aria-hidden="true"></i>Income vs expenses</h2>
             <div class="segmented" role="group" aria-label="Chart view">
                 @foreach (var g in Enum.GetValues<SeriesGrain>())
                 {
@@ -192,8 +205,8 @@
 
     <section class="panel span-4" aria-labelledby="share-title">
         <div class="panel-header">
-            <h2 class="panel-title" id="share-title">Spending breakdown</h2>
-            <a class="panel-link" asp-controller="Reports" asp-action="Show" asp-route-id="spending-by-category" asp-route-from="@Model.Range.Start.ToString("yyyy-MM-dd")" asp-route-to="@Model.Range.End.ToString("yyyy-MM-dd")">Details</a>
+            <h2 class="panel-title" id="share-title"><i class="bi bi-pie-chart" aria-hidden="true"></i>Spending breakdown</h2>
+            <a class="dash-btn" asp-controller="Reports" asp-action="Show" asp-route-id="spending-by-category" asp-route-from="@Model.Range.Start.ToString("yyyy-MM-dd")" asp-route-to="@Model.Range.End.ToString("yyyy-MM-dd")">Details</a>
         </div>
         <div class="panel-body">
             @if (shareTotal == 0)
@@ -222,8 +235,8 @@
 
     <section class="panel span-7" aria-labelledby="recent-title">
         <div class="panel-header">
-            <h2 class="panel-title" id="recent-title">Recent transactions</h2>
-            <a class="panel-link" asp-controller="Transactions" asp-action="Index">View all</a>
+            <h2 class="panel-title" id="recent-title"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Recent transactions</h2>
+            <a class="dash-btn" asp-controller="Transactions" asp-action="Index">View all</a>
         </div>
         @if (!Model.Recent.Any())
         {
@@ -237,8 +250,8 @@
 
     <section class="panel span-5" aria-labelledby="accounts-title">
         <div class="panel-header">
-            <h2 class="panel-title" id="accounts-title">Account balances</h2>
-            <a class="panel-link" asp-controller="Accounts" asp-action="Index">Accounts</a>
+            <h2 class="panel-title" id="accounts-title"><i class="bi bi-bank" aria-hidden="true"></i>Account balances</h2>
+            <a class="dash-btn" asp-controller="Accounts" asp-action="Index">Accounts</a>
         </div>
         <ul class="list-rows">
             @foreach (var a in Model.Accounts)
@@ -260,8 +273,8 @@
 
     <section class="panel span-4" aria-labelledby="budgets-title">
         <div class="panel-header">
-            <h2 class="panel-title" id="budgets-title">Budgets this month</h2>
-            <a class="panel-link" asp-controller="Budgets" asp-action="Index">All budgets</a>
+            <h2 class="panel-title" id="budgets-title"><i class="bi bi-sliders" aria-hidden="true"></i>Budgets this month</h2>
+            <a class="dash-btn" asp-controller="Budgets" asp-action="Index">All budgets</a>
         </div>
         <div class="panel-body">
             @if (!Model.Budgets.Any())
@@ -295,8 +308,8 @@
 
     <section class="panel span-4" aria-labelledby="goals-title">
         <div class="panel-header">
-            <h2 class="panel-title" id="goals-title">Savings goals</h2>
-            <a class="panel-link" asp-controller="Goals" asp-action="Index">All goals</a>
+            <h2 class="panel-title" id="goals-title"><i class="bi bi-piggy-bank" aria-hidden="true"></i>Savings goals</h2>
+            <a class="dash-btn" asp-controller="Goals" asp-action="Index">All goals</a>
         </div>
         <div class="panel-body">
             @if (!Model.Goals.Any())
@@ -322,8 +335,8 @@
 
     <section class="panel span-4" aria-labelledby="bills-title">
         <div class="panel-header">
-            <h2 class="panel-title" id="bills-title">Upcoming bills</h2>
-            <a class="panel-link" asp-controller="Bills" asp-action="Index">All bills</a>
+            <h2 class="panel-title" id="bills-title"><i class="bi bi-calendar-check" aria-hidden="true"></i>Upcoming bills</h2>
+            <a class="dash-btn" asp-controller="Bills" asp-action="Index">All bills</a>
         </div>
         @if (!Model.Bills.Any())
         {
@@ -348,7 +361,7 @@
 
     <section class="panel span-12 overflow-hidden" aria-labelledby="summary-title">
         <div class="panel-header">
-            <h2 class="panel-title" id="summary-title">Financial summary</h2>
+            <h2 class="panel-title" id="summary-title"><i class="bi bi-list-check" aria-hidden="true"></i>Financial summary</h2>
             <span class="panel-note">@Model.Period.Text() · in @c</span>
         </div>
         <div class="summary-grid">
@@ -362,6 +375,25 @@
             <div class="summary-item"><div class="summary-label">Transactions</div><div class="summary-value num">@Model.TransactionCount</div></div>
         </div>
     </section>
+
+</div>
+
+<div class="dash-section-head"><h2>Jump to</h2><span class="rule"></span></div>
+
+<nav class="quick-grid" aria-label="Jump to">
+    @foreach (var j in jumps)
+    {
+        <a class="quick-card @j.Tint" href="@j.Href">
+            <span class="quick-icon"><i class="bi bi-@j.Icon" aria-hidden="true"></i></span>
+            <span class="quick-text">
+                <span class="quick-title">@j.Title</span>
+                <span class="quick-desc">@j.Desc</span>
+            </span>
+            <i class="bi bi-chevron-right quick-chevron" aria-hidden="true"></i>
+        </a>
+    }
+</nav>
+}
 
 </div>
 

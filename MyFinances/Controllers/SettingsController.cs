@@ -120,6 +120,21 @@ namespace MyFinances.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        /// <summary>The light/dark switch in the top bar.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Theme(ThemePreference theme)
+        {
+            if (!ModelState.IsValid || !Enum.IsDefined(theme))
+                return BadRequest();
+
+            var settings = await LoadAsync();
+            settings.Theme = theme;
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
         public async Task<IActionResult> Export([FromServices] DataExportService export)
         {
             var zip = await export.ZipAsync();

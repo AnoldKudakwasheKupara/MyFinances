@@ -22,7 +22,7 @@
 }
 
 <!DOCTYPE html>
-<html lang="en" data-theme="@(theme == "system" ? "light" : theme)" data-theme-pref="@theme">
+<html lang="en" data-theme="@(theme == "dark" ? "dark" : "light")" data-bs-theme="@(theme == "dark" ? "dark" : "light")" data-theme-pref="@theme">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -36,6 +36,7 @@
         <script>
             if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
                 document.documentElement.setAttribute("data-theme", "dark");
+                document.documentElement.setAttribute("data-bs-theme", "dark");
             }
         </script>
     }
@@ -43,6 +44,10 @@
     <link rel="stylesheet" href="~/fonts/montserrat/montserrat.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/lib/fontawesome/css/solid.min.css" />
+    <link rel="stylesheet" href="~/css/icons.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app-core.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app-shell.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
 </head>
 <body>
@@ -56,7 +61,7 @@
         <aside class="sidebar" id="sidebar">
 
             <a class="sidebar-header" asp-controller="Home" asp-action="Index">
-                <span class="brand-mark" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+                <i class="bi bi-wallet2" aria-hidden="true"></i>
                 <span class="brand-text">
                     <span class="brand-name">MyFinances</span>
                     <span class="brand-sub">Personal finance</span>
@@ -101,38 +106,24 @@
 
                         <partial name="_TopbarTools" />
 
-                        <div class="dropdown">
+                        <div class="user-profile">
 
-                            <button class="user-chip" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <a class="profile-link" asp-area="Identity" asp-page="/Account/Manage/Index" title="My profile">
                                 <span class="user-avatar" aria-hidden="true">@displayName.Trim()[0].ToString().ToUpper()</span>
-                                <span class="user-name">@displayName</span>
-                                <i class="bi bi-chevron-down small text-muted" aria-hidden="true"></i>
-                            </button>
+                                <span class="user-info">
+                                    <span class="user-name d-block">@displayName</span>
+                                    <span class="user-role">Reports in @settings.ReportingCurrency</span>
+                                </span>
+                                <span class="visually-hidden">My profile</span>
+                            </a>
 
-                            <ul class="dropdown-menu dropdown-menu-end">
-                                <li><h6 class="dropdown-header">@User.Identity?.Name</h6></li>
-                                <li>
-                                    <a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">
-                                        <i class="bi bi-person"></i> My profile
-                                    </a>
-                                </li>
-                                <li>
-                                    <a class="dropdown-item" asp-controller="Settings" asp-action="Index">
-                                        <i class="bi bi-gear"></i> Settings
-                                    </a>
-                                </li>
-                                <partial name="_UserMenuExtra" />
-                                <li><hr class="dropdown-divider" /></li>
-                                <li>
-                                    <form asp-area="Identity" asp-page="/Account/Logout"
-                                          asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })"
-                                          method="post">
-                                        <button type="submit" class="dropdown-item">
-                                            <i class="bi bi-box-arrow-right"></i> Sign out
-                                        </button>
-                                    </form>
-                                </li>
-                            </ul>
+                            <form class="logout-form" asp-area="Identity" asp-page="/Account/Logout"
+                                  asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })"
+                                  method="post">
+                                <button type="submit" class="btn-logout" title="Sign out" aria-label="Sign out">
+                                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                                </button>
+                            </form>
 
                         </div>
 
@@ -168,7 +159,7 @@
 
             </header>
 
-            <main id="main-content" class="content" tabindex="-1">
+            <main id="main-content" class="content" tabindex="-1" data-section="@ViewContext.RouteData.Values["controller"]">
                 <div class="content-inner">
                     <partial name="_Flash" />
                     @RenderBody()
@@ -185,6 +176,7 @@
     <script src="~/js/ux.js" asp-append-version="true"></script>
     <script src="~/js/idle.js" asp-append-version="true"></script>
     <script src="~/js/app.js" asp-append-version="true"></script>
+    <script src="~/js/theme.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
