@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 456 456">
+  <!-- The website's wallet mark, in beige, sized for Android's safe zone. -->
+  <g fill="none" stroke="#C2B480" stroke-width="20" stroke-linejoin="round">
+    <rect x="138" y="168" width="180" height="130" rx="24"/>
+    <path d="M138 203h180"/>
+  </g>
+  <circle cx="273" cy="253" r="15" fill="#C2B480"/>
+</svg>

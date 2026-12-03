@@ -1,0 +1,105 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+	  MyFinances for Android. It talks to the website's /api/v1 and
+	  shares its models through MyFinances.Contracts; see
+	  docs/MOBILE-PLAN.md. iPhone comes later (Platforms/iOS is kept).
+	-->
+
+	<PropertyGroup>
+		<TargetFrameworks>net10.0-android</TargetFrameworks>
+
+		<OutputType>Exe</OutputType>
+		<RootNamespace>MyFinances.Mobile</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+
+		<!-- XAML is compiled to C# at build time. -->
+		<MauiXamlInflator>SourceGen</MauiXamlInflator>
+
+		<ApplicationTitle>MyFinances</ApplicationTitle>
+		<ApplicationId>com.myfinances.app</ApplicationId>
+
+		<!--
+		  Versions: ApplicationDisplayVersion is what people see (1.0,
+		  1.1ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦); ApplicationVersion is Google Play's whole number and must
+		  go up by at least one with every upload.
+		-->
+		<ApplicationDisplayVersion>1.2</ApplicationDisplayVersion>
+		<ApplicationVersion>15</ApplicationVersion>
+
+		<!-- Android 8.0 and newer. -->
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0C4A40" />
+
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0C4A40" BaseSize="128,128" />
+
+		<MauiImage Include="Resources\Images\*" />
+
+		<MauiFont Include="Resources\Fonts\*.ttf" />
+
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<!--
+	  Network rules: debug builds may reach the development website on
+	  this computer over plain http (10.0.2.2); release builds never use
+	  plain http. Both files are named network_security_config.xml.
+	-->
+	<ItemGroup Condition="'$(Configuration)' == 'Debug'">
+		<AndroidResource Remove="Platforms\Android\Resources\xml\network_security_config.xml" />
+		<AndroidResource Include="Platforms\Android\DebugResources\xml\network_security_config.xml"
+		                 Link="Platforms\Android\Resources\xml\network_security_config.xml" />
+	</ItemGroup>
+
+	<!--
+	  Release: an Android App Bundle for Google Play, signed with the
+	  upload key. The key and its passwords never live in the repository:
+	  scripts/android-signing-key.ps1 makes the key outside it, and the
+	  build reads where it is and its password from environment variables
+	  (MYFINANCES_KEYSTORE, MYFINANCES_KEY_ALIAS, MYFINANCES_KEY_PASSWORD).
+	  Without them a release build is still made, signed with the debug
+	  key, which Play refuses: fine for trying it, not for uploading.
+	-->
+	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
+		<AndroidPackageFormats>aab;apk</AndroidPackageFormats>
+		<AndroidLinkTool>r8</AndroidLinkTool>
+	</PropertyGroup>
+
+	<!--
+	  The website a release APK talks to and updates itself from, built
+	  in so the APK works as soon as it is installed. Another server:
+	  -p:MyFinancesServer=https://ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¦
+	-->
+	<PropertyGroup>
+		<MyFinancesServer Condition="'$(MyFinancesServer)' == ''">https://myfinances-rm5j.onrender.com</MyFinancesServer>
+	</PropertyGroup>
+	<ItemGroup>
+		<AssemblyMetadata Include="MyFinancesServer" Value="$(MyFinancesServer)" />
+	</ItemGroup>
+
+	<PropertyGroup Condition="'$(Configuration)' == 'Release' And '$(MYFINANCES_KEYSTORE)' != ''">
+		<AndroidKeyStore>true</AndroidKeyStore>
+		<AndroidSigningKeyStore>$(MYFINANCES_KEYSTORE)</AndroidSigningKeyStore>
+		<AndroidSigningKeyAlias>$(MYFINANCES_KEY_ALIAS)</AndroidSigningKeyAlias>
+		<AndroidSigningKeyPass>env:MYFINANCES_KEY_PASSWORD</AndroidSigningKeyPass>
+		<AndroidSigningStorePass>env:MYFINANCES_KEY_PASSWORD</AndroidSigningStorePass>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+		<PackageReference Include="Xamarin.AndroidX.Biometric" Version="1.1.0.30" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\MyFinances.Contracts\MyFinances.Contracts.csproj" />
+		<ProjectReference Include="..\MyFinances.Mobile.Core\MyFinances.Mobile.Core.csproj" />
+	</ItemGroup>
+
+</Project>

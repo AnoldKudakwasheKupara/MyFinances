@@ -25,10 +25,16 @@ namespace MyFinances.Services
         public int? CategoryId { get; set; }
 
         public string? Notes { get; set; }
+
+        /// <summary>Made by the Android app; see <see cref="Transaction.ClientId"/>.</summary>
+        public Guid? ClientId { get; set; }
     }
 
     public record LedgerResult(bool Succeeded, string? Error, Transaction? Transaction)
     {
+        /// <summary>The same ClientId was recorded before; nothing new was saved.</summary>
+        public bool Repeated { get; init; }
+
         public static LedgerResult Fail(string error) => new(false, error, null);
     }
 
@@ -65,7 +71,10 @@ namespace MyFinances.Services
 
         public async Task<LedgerResult> CreateAsync(TransactionInput input, IFormFile? receipt = null)
         {
-            var transaction = new Transaction();
+            if (await EarlierAsync(input.ClientId) is { } earlier)
+                return new LedgerResult(true, null, earlier) { Repeated = true };
+
+            var transaction = new Transaction { ClientId = input.ClientId };
 
             var error = await ApplyAsync(transaction, input, allowSystemTypes: false, existing: null);
 
@@ -93,16 +102,30 @@ namespace MyFinances.Services
             {
                 await _context.SaveChangesAsync();
             }
-            catch
+            catch (Exception ex)
             {
                 if (stored != null)
                     _receipts.Delete(_currentUser.RequiredUserId, stored);
+
+                // The same save arrived twice at once and the other won.
+                if (input.ClientId != null && DbErrors.IsDuplicateKey(ex))
+                {
+                    _context.Entry(transaction).State = EntityState.Detached;
+
+                    if (await EarlierAsync(input.ClientId) is { } winner)
+                        return new LedgerResult(true, null, winner) { Repeated = true };
+                }
 
                 throw;
             }
 
             return new LedgerResult(true, null, transaction);
         }
+
+        private async Task<Transaction?> EarlierAsync(Guid? clientId) =>
+            clientId == null
+                ? null
+                : await _context.Transactions.FirstOrDefaultAsync(t => t.ClientId == clientId);
 
         public async Task<ServiceResult> UpdateAsync(
             int id,

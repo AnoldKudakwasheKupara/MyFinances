@@ -1,4 +1,7 @@
 <Solution>
+  <Project Path="MyFinances.Contracts/MyFinances.Contracts.csproj" />
   <Project Path="MyFinances/MyFinances.csproj" />
+  <Project Path="MyFinances.Mobile.Core/MyFinances.Mobile.Core.csproj" />
+  <Project Path="MyFinances.Mobile/MyFinances.Mobile.csproj" />
   <Project Path="MyFinances.Tests/MyFinances.Tests.csproj" />
 </Solution>

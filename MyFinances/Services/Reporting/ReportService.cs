@@ -61,6 +61,43 @@ namespace MyFinances.Services.Reporting
         public static ReportDefinition? Find(string? key) =>
             All.FirstOrDefault(r => string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase));
 
+        /// <summary>
+        /// The dates asked for, or the current financial year to date;
+        /// the same rule as the website's reports page, for the app.
+        /// </summary>
+        public async Task<DateRange> RangeAsync(DateOnly? from, DateOnly? to)
+        {
+            var settings = await _preferences.GetAsync();
+            var today = UserPreferences.Today;
+            var year = Periods.FinancialYear(today, settings.FinancialYearStartMonth);
+
+            var start = from ?? year.Start;
+            var end = to ?? today;
+
+            if (end < start)
+                (start, end) = (end, start);
+
+            // Keep reports to ten years so a mistyped year cannot run away.
+            if (end.DayNumber - start.DayNumber > 3660)
+                start = end.AddYears(-10);
+
+            return new DateRange(start, end);
+        }
+
+        /// <summary>The quick date choices the website's report page offers.</summary>
+        public static IReadOnlyList<(string Label, DateRange Range)> Presets(DateOnly today) =>
+        [
+            ("This month", Periods.Month(today)),
+            ("Last month", Periods.Month(today.AddMonths(-1))),
+            ("Last 3 months", new DateRange(Periods.MonthStart(today).AddMonths(-2), today)),
+            ("This year", Periods.Year(today)),
+            ("Last 12 months", new DateRange(Periods.MonthStart(today).AddMonths(-11), today))
+        ];
+
+        /// <summary>The file name the website's export gives, without the extension.</summary>
+        public static string ExportName(Report report) =>
+            $"{report.Definition.Key}-{(report.Definition.UsesRange ? report.Range.Start.ToString("yyyy-MM-dd") + "-to-" : "")}{report.Range.End:yyyy-MM-dd}";
+
         public async Task<Report> BuildAsync(ReportDefinition definition, DateRange range)
         {
             var settings = await _preferences.GetAsync();

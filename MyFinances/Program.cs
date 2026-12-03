@@ -12,6 +12,8 @@ using MyFinances.Data;
 using MyFinances.Security;
 using MyFinances.Services;
 using System.Globalization;
+using System.Text.Json.Serialization;
+using MyFinances.Controllers.Api;
 using System.IO.Compression;
 
 CultureInfo.DefaultThreadCurrentCulture = new CultureInfo("en-GB");
@@ -69,6 +71,16 @@ builder.Services
     .AddClaimsPrincipalFactory<ApplicationUserClaimsPrincipalFactory>();
 
 ExternalProviders.Add(builder.Services.AddAuthentication(), builder.Configuration);
+
+// The Android app signs in with bearer tokens instead of the cookie.
+// They are sealed with the same keys as the cookie, kept in the
+// database, so a restart does not sign the app out.
+builder.Services.AddAuthentication()
+    .AddBearerToken(IdentityConstants.BearerScheme, options =>
+    {
+        options.BearerTokenExpiration = TimeSpan.FromMinutes(30);
+        options.RefreshTokenExpiration = TimeSpan.FromDays(30);
+    });
 
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
 {
@@ -140,6 +152,10 @@ builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
         .Build();
+
+    options.AddPolicy(ApiAuth.Policy, policy => policy
+        .AddAuthenticationSchemes(IdentityConstants.BearerScheme)
+        .RequireAuthenticatedUser());
 });
 
 builder.Services.AddHttpContextAccessor();
@@ -168,6 +184,7 @@ builder.Services.AddScoped<MyFinances.Services.Reporting.Analytics>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<MyFinances.Services.Reporting.ReportService>();
 builder.Services.AddScoped<DataExportService>();
+builder.Services.AddScoped<MyFinances.Controllers.Api.IdempotencyFilter>();
 builder.Services.AddHostedService<ReminderEmailWorker>();
 
 builder.Services.AddHttpClient();
@@ -204,7 +221,9 @@ builder.Services.Configure<GzipCompressionProviderOptions>(options =>
 
 builder.Services.AddRateLimiter(SignInLimits.Configure);
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddRazorPages(options =>
 {
@@ -281,12 +300,24 @@ app.UseHttpsRedirection();
 
 app.UseResponseCompression();
 
+// The Android app (wwwroot/app/MyFinances.apk), which phones download
+// to install and to update themselves; scripts/release-apk.ps1 puts it
+// there with app/latest.json.
+var staticTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+staticTypes.Mappings[".apk"] = "application/vnd.android.package-archive";
+
 app.UseStaticFiles(new StaticFileOptions
 {
+    ContentTypeProvider = staticTypes,
     OnPrepareResponse = ctx =>
     {
-        ctx.Context.Response.GetTypedHeaders().CacheControl =
-            new CacheControlHeaderValue
+        // Phones must always see the latest version, never a copy a
+        // proxy kept from last week.
+        var appFile = ctx.Context.Request.Path.StartsWithSegments("/app");
+
+        ctx.Context.Response.GetTypedHeaders().CacheControl = appFile
+            ? new CacheControlHeaderValue { NoCache = true }
+            : new CacheControlHeaderValue
             {
                 Public = true,
                 MaxAge = TimeSpan.FromDays(7)

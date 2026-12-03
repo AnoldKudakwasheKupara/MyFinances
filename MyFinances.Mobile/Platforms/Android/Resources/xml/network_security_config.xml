@@ -1,0 +1,9 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Release builds: https only, to every server. Debug builds use
+  DebugResources/xml/network_security_config.xml instead, which also
+  allows the emulator's plain-http route to this computer (10.0.2.2).
+-->
+<network-security-config>
+	<base-config cleartextTrafficPermitted="false" />
+</network-security-config>

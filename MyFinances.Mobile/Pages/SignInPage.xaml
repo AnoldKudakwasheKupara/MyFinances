@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="MyFinances.Mobile.Pages.SignInPage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             Shell.NavBarIsVisible="False"
+             SafeAreaEdges="None">
+
+    <ScrollView SafeAreaEdges="None">
+        <Grid RowDefinitions="Auto,Auto">
+
+            <!-- The website's green panel, with the beige thread. -->
+            <!-- Drawn up under the status bar, so its light icons sit on green. -->
+            <Grid HeightRequest="340">
+                <Grid.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="{StaticResource HeroFrom}" Offset="0" />
+                        <GradientStop Color="{StaticResource Primary}" Offset="0.45" />
+                        <GradientStop Color="{StaticResource HeroTo}" Offset="1" />
+                    </LinearGradientBrush>
+                </Grid.Background>
+                <Path Data="M 420 0 C 300 90, 330 190, 210 300" Stroke="{StaticResource Beige}" StrokeThickness="1.5" Opacity="0.5" />
+                <VerticalStackLayout Padding="28,104,28,0" Spacing="22">
+                    <HorizontalStackLayout Spacing="12">
+                        <Label Text="&#xf555;" FontFamily="FA" FontSize="26" TextColor="{StaticResource Beige}" VerticalOptions="Center" />
+                        <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                            <Label Text="MyFinances" FontFamily="MontserratBold" FontSize="20" TextColor="White" />
+                            <Label Text="PERSONAL FINANCE" FontFamily="MontserratSemiBold" FontSize="10" CharacterSpacing="2" TextColor="{StaticResource Beige}" />
+                        </VerticalStackLayout>
+                    </HorizontalStackLayout>
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="All your money," FontFamily="MontserratBold" FontSize="28" TextColor="White" />
+                        <Label Text="in one clear view." FontFamily="MontserratBold" FontSize="28" TextColor="{StaticResource Beige}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </Grid>
+
+            <VerticalStackLayout Grid.Row="1" Margin="16,-36,16,48" Spacing="16">
+
+                <Border Style="{StaticResource Card}" Padding="22,24">
+                    <VerticalStackLayout>
+
+                        <Label Text="Welcome back" Style="{StaticResource Heading}" />
+                        <Label Text="Sign in to see where your money stands." Style="{StaticResource Secondary}" Margin="0,4,0,4" />
+
+                        <Border x:Name="ErrorBox" IsVisible="False" Margin="0,12,0,0" Padding="14,12" StrokeShape="RoundRectangle 8"
+                                Stroke="{AppThemeBinding Light=#FED7D7, Dark=#5C2A2A}"
+                                BackgroundColor="{AppThemeBinding Light=#FFF5F5, Dark=#321B1B}">
+                            <Label x:Name="ErrorText" FontSize="13" TextColor="{AppThemeBinding Light={StaticResource ExpenseLight}, Dark={StaticResource ExpenseDark}}" />
+                        </Border>
+
+                        <Label Text="Email" Style="{StaticResource FieldLabel}" />
+                        <Border Style="{StaticResource Field}">
+                            <Grid ColumnDefinitions="24,*">
+                                <Label Text="&#xf0e0;" Style="{StaticResource Icon}" FontSize="14"
+                                       TextColor="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                                <Entry x:Name="Email" Grid.Column="1" Placeholder="you@example.com" Keyboard="Email"
+                                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" ReturnType="Next" />
+                            </Grid>
+                        </Border>
+
+                        <Label Text="Password" Style="{StaticResource FieldLabel}" />
+                        <Border Style="{StaticResource Field}">
+                            <Grid ColumnDefinitions="24,*,Auto">
+                                <Label Text="&#xf023;" Style="{StaticResource Icon}" FontSize="14"
+                                       TextColor="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                                <Entry x:Name="Password" Grid.Column="1" IsPassword="True" Placeholder="Enter your password"
+                                       ReturnType="Go" Completed="OnSignIn" />
+                                <Button x:Name="Reveal" Grid.Column="2" Text="&#xf070;" FontFamily="FA" FontSize="15" Padding="8,0"
+                                        BackgroundColor="Transparent" MinimumHeightRequest="40" WidthRequest="44"
+                                        TextColor="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}"
+                                        Clicked="OnReveal" SemanticProperties.Description="Show password" />
+                            </Grid>
+                        </Border>
+
+                        <VerticalStackLayout x:Name="CodeSection" IsVisible="False">
+                            <Label Text="Authenticator code" Style="{StaticResource FieldLabel}" />
+                            <Border Style="{StaticResource Field}">
+                                <Grid ColumnDefinitions="24,*">
+                                    <Label Text="&#xf084;" Style="{StaticResource Icon}" FontSize="14"
+                                           TextColor="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                                    <Entry x:Name="Code" Grid.Column="1" Placeholder="6-digit code" Keyboard="Numeric" MaxLength="8"
+                                           ReturnType="Go" Completed="OnSignIn" />
+                                </Grid>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <Grid Margin="0,22,0,0">
+                            <Button x:Name="SignInButton" Text="Sign in securely" Style="{StaticResource PrimaryButton}" Clicked="OnSignIn" />
+                            <ActivityIndicator x:Name="Busy" IsRunning="False" IsVisible="False" Color="White"
+                                               HorizontalOptions="End" Margin="0,0,16,0" HeightRequest="22" />
+                        </Grid>
+
+                        <Button Text="Forgot your password?" Style="{StaticResource LinkButton}" HorizontalOptions="Center"
+                                Margin="0,8,0,0" Clicked="OnForgotPassword" />
+
+                        <!-- Google, GitHub, Facebook or X, as the website offers them -->
+                        <VerticalStackLayout x:Name="ProvidersSection" IsVisible="False" Spacing="10" Margin="0,14,0,0">
+                            <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="12">
+                                <BoxView HeightRequest="1" VerticalOptions="Center"
+                                         Color="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}" />
+                                <Label Grid.Column="1" Text="or" Style="{StaticResource Muted}" />
+                                <BoxView Grid.Column="2" HeightRequest="1" VerticalOptions="Center"
+                                         Color="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}" />
+                            </Grid>
+                            <VerticalStackLayout x:Name="ProviderButtons" Spacing="10" />
+                        </VerticalStackLayout>
+
+                    </VerticalStackLayout>
+                </Border>
+
+                <Label HorizontalTextAlignment="Center" Style="{StaticResource Secondary}">
+                    <Label.FormattedText>
+                        <FormattedString>
+                            <Span Text="New to MyFinances? " />
+                            <Span Text="Create an account" FontFamily="MontserratSemiBold"
+                                  TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryInkDark}}">
+                                <Span.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnRegister" />
+                                </Span.GestureRecognizers>
+                            </Span>
+                        </FormattedString>
+                    </Label.FormattedText>
+                </Label>
+
+                <!-- A new version downloaded and ready: one tap to install it -->
+                <Button x:Name="UpdateButton" IsVisible="False" Clicked="OnInstallUpdate"
+                        Style="{StaticResource LightButton}" />
+
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4,0">
+                    <Label Text="&#xf233;" Style="{StaticResource Icon}" FontSize="12"
+                           TextColor="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
+                    <Label x:Name="ServerText" Grid.Column="1" Style="{StaticResource Muted}" VerticalOptions="Center" LineBreakMode="MiddleTruncation" />
+                    <Button Grid.Column="2" Text="Change" Style="{StaticResource LinkButton}" Clicked="OnChangeServer" />
+                </Grid>
+
+            </VerticalStackLayout>
+        </Grid>
+    </ScrollView>
+</ContentPage>

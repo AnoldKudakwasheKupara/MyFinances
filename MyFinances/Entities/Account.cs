@@ -13,6 +13,13 @@ namespace MyFinances.Entities
 
         public int UserId { get; set; }
 
+        /// <summary>
+        /// An id the Android app makes when it records this offline, so
+        /// a save it repeats after a dropped connection is kept once.
+        /// Empty for anything made on the website.
+        /// </summary>
+        public Guid? ClientId { get; set; }
+
         public ApplicationUser? User { get; set; }
 
         public string Name { get; set; } = string.Empty;

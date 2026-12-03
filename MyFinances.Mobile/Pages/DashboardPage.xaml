@@ -1,0 +1,346 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage x:Class="MyFinances.Mobile.Pages.DashboardPage"
+             xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MyFinances.Mobile.ViewModels"
+             x:DataType="vm:DashboardViewModel"
+             Title="Dashboard">
+
+    <ContentPage.ToolbarItems>
+        <!-- Hide or show every amount, for checking money in public. -->
+        <ToolbarItem x:Name="EyeItem" Text="Hide amounts" Clicked="OnToggleAmounts" />
+    </ContentPage.ToolbarItems>
+
+    <ContentPage.Resources>
+        <!-- A panel's header: icon and title. -->
+        <Style x:Key="PanelHead" TargetType="Grid">
+            <Setter Property="ColumnDefinitions" Value="Auto,*,Auto" />
+            <Setter Property="ColumnSpacing" Value="10" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+    </ContentPage.Resources>
+
+    <RefreshView IsRefreshing="{Binding IsRefreshing}" Command="{Binding RefreshCommand}"
+                 BackgroundColor="{AppThemeBinding Light={StaticResource PageLight}, Dark={StaticResource PageDark}}">
+        <ScrollView>
+            <VerticalStackLayout Padding="16,16,16,32" Spacing="16">
+
+                <!-- A new version downloaded and ready: one tap to install it -->
+                <Border x:Name="UpdateBanner" IsVisible="False" Padding="14,12" StrokeShape="RoundRectangle 8" StrokeThickness="0"
+                        BackgroundColor="{StaticResource Primary}">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnInstallUpdate" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Label Text="&#xf019;" FontFamily="FA" FontSize="16" TextColor="White" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label x:Name="UpdateTitle" FontFamily="MontserratSemiBold" FontSize="14" TextColor="White" />
+                            <Label Text="Tap to install. Your data stays as it is." FontSize="12" TextColor="#D9E8E5" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2" Text="Install" FontFamily="MontserratBold" FontSize="14" TextColor="{StaticResource Beige}" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Offline or error note -->
+                <Border IsVisible="{Binding HasNotice}" Padding="14,12" StrokeShape="RoundRectangle 8" StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#FFE0B3, Dark=#5A4320}"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource WarningSurfaceLight}, Dark={StaticResource WarningSurfaceDark}}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="&#xf1eb;" Style="{StaticResource Icon}"
+                               TextColor="{AppThemeBinding Light={StaticResource WarningLight}, Dark={StaticResource WarningDark}}" />
+                        <Label Grid.Column="1" Text="{Binding Notice}" FontSize="13"
+                               TextColor="{AppThemeBinding Light={StaticResource WarningLight}, Dark={StaticResource WarningDark}}" />
+                    </Grid>
+                </Border>
+
+                <!-- Changes waiting to reach the server -->
+                <Border IsVisible="{Binding HasPending}" Padding="14,12" StrokeShape="RoundRectangle 8" StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#FFE0B3, Dark=#5A4320}"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource WarningSurfaceLight}, Dark={StaticResource WarningSurfaceDark}}">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnPendingTapped" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Label Text="&#xf017;" Style="{StaticResource Icon}"
+                               TextColor="{AppThemeBinding Light={StaticResource WarningLight}, Dark={StaticResource WarningDark}}" />
+                        <Label Grid.Column="1" Text="{Binding Pending}" FontSize="13"
+                               TextColor="{AppThemeBinding Light={StaticResource WarningLight}, Dark={StaticResource WarningDark}}" />
+                    </Grid>
+                </Border>
+
+                <!-- Masthead -->
+                <VerticalStackLayout Spacing="6">
+                    <HorizontalStackLayout Spacing="6">
+                        <Label Text="&#xf783;" Style="{StaticResource Icon}" FontSize="11" />
+                        <Label Text="{Binding Today}" Style="{StaticResource Eyebrow}" />
+                    </HorizontalStackLayout>
+                    <Label Style="{StaticResource Heading}">
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="{Binding Greeting}" />
+                                <Span Text="{Binding NameComma}" />
+                                <Span Text="{Binding FirstName}"
+                                      TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryInkDark}}" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
+                    <Label Text="Here's where your money stands." Style="{StaticResource Secondary}" />
+                </VerticalStackLayout>
+
+                <ActivityIndicator IsVisible="{Binding IsLoading}" IsRunning="{Binding IsLoading}" Margin="0,40" />
+
+                <!-- No accounts yet -->
+                <Border Style="{StaticResource Card}" IsVisible="{Binding NoAccounts}" Padding="24,28">
+                    <VerticalStackLayout Spacing="10">
+                        <Border Style="{StaticResource IconTile}" WidthRequest="56" HeightRequest="56" StrokeShape="RoundRectangle 28" HorizontalOptions="Center">
+                            <Label Text="&#xf19c;" Style="{StaticResource Icon}" FontSize="22" HorizontalOptions="Center" />
+                        </Border>
+                        <Label Text="Let's get your finances in one place" Style="{StaticResource PanelTitle}" FontSize="17" HorizontalTextAlignment="Center" />
+                        <Label Text="Add the accounts you keep money in on the website, with what they hold today. Adding them in the app comes in the next phase."
+                               Style="{StaticResource Secondary}" HorizontalTextAlignment="Center" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout IsVisible="{Binding HasAccounts}" Spacing="16">
+
+                    <!-- Period and range -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <Border Style="{StaticResource Field}" Padding="10,0">
+                            <Picker ItemsSource="{Binding Periods}" SelectedIndex="{Binding PeriodIndex}" Title="Period" />
+                        </Border>
+                        <Label Grid.Column="1" Text="{Binding RangeText}" Style="{StaticResource Muted}" VerticalOptions="Center" />
+                    </Grid>
+
+                    <!-- Headline tiles, two to a row -->
+                    <FlexLayout BindableLayout.ItemsSource="{Binding Tiles}" Wrap="Wrap" JustifyContent="SpaceBetween">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:Tile">
+                                <Border FlexLayout.Basis="48.5%" Margin="0,0,0,10" Padding="14" StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 18" Background="{Binding Background}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnTileTapped" />
+                                    </Border.GestureRecognizers>
+                                    <VerticalStackLayout Spacing="6">
+                                        <Border BackgroundColor="{Binding BadgeBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 10"
+                                                Padding="8,4" HorizontalOptions="Start">
+                                            <HorizontalStackLayout Spacing="5">
+                                                <Label Text="{Binding Icon}" FontFamily="FA" FontSize="9" TextColor="{Binding BadgeInk}" VerticalOptions="Center" />
+                                                <Label Text="{Binding Badge}" FontFamily="MontserratBold" FontSize="9" CharacterSpacing="0.6" TextColor="{Binding BadgeInk}" />
+                                            </HorizontalStackLayout>
+                                        </Border>
+                                        <Label Text="{Binding Title}" FontFamily="MontserratBold" FontSize="14" TextColor="{Binding Ink}" />
+                                        <Label Text="{Binding Value}" FontFamily="MontserratBold" FontSize="19" TextColor="{Binding Ink}" Margin="0,6,0,0" />
+                                        <Label Text="{Binding Note}" FontSize="11" TextColor="{Binding NoteColor}" MinimumHeightRequest="28" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+
+                    <!-- Income vs expenses -->
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout>
+                            <Grid Style="{StaticResource PanelHead}">
+                                <Label Text="&#xe0e3;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="Income vs expenses" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <GraphicsView x:Name="Chart" HeightRequest="200" />
+                            <HorizontalStackLayout Spacing="16" HorizontalOptions="Center" Margin="0,10,0,0">
+                                <HorizontalStackLayout Spacing="6">
+                                    <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="3" Color="#1BAF7A" VerticalOptions="Center" />
+                                    <Label Text="Income" Style="{StaticResource Muted}" />
+                                </HorizontalStackLayout>
+                                <HorizontalStackLayout Spacing="6">
+                                    <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="3" Color="#EB6834" VerticalOptions="Center" />
+                                    <Label Text="Expenses" Style="{StaticResource Muted}" />
+                                </HorizontalStackLayout>
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Spending breakdown -->
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout>
+                            <Grid Style="{StaticResource PanelHead}">
+                                <Label Text="&#xf200;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="Spending breakdown" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <Label Text="No spending this period." Style="{StaticResource Secondary}" IsVisible="{Binding NoSpending}" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Spending}" Spacing="10">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SpendingRow">
+                                        <Grid ColumnDefinitions="Auto,*,Auto,52" ColumnSpacing="10">
+                                            <BoxView WidthRequest="10" HeightRequest="10" CornerRadius="3" Color="{Binding Swatch}" VerticalOptions="Center" />
+                                            <Label Grid.Column="1" Text="{Binding Name}" FontSize="13" LineBreakMode="TailTruncation" />
+                                            <Label Grid.Column="2" Text="{Binding Amount}" FontSize="13" FontFamily="MontserratSemiBold" />
+                                            <Label Grid.Column="3" Text="{Binding Share}" Style="{StaticResource Muted}" HorizontalTextAlignment="End" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Recent transactions -->
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <VerticalStackLayout>
+                            <Grid Style="{StaticResource PanelHead}" Margin="16,16,16,4">
+                                <Label Text="&#xf362;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="Recent transactions" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <Label Text="Nothing recorded yet." Style="{StaticResource Secondary}" Margin="16,0,16,16" IsVisible="{Binding NoRecent}" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Recent}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:Row">
+                                        <Grid Padding="16,12" BindingContextChanged="OnRowBound" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                            <Border Style="{StaticResource IconTile}" WidthRequest="34" HeightRequest="34" StrokeThickness="0">
+                                                <Label Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="12" TextColor="{Binding AmountColorOrDefault}" HorizontalOptions="Center" />
+                                            </Border>
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Label Text="{Binding Title}" Style="{StaticResource RowTitle}" />
+                                                <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}" LineBreakMode="TailTruncation" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="2" Text="{Binding Amount}" Style="{StaticResource Amount}" TextColor="{Binding AmountColorOrDefault}" VerticalOptions="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Account balances -->
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <VerticalStackLayout>
+                            <Grid Style="{StaticResource PanelHead}" Margin="16,16,16,4">
+                                <Label Text="&#xf19c;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="Account balances" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Accounts}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:Row">
+                                        <Grid Padding="16,12" BindingContextChanged="OnRowBound" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                            <Border Style="{StaticResource IconTile}" WidthRequest="34" HeightRequest="34">
+                                                <Label Text="{Binding Icon}" Style="{StaticResource Icon}" FontSize="13" HorizontalOptions="Center" />
+                                            </Border>
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                                <Label Text="{Binding Title}" Style="{StaticResource RowTitle}" />
+                                                <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}" />
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout Grid.Column="2" Spacing="3" VerticalOptions="Center">
+                                                <Label Text="{Binding Amount}" Style="{StaticResource Amount}" TextColor="{Binding AmountColorOrDefault}" />
+                                                <Border IsVisible="{Binding HasTag}" HorizontalOptions="End" Padding="7,1" StrokeShape="RoundRectangle 9" StrokeThickness="1"
+                                                        Stroke="{AppThemeBinding Light=#ECE4C2, Dark=#4A4428}" BackgroundColor="{AppThemeBinding Light=#F4EFDB, Dark=#2F2C1E}">
+                                                    <Label Text="{Binding Tag}" FontFamily="MontserratBold" FontSize="9"
+                                                           TextColor="{AppThemeBinding Light={StaticResource Gold}, Dark={StaticResource GoldInkDark}}" />
+                                                </Border>
+                                            </VerticalStackLayout>
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Budgets -->
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout>
+                            <Grid Style="{StaticResource PanelHead}">
+                                <Label Text="&#xf1de;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="Budgets this month" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <Label Text="No budgets running." Style="{StaticResource Secondary}" IsVisible="{Binding NoBudgets}" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Budgets}" Spacing="14">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:Meter">
+                                        <VerticalStackLayout Spacing="6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Text="{Binding Title}" Style="{StaticResource RowTitle}" FontSize="13" />
+                                                <Label Grid.Column="1" Text="{Binding Percent}" FontFamily="MontserratSemiBold" FontSize="13" />
+                                            </Grid>
+                                            <ProgressBar Progress="{Binding Progress}" ProgressColor="{Binding Bar}" />
+                                            <Label Text="{Binding Detail}" Style="{StaticResource Muted}" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Savings goals -->
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout>
+                            <Grid Style="{StaticResource PanelHead}">
+                                <Label Text="&#xf4d3;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="Savings goals" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <Label Text="No active goals." Style="{StaticResource Secondary}" IsVisible="{Binding NoGoals}" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Goals}" Spacing="14">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:Meter">
+                                        <VerticalStackLayout Spacing="6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Text="{Binding Title}" Style="{StaticResource RowTitle}" FontSize="13" />
+                                                <Label Grid.Column="1" Text="{Binding Percent}" FontFamily="MontserratSemiBold" FontSize="13" />
+                                            </Grid>
+                                            <ProgressBar Progress="{Binding Progress}" ProgressColor="{Binding Bar}" />
+                                            <Label Text="{Binding Detail}" Style="{StaticResource Muted}" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Upcoming bills -->
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <VerticalStackLayout>
+                            <Grid Style="{StaticResource PanelHead}" Margin="16,16,16,4">
+                                <Label Text="&#xf274;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="Upcoming bills" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <Label Text="Nothing due in the next 30 days." Style="{StaticResource Secondary}" Margin="16,0,16,16" IsVisible="{Binding NoBills}" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Bills}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:Row">
+                                        <Grid Padding="16,12" BindingContextChanged="OnRowBound" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="{Binding Title}" Style="{StaticResource RowTitle}" />
+                                                <Label Text="{Binding Subtitle}" Style="{StaticResource Muted}" TextColor="{Binding AmountColorOrDefault}" />
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Text="{Binding Amount}" Style="{StaticResource Amount}" VerticalOptions="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Financial summary -->
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout>
+                            <Grid Style="{StaticResource PanelHead}">
+                                <Label Text="&#xf0ae;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="Financial summary" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <FlexLayout BindableLayout.ItemsSource="{Binding Summary}" Wrap="Wrap" JustifyContent="SpaceBetween">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SummaryItem">
+                                        <Border FlexLayout.Basis="48.5%" Margin="0,0,0,10" Padding="12,10" StrokeShape="RoundRectangle 10" StrokeThickness="1"
+                                                Stroke="{AppThemeBinding Light={StaticResource BorderLight}, Dark={StaticResource BorderDark}}"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource PageLight}, Dark={StaticResource PageDark}}">
+                                            <VerticalStackLayout Spacing="3">
+                                                <Label Text="{Binding Label}" Style="{StaticResource Eyebrow}" FontSize="9" />
+                                                <Label Text="{Binding Value}" FontFamily="MontserratBold" FontSize="15" TextColor="{Binding ValueColorOrDefault}" />
+                                            </VerticalStackLayout>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </FlexLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+    </RefreshView>
+</ContentPage>

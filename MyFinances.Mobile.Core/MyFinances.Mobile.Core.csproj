@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The app's logic that does not need a phone: talking to the API, the
+    queue of changes made without signal and sending them. Plain .NET,
+    so MyFinances.Tests runs it against the real website.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MyFinances.Mobile.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MyFinances.Contracts\MyFinances.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

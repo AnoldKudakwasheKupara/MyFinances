@@ -76,6 +76,25 @@ The tests create a throwaway database next to yours (named
 the same user secret as the app, or `MYFINANCES_TEST_DB` if set. Your
 own data is never touched.
 
+The solution includes the Android app, so building all of it needs the
+Android tools below. To test only the website: `dotnet test
+MyFinances.Tests`.
+
+## Android app
+
+`MyFinances.Mobile` is the Android app (.NET MAUI). It signs in to the
+website and uses its JSON API under `/api/v1`, with the request and
+response models shared through `MyFinances.Contracts`. It does
+everything the website does, records changes without a connection and
+sends them later, and turns the website's reminders into phone
+notifications. It ships as one APK,
+[`MyFinances/wwwroot/app/MyFinances.apk`](MyFinances/wwwroot/app/MyFinances.apk):
+copy it to a phone, install, sign in, and it keeps itself up to date
+from the website. How to run it and how it fits together:
+[`docs/MOBILE-PLAN.md`](docs/MOBILE-PLAN.md). Installing, updating and
+releasing a new version:
+[`docs/ANDROID-RELEASE.md`](docs/ANDROID-RELEASE.md).
+
 ## Database changes
 
 `dotnet-ef` is pinned in the repository's tool manifest:

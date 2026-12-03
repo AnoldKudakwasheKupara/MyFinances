@@ -5,14 +5,6 @@ using MyFinances.ViewModels;
 
 namespace MyFinances.Services
 {
-    public enum BillState
-    {
-        Upcoming,
-        DueSoon,
-        Overdue,
-        Inactive
-    }
-
     public record BillStatus(Bill Bill, BillState State)
     {
         public int DaysUntilDue => Bill.NextDueDate.DayNumber - UserPreferences.Today.DayNumber;
@@ -179,7 +171,7 @@ namespace MyFinances.Services
             {
                 await _context.SaveChangesAsync();
             }
-            catch (DbUpdateException ex) when (ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+            catch (DbUpdateException ex) when (DbErrors.IsDuplicateKey(ex))
             {
                 // Two clicks raced: the unique index let only one through.
                 return ServiceResult.Refused($"The {dueDate:d MMM yyyy} payment has already been recorded.");

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+    The app's frame: a white top bar, and tabs along the bottom for what
+    people use every day. Everything else is one tap away under More.
+    The tabs are added in AppShell.xaml.cs.
+-->
+<Shell x:Class="MyFinances.Mobile.AppShell"
+       xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       FlyoutBehavior="Disabled"
+       Shell.BackgroundColor="{AppThemeBinding Light={StaticResource CardLight}, Dark={StaticResource CardDark}}"
+       Shell.ForegroundColor="{AppThemeBinding Light={StaticResource InkLight}, Dark={StaticResource InkDark}}"
+       Shell.TitleColor="{AppThemeBinding Light={StaticResource HeadLight}, Dark={StaticResource InkDark}}"
+       Shell.TabBarBackgroundColor="{AppThemeBinding Light={StaticResource CardLight}, Dark={StaticResource CardDark}}"
+       Shell.TabBarForegroundColor="{StaticResource Primary}"
+       Shell.TabBarTitleColor="{StaticResource Primary}"
+       Shell.TabBarUnselectedColor="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}">
+</Shell>

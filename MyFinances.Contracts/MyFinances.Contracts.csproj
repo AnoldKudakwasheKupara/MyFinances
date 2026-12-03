@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What the website's API and the Android app agree on: the enums the
+    database stores and the shapes that go over the wire. Plain .NET,
+    with nothing from ASP.NET, so the app can use it as it is.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MyFinances.Contracts</RootNamespace>
+  </PropertyGroup>
+
+</Project>

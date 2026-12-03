@@ -1,0 +1,1032 @@
+using Microsoft.Maui.Controls.Shapes;
+using MyFinances.Contracts;
+using MyFinances.Entities;
+using MyFinances.Mobile.Services;
+using MyFinances.Mobile.ViewModels;
+using static MyFinances.Mobile.Pages.QuickAddParts;
+
+namespace MyFinances.Mobile.Pages;
+
+/// <summary>
+/// Recording money in or out in a few seconds: the amount on the app's
+/// own number pad, a category tile, an account chip, save. It saves the
+/// way the full form does: into the queue first with an id made on the
+/// phone, then sent at once when there is a connection, so it works
+/// offline and an entry is never recorded twice. Opened from the "+"
+/// button, and from the home-screen shortcut (?shortcut=true).
+/// </summary>
+public sealed class QuickAddPage : ContentPage, IQueryAttributable
+{
+	private static readonly TransactionType[] Kinds = [TransactionType.Expense, TransactionType.Income, TransactionType.Transfer];
+
+	/// <summary>The largest amount the website accepts (LedgerService.MaxAmount).</summary>
+	private const decimal MaxAmount = 9_999_999_999_999m;
+
+	/// <summary>The website's longest description.</summary>
+	private const int MaxDescription = 200;
+
+	/// <summary>Category tiles shown before "More…" (two rows of four, "More…" included).</summary>
+	private const int FirstTiles = 8;
+
+	private const int TileColumns = 4;
+
+	private enum Day { Today, Yesterday, Picked }
+
+	private readonly ApiClient _api;
+	private readonly DataStore _data;
+	private readonly Session _session;
+	private readonly SyncService _sync;
+
+	// ---------- What is shown ----------
+
+	private readonly Notice _notice = new();
+	private readonly Button[] _typeButtons = new Button[3];
+	private readonly Label _amountText = new() { FontFamily = "MontserratBold", FontSize = 40, HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.HeadTruncation };
+	private readonly Border _amountBox;
+	private readonly ContentView _currency = new() { HorizontalOptions = LayoutOptions.Center };
+	private readonly Label _amountError = Parts.ErrorLabel();
+
+	private readonly ScrollView _scroll = new();
+	private readonly VerticalStackLayout _body = new() { Padding = new Thickness(16, 4, 16, 16), Spacing = 18, IsVisible = false };
+	private readonly VerticalStackLayout _skeleton = Kit.Skeleton(4, 56);
+
+	private readonly HorizontalStackLayout _repeatRow = new() { Spacing = 8 };
+	private readonly Label _accountCaption = Caption("Paid from");
+	private readonly HorizontalStackLayout _accountRow = new() { Spacing = 8 };
+	private readonly Label _accountError = Parts.ErrorLabel();
+
+	private readonly VerticalStackLayout _categorySection = new() { Spacing = 8 };
+	private readonly Grid _categoryGrid = new() { ColumnSpacing = 8, RowSpacing = 8 };
+	private readonly Label _noCategories = new() { Style = Parts.Style("Muted"), IsVisible = false };
+	private readonly Label _categoryError = Parts.ErrorLabel();
+
+	private readonly VerticalStackLayout _toSection = new() { Spacing = 8, IsVisible = false };
+	private readonly HorizontalStackLayout _toRow = new() { Spacing = 8 };
+	private readonly Label _toError = Parts.ErrorLabel();
+	private readonly VerticalStackLayout _receivedSection = new() { Spacing = 6, IsVisible = false };
+	private readonly Border _receivedBox;
+	private readonly Label _receivedText = new() { FontFamily = "MontserratBold", FontSize = 22, VerticalOptions = LayoutOptions.Center };
+	private readonly Label _receivedHint = new() { Style = Parts.Style("Muted") };
+	private readonly Label _receivedError = Parts.ErrorLabel();
+
+	private readonly HorizontalStackLayout _dateRow = new() { Spacing = 8 };
+	private readonly DatePicker _datePicker = new() { Opacity = 0, InputTransparent = true, WidthRequest = 1, HeightRequest = 1, HorizontalOptions = LayoutOptions.Start };
+	private readonly Label _dateError = Parts.ErrorLabel();
+
+	private readonly Entry _description = new() { MaxLength = MaxDescription, ReturnType = ReturnType.Done, ClearButtonVisibility = ClearButtonVisibility.WhileEditing };
+	private readonly Label _descriptionError = Parts.ErrorLabel();
+
+	private readonly Label _receiptName = new() { LineBreakMode = LineBreakMode.MiddleTruncation, VerticalOptions = LayoutOptions.Center, Style = Parts.Style("Secondary") };
+	private readonly Grid _receiptRow;
+
+	private readonly Border _padArea;
+	private readonly NumberPad _pad = new();
+	private readonly Button _save = new() { HeightRequest = 54, FontSize = 16 };
+
+	// ---------- What is entered ----------
+
+	private List<AccountResponse> _accounts = [];
+	private List<CategoryResponse> _categories = [];
+	private TransactionType _kind = TransactionType.Expense;
+	private int? _accountId;
+	private int? _toAccountId;
+	private int? _categoryId;
+	private DateOnly _date = DateOnly.FromDateTime(DateTime.Today);
+	private Day _day = Day.Today;
+	private readonly TypedAmount _amount = new();
+	private readonly TypedAmount _received = new();
+	private bool _typingReceived;
+	private bool _allCategories;
+	private ReceiptPick? _receipt;
+	private bool _receiptQueued;
+	private bool _picking;
+
+	/// <summary>Made once, so saving again after a refusal changes the same entry rather than adding one.</summary>
+	private readonly Guid _clientId = Guid.NewGuid();
+
+	private bool _saving;
+	private bool _closing;
+
+	private IDictionary<string, object> _query = new Dictionary<string, object>();
+	private bool _started;
+
+	public QuickAddPage(ApiClient api, DataStore data, Session session, SyncService sync)
+	{
+		_api = api;
+		_data = data;
+		_session = session;
+		_sync = sync;
+
+		Title = "Add";
+		Kit.AddInfo(this,
+			"Type the amount on the number pad, tap a category and save. " +
+			"The categories you use most come first, and \"Repeat last\" fills in your last entry. " +
+			"Without a connection it's kept on your phone and sent when you're back online. " +
+			"\"More details\" opens the full form, for notes and the rest.");
+
+		// ----- Expense / Income / Transfer -----
+
+		var typeSwitch = new Grid { ColumnSpacing = 6, Padding = 4 };
+
+		for (var i = 0; i < Kinds.Length; i++)
+		{
+			var kind = Kinds[i];
+			var button = new Button
+			{
+				Text = kind.ToString(),
+				FontSize = 14,
+				Padding = new Thickness(4, 8),
+				HeightRequest = 48,
+				MinimumHeightRequest = 48,
+				CornerRadius = 6
+			};
+
+			button.Clicked += (_, _) => SetKind(kind);
+			_typeButtons[i] = button;
+			typeSwitch.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+			typeSwitch.Children.Add(button.Column(i));
+		}
+
+		var typeBox = new Border
+		{
+			StrokeShape = new RoundRectangle { CornerRadius = 8 },
+			StrokeThickness = 1,
+			Content = typeSwitch
+		}.Themed(Edge, Soft);
+
+		// ----- The amount, large and first -----
+
+		_amountBox = new Border
+		{
+			Padding = new Thickness(12, 6, 12, 8),
+			StrokeThickness = 0,
+			BackgroundColor = Colors.Transparent,
+			StrokeShape = new RoundRectangle { CornerRadius = 12 },
+			Content = new VerticalStackLayout
+			{
+				Spacing = 4,
+				Children = { _amountText, _currency, _amountError }
+			}
+		}.Described("Amount").WhenTapped(() => TypeInto(received: false));
+
+		_amountError.HorizontalTextAlignment = TextAlignment.Center;
+
+		// ----- Repeat last -----
+
+		var repeatScroll = new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _repeatRow };
+
+		// ----- Account -----
+
+		var accountSection = new VerticalStackLayout
+		{
+			Spacing = 8,
+			Children =
+			{
+				_accountCaption,
+				new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _accountRow },
+				_accountError
+			}
+		};
+
+		// ----- Category, or where a transfer goes -----
+
+		for (var c = 0; c < TileColumns; c++)
+			_categoryGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+
+		_categorySection.Children.Add(Caption("Category"));
+		_categorySection.Children.Add(_categoryGrid);
+		_categorySection.Children.Add(_noCategories);
+		_categorySection.Children.Add(_categoryError);
+
+		_receivedBox = new Border
+		{
+			Padding = new Thickness(14, 0),
+			HeightRequest = 56,
+			StrokeShape = new RoundRectangle { CornerRadius = 8 },
+			Content = _receivedText
+		}.Described("Amount received").WhenTapped(() => TypeInto(received: true));
+
+		_receivedSection.Children.Add(Caption("Amount received"));
+		_receivedSection.Children.Add(_receivedBox);
+		_receivedSection.Children.Add(_receivedHint);
+		_receivedSection.Children.Add(_receivedError);
+
+		_toSection.Children.Add(Caption("To account"));
+		_toSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _toRow });
+		_toSection.Children.Add(_toError);
+		_toSection.Children.Add(_receivedSection);
+
+		// ----- Date -----
+
+		_datePicker.DateSelected += (_, _) => PickedDate();
+		_datePicker.PropertyChanged += (_, e) =>
+		{
+			if (e.PropertyName == nameof(DatePicker.IsOpen) && !_datePicker.IsOpen)
+				PickedDate();
+		};
+
+		var dateSection = new VerticalStackLayout
+		{
+			Spacing = 8,
+			Children =
+			{
+				Caption("Date"),
+				new Grid { Children = { _datePicker, _dateRow } },
+				_dateError
+			}
+		};
+
+		// ----- Description -----
+
+		_description.Focused += (_, _) => _padArea!.IsVisible = false;
+		_description.Unfocused += (_, _) => _padArea!.IsVisible = true;
+		_description.Completed += (_, _) => _description.Unfocus();
+
+		var descriptionSection = new VerticalStackLayout
+		{
+			Children =
+			{
+				Caption("Description (optional)"),
+				new Border { Style = Parts.Style("Field"), Content = _description },
+				_descriptionError
+			}
+		};
+
+		// ----- Receipt -----
+
+		var photo = ReceiptButton("Photo", Icons.Camera, "Take a photo of the receipt");
+		photo.Clicked += async (_, _) => await UseReceiptAsync(Receipts.TakePhotoAsync);
+
+		var file = ReceiptButton("Choose file", Icons.Paperclip, "Choose a receipt file");
+		file.Clicked += async (_, _) => await UseReceiptAsync(Receipts.PickFileAsync);
+
+		var removeReceipt = new Button
+		{
+			Text = Icons.Close,
+			FontFamily = "FA",
+			FontSize = 16,
+			WidthRequest = 48,
+			HeightRequest = 48,
+			Padding = 0,
+			Style = Parts.Style("LinkButton"),
+			TextColor = Palette.Expense
+		};
+
+		SemanticProperties.SetDescription(removeReceipt, "Remove the receipt");
+		removeReceipt.Clicked += (_, _) =>
+		{
+			_receipt = null;
+			ShowReceipt();
+		};
+
+		_receiptRow = new Grid
+		{
+			IsVisible = false,
+			ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) },
+			ColumnSpacing = 8,
+			Children =
+			{
+				new Label { Text = Icons.Paperclip, Style = Parts.Style("Icon"), VerticalOptions = LayoutOptions.Center },
+				_receiptName.Column(1),
+				removeReceipt.Column(2)
+			}
+		};
+
+		var receiptSection = new VerticalStackLayout
+		{
+			Spacing = 8,
+			Children =
+			{
+				Caption("Receipt (optional)"),
+				new Grid
+				{
+					ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) },
+					ColumnSpacing = 8,
+					Children = { photo, file.Column(1) }
+				},
+				_receiptRow
+			}
+		};
+
+		// ----- More details -----
+
+		var more = new Button
+		{
+			Text = "More details: notes and the full form",
+			Style = Parts.Style("LinkButton"),
+			FontSize = 14,
+			MinimumHeightRequest = 48,
+			HorizontalOptions = LayoutOptions.Center
+		};
+
+		more.Clicked += async (_, _) => await OpenFullFormAsync();
+
+		_body.Children.Add(repeatScroll);
+		_body.Children.Add(accountSection);
+		_body.Children.Add(_categorySection);
+		_body.Children.Add(_toSection);
+		_body.Children.Add(dateSection);
+		_body.Children.Add(descriptionSection);
+		_body.Children.Add(receiptSection);
+		_body.Children.Add(more);
+
+		_scroll.Content = new VerticalStackLayout
+		{
+			Children =
+			{
+				new ContentView { Padding = new Thickness(16, 8), Content = _skeleton },
+				_body
+			}
+		};
+
+		// ----- Number pad and Save, always in reach -----
+
+		_pad.Pressed += Press;
+
+		_save.Clicked += async (_, _) => await SaveAsync();
+
+		_padArea = new Border
+		{
+			Padding = new Thickness(16, 10, 16, 0),
+			StrokeThickness = 0,
+			Content = _pad
+		}.Themed(Edge, Soft);
+
+		var saveArea = new ContentView
+		{
+			Padding = new Thickness(16, 10, 16, 14),
+			Content = _save
+		}.Let(v => v.SetAppThemeColor(BackgroundColorProperty, Color.FromArgb(Soft.Light), Color.FromArgb(Soft.Dark)));
+
+		Content = new Grid
+		{
+			RowDefinitions =
+			{
+				new(GridLength.Auto),
+				new(GridLength.Star),
+				new(GridLength.Auto),
+				new(GridLength.Auto)
+			},
+			Children =
+			{
+				new VerticalStackLayout
+				{
+					Padding = new Thickness(16, 12, 16, 4),
+					Spacing = 8,
+					Children = { _notice, typeBox, _amountBox }
+				},
+				_scroll.Row(1),
+				_padArea.Row(2),
+				saveArea.Row(3)
+			}
+		};
+
+		SetKind(TransactionType.Expense);
+		ShowAmounts();
+		ShowDates();
+	}
+
+	/// <summary>?type=Income, ?accountId=…, ?shortcut=true: kept for when the choices have loaded.</summary>
+	public void ApplyQueryAttributes(IDictionary<string, object> query)
+	{
+		_query = new Dictionary<string, object>(query);
+		query.Clear();
+	}
+
+	protected override async void OnAppearing()
+	{
+		base.OnAppearing();
+
+		if (_started)
+			return;
+
+		_started = true;
+
+		// From the home-screen shortcut (?shortcut=true) it behaves just the same.
+		if (_query.TryGetValue("type", out var type) && Enum.TryParse<TransactionType>(type?.ToString(), true, out var kind) && Kinds.Contains(kind))
+			_kind = kind;
+
+		int? startAccount = _query.TryGetValue("accountId", out var account) && int.TryParse(account?.ToString(), out var id) ? id : null;
+
+		// What is on the phone first, so the screen is ready at once; then the fresh lists.
+		var cachedAccounts = await _data.CachedAsync<List<AccountResponse>>("accounts");
+		var cachedCategories = await _data.CachedAsync<List<CategoryResponse>>("categories");
+
+		if (cachedAccounts != null)
+			Ready(cachedAccounts, cachedCategories ?? [], startAccount);
+
+		var accounts = await _data.LoadAsync("accounts", _api.AccountsAsync);
+		var categories = await _data.LoadAsync("categories", _api.CategoriesAsync);
+
+		if (accounts.Value != null || cachedAccounts == null)
+			Ready(accounts.Value ?? cachedAccounts ?? [], categories.Value ?? cachedCategories ?? [], startAccount);
+	}
+
+	// ---------- Loading ----------
+
+	private bool _filled;
+
+	private void Ready(List<AccountResponse> accounts, List<CategoryResponse> categories, int? startAccount)
+	{
+		_accounts = accounts;
+		_categories = categories;
+
+		// The placeholder leaves the layout altogether: hidden in place, it
+		// kept its height and pushed the form below the screen.
+		_skeleton.IsVisible = false;
+		_body.IsVisible = true;
+
+		if (_scroll.Content != _body)
+		{
+			(_body.Parent as Layout)?.Children.Remove(_body);
+			_scroll.Content = _body;
+		}
+
+		if (Active().Count == 0)
+		{
+			_notice.Show("Add an account first: transactions are recorded against one. That needs a connection the first time.", Icons.Warning);
+			_save.IsEnabled = false;
+		}
+		else
+		{
+			_notice.Hide();
+			_save.IsEnabled = true;
+		}
+
+		// The first time: the default account, else the last one used, else the first.
+		if (!_filled)
+		{
+			_filled = true;
+			_accountId = FirstAccount(startAccount);
+		}
+
+		// Choices that went away since (archived, switched off) are let go.
+		if (Account(_accountId) is not { IsArchived: false })
+			_accountId = FirstAccount(null);
+
+		if (Account(_toAccountId) is not { IsArchived: false })
+			_toAccountId = null;
+
+		if (_categoryId != null && !Choosable().Any(c => c.Id == _categoryId))
+			_categoryId = null;
+
+		SetKind(_kind);
+	}
+
+	private int? FirstAccount(int? start)
+	{
+		var active = Active();
+		var me = _session.Me;
+
+		foreach (var id in new[] { start, me?.DefaultAccountId, QuickAddMemory.LastAccountId(me?.Id) })
+		{
+			if (id != null && active.Any(a => a.Id == id))
+				return id;
+		}
+
+		return active.FirstOrDefault()?.Id;
+	}
+
+	private List<AccountResponse> Active() => _accounts.Where(a => !a.IsArchived).ToList();
+
+	private AccountResponse? Account(int? id) => id == null ? null : _accounts.FirstOrDefault(a => a.Id == id);
+
+	/// <summary>Categories of this kind that are in use, the most used and latest first.</summary>
+	private List<CategoryResponse> Choosable()
+	{
+		var kind = _kind == TransactionType.Income ? CategoryKind.Income : CategoryKind.Expense;
+		var score = QuickAddMemory.Scores(_session.Me?.Id);
+
+		return _categories
+			.Where(c => c.Kind == kind && c.IsActive)
+			.OrderByDescending(c => score(c.Id))
+			.ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+			.ToList();
+	}
+
+	// ---------- Drawing ----------
+
+	private void SetKind(TransactionType kind)
+	{
+		if (kind != _kind)
+		{
+			_categoryId = null;
+			_allCategories = false;
+		}
+
+		_kind = kind;
+
+		for (var i = 0; i < Kinds.Length; i++)
+		{
+			var on = Kinds[i] == kind;
+			var button = _typeButtons[i];
+
+			if (on)
+				button.Tinted(BackgroundColorProperty, Card);
+			else
+				button.BackgroundColor = Colors.Transparent;
+
+			button.Tinted(Button.TextColorProperty, on ? KindInk(Kinds[i]) : Muted);
+			button.FontFamily = on ? "MontserratBold" : "MontserratSemiBold";
+			button.Shadow = on ? new Shadow { Opacity = 0.08f, Radius = 3, Offset = new Point(0, 1) } : null!;
+			SemanticProperties.SetDescription(button, on ? $"{Kinds[i]}, selected" : Kinds[i].ToString());
+		}
+
+		_amountText.Tinted(Label.TextColorProperty, KindInk(kind));
+
+		_accountCaption.Text = kind switch
+		{
+			TransactionType.Income => "Paid into",
+			TransactionType.Transfer => "From account",
+			_ => "Paid from"
+		};
+
+		_save.Text = $"Save {kind.ToString().ToLowerInvariant()}";
+
+		_categorySection.IsVisible = kind != TransactionType.Transfer;
+		_toSection.IsVisible = kind == TransactionType.Transfer;
+
+		if (kind == TransactionType.Transfer && _toAccountId == null)
+		{
+			// With two accounts, the other one is the only place it can go.
+			var others = Active().Where(a => a.Id != _accountId).ToList();
+
+			if (others.Count == 1)
+				_toAccountId = others[0].Id;
+		}
+
+		ShowAccounts();
+		ShowCategories();
+		ShowRepeat();
+		ShowAmounts();
+		ShowDescriptionHint();
+	}
+
+	private void ShowAccounts()
+	{
+		_accountRow.Children.Clear();
+		_toRow.Children.Clear();
+
+		foreach (var a in Active())
+		{
+			var account = a;
+
+			_accountRow.Children.Add(Chip(a.Name, a.Id == _accountId, () =>
+			{
+				_accountId = account.Id;
+				_accountError.Show(null);
+				ShowAccounts();
+				ShowAmounts();
+			}, sub: a.Currency.ToString()));
+
+			if (_kind == TransactionType.Transfer)
+			{
+				_toRow.Children.Add(Chip(a.Name, a.Id == _toAccountId, () =>
+				{
+					_toAccountId = account.Id;
+					_toError.Show(null);
+					ShowAccounts();
+					ShowAmounts();
+					ShowDescriptionHint();
+				}, sub: a.Currency.ToString()));
+			}
+		}
+	}
+
+	private void ShowCategories()
+	{
+		_categoryGrid.Children.Clear();
+		_categoryGrid.RowDefinitions.Clear();
+
+		if (_kind == TransactionType.Transfer)
+			return;
+
+		var all = Choosable();
+		var tiles = new List<View>();
+		// CategoryIcons.Ink's colours, as a light and dark pair so a theme change repaints them.
+		var inkPair = _kind == TransactionType.Income ? KindInk(TransactionType.Income) : ("#2A8F82", "#2A8F82");
+
+		_noCategories.Text = $"There are no {_kind.ToString().ToLowerInvariant()} categories in use. Add them under More › Categories.";
+		_noCategories.IsVisible = all.Count == 0;
+
+		var shown = all;
+
+		if (!_allCategories && all.Count > FirstTiles)
+		{
+			shown = all.Take(FirstTiles - 1).ToList();
+
+			// The chosen one stays in view even when it isn't among the first.
+			if (_categoryId is { } chosen && shown.All(c => c.Id != chosen) && all.FirstOrDefault(c => c.Id == chosen) is { } picked)
+				shown[^1] = picked;
+		}
+
+		foreach (var c in shown)
+		{
+			var category = c;
+
+			tiles.Add(Tile(CategoryIcons.Glyph(c.Icon), c.Name, inkPair, c.Id == _categoryId, () =>
+			{
+				_categoryId = category.Id;
+				_categoryError.Show(null);
+				ShowCategories();
+				ShowDescriptionHint();
+			}));
+		}
+
+		if (all.Count > FirstTiles)
+		{
+			var more = _allCategories ? "Fewer" : "More…";
+
+			tiles.Add(Tile(CategoryIcons.Glyph("three-dots"), more, Muted, false, () =>
+			{
+				_allCategories = !_allCategories;
+				ShowCategories();
+			}, _allCategories ? "Show fewer categories" : "Show all categories"));
+		}
+
+		for (var i = 0; i < tiles.Count; i++)
+		{
+			if (i % TileColumns == 0)
+				_categoryGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+			_categoryGrid.Children.Add(tiles[i].Row(i / TileColumns).Column(i % TileColumns));
+		}
+	}
+
+	private void ShowRepeat()
+	{
+		_repeatRow.Children.Clear();
+
+		var last = QuickAddMemory.Last(_session.Me?.Id);
+		var account = Account(last?.AccountId);
+
+		if (last == null || account is not { IsArchived: false })
+			return;
+
+		var what = last.Description
+			?? (last.Type == TransactionType.Transfer
+				? Account(last.ToAccountId)?.Name is { } to ? $"Transfer to {to}" : "Transfer"
+				: _categories.FirstOrDefault(c => c.Id == last.CategoryId)?.Name ?? last.Type.ToString());
+
+		var amount = Amounts.Format(last.Amount, account.Currency);
+
+		_repeatRow.Children.Add(Chip("Repeat last", false, () => Repeat(last), Icons.Retry, $"{what} · {amount}",
+			$"Repeat last: {what}, {amount}"));
+	}
+
+	private void ShowAmounts()
+	{
+		var from = Account(_accountId);
+		var to = Account(_toAccountId);
+		var symbol = from == null ? string.Empty : MyFinances.Services.Money.Symbol(from.Currency);
+
+		_amountText.Text = symbol + _amount.Display;
+		_amountText.Opacity = _amount.IsEmpty ? 0.45 : 1;
+		_currency.Content = from == null ? null : Parts.CurrencyTag(from.Currency);
+		SemanticProperties.SetDescription(_amountBox, _amount.IsEmpty ? "Amount, empty" : $"Amount: {_amountText.Text} {from?.Currency}");
+
+		var showReceived = _kind == TransactionType.Transfer && from != null && to != null && from.Currency != to.Currency;
+		_receivedSection.IsVisible = showReceived;
+
+		if (!showReceived)
+			_typingReceived = false;
+
+		if (showReceived)
+		{
+			_receivedText.Text = MyFinances.Services.Money.Symbol(to!.Currency) + _received.Display;
+			_receivedText.Opacity = _received.IsEmpty ? 0.45 : 1;
+			_receivedText.Tinted(Label.TextColorProperty, KindInk(TransactionType.Transfer));
+			_receivedHint.Text = $"{from!.Name} is in {from.Currency} and {to.Name} in {to.Currency}: tap above, then type how much {to.Currency} arrived.";
+		}
+
+		// Which one the number pad is typing into.
+		_receivedBox.StrokeThickness = _typingReceived ? 2 : 1;
+		_receivedBox.Themed(_typingReceived ? OnEdge : Edge, Card);
+		_amountBox.StrokeThickness = showReceived && !_typingReceived ? 2 : 0;
+		_amountBox.Themed(OnEdge, ("#00FFFFFF", "#00000000"));
+	}
+
+	private void ShowDates()
+	{
+		_dateRow.Children.Clear();
+
+		_dateRow.Children.Add(Chip("Today", _day == Day.Today, () => SetDate(DateTime.Today, Day.Today)));
+		_dateRow.Children.Add(Chip("Yesterday", _day == Day.Yesterday, () => SetDate(DateTime.Today.AddDays(-1), Day.Yesterday)));
+		_dateRow.Children.Add(Chip(_day == Day.Picked ? _date.ToString("ddd d MMM") : "Pick…", _day == Day.Picked, PickDate, Icons.Calendar,
+			description: _day == Day.Picked ? $"Date: {_date:d MMMM yyyy}. Pick another date" : "Pick a date"));
+	}
+
+	private void ShowDescriptionHint()
+	{
+		var fallback = DefaultDescription();
+		_description.Placeholder = fallback == null ? "e.g. Lunch with the team" : $"“{fallback}” if left empty";
+	}
+
+	private void ShowReceipt()
+	{
+		_receiptRow.IsVisible = _receipt != null;
+		_receiptName.Text = _receipt?.FileName;
+	}
+
+	private static Button ReceiptButton(string text, string glyph, string description)
+	{
+		var button = new Button
+		{
+			Text = text,
+			Style = Parts.Style("LightButton"),
+			FontSize = 14,
+			MinimumHeightRequest = 48,
+			ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Left, 8)
+		};
+
+		var icon = new FontImageSource { FontFamily = "FA", Glyph = glyph, Size = 15 };
+		icon.SetAppThemeColor(FontImageSource.ColorProperty, Color.FromArgb("#10675D"), Color.FromArgb("#9FCDC7"));
+		button.ImageSource = icon;
+
+		SemanticProperties.SetDescription(button, description);
+		return button;
+	}
+
+	// ---------- Reacting ----------
+
+	private void Press(char key)
+	{
+		var target = _typingReceived ? _received : _amount;
+		target.Press(key);
+
+		(_typingReceived ? _receivedError : _amountError).Show(null);
+		ShowAmounts();
+	}
+
+	private void TypeInto(bool received)
+	{
+		_description.Unfocus();
+		_typingReceived = received;
+		_padArea.IsVisible = true;
+		ShowAmounts();
+	}
+
+	private void SetDate(DateTime date, Day day)
+	{
+		_date = DateOnly.FromDateTime(date);
+		_day = day;
+		_dateError.Show(null);
+		ShowDates();
+	}
+
+	private void PickDate()
+	{
+		_picking = true;
+		_datePicker.Date = _date.ToDateTime(TimeOnly.MinValue);
+		_datePicker.IsOpen = true;
+	}
+
+	private void PickedDate()
+	{
+		if (!_picking || _datePicker.Date is not { } picked)
+			return;
+
+		_picking = false;
+
+		var day = picked.Date == DateTime.Today ? Day.Today
+			: picked.Date == DateTime.Today.AddDays(-1) ? Day.Yesterday
+			: Day.Picked;
+
+		SetDate(picked.Date, day);
+	}
+
+	private void Repeat(QuickAddEntry last)
+	{
+		_kind = last.Type;
+		_accountId = last.AccountId;
+		_toAccountId = Account(last.ToAccountId) is { IsArchived: false } ? last.ToAccountId : null;
+		_categoryId = last.CategoryId;
+		_allCategories = false;
+
+		if (_categoryId != null && !Choosable().Any(c => c.Id == _categoryId))
+			_categoryId = null;
+
+		_amount.Set(last.Amount);
+
+		if (last.ToAmount is { } received)
+			_received.Set(received);
+		else
+			_received.Clear();
+
+		_typingReceived = false;
+		_description.Text = last.Description;
+
+		foreach (var error in Errors())
+			error.Show(null);
+
+		SetKind(_kind);
+		Feedback.Buzz();
+	}
+
+	private async Task UseReceiptAsync(Func<Task<(ReceiptPick? Pick, string? Problem)>> get)
+	{
+		try
+		{
+			var (pick, problem) = await get();
+
+			if (problem != null)
+				await DisplayAlertAsync("Receipt", problem, "OK");
+
+			if (pick != null)
+			{
+				_receipt = pick;
+				ShowReceipt();
+			}
+		}
+		catch (Exception ex) when (ex is PermissionException or FeatureNotSupportedException)
+		{
+			await DisplayAlertAsync("Receipt", "The phone didn't allow that. Try choosing a file instead.", "OK");
+		}
+	}
+
+	/// <summary>
+	/// The full form, with what is entered so far. It takes the place of
+	/// this screen, so going back from it returns to where quick add was opened.
+	/// </summary>
+	private async Task OpenFullFormAsync()
+	{
+		var query = new Dictionary<string, object> { ["type"] = _kind.ToString() };
+
+		if (_accountId is { } account)
+			query["accountId"] = account;
+
+		// Read by the full form once it takes them (see the report); ignored until then.
+		if (!_amount.IsEmpty)
+			query["amount"] = _amount.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+		if (_kind != TransactionType.Transfer && _categoryId is { } category)
+			query["categoryId"] = category;
+
+		if (_kind == TransactionType.Transfer && _toAccountId is { } to)
+			query["toAccountId"] = to;
+
+		if (_kind == TransactionType.Transfer && !_received.IsEmpty)
+			query["toAmount"] = _received.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+		if (!string.IsNullOrWhiteSpace(_description.Text))
+			query["description"] = _description.Text.Trim();
+
+		query["date"] = _date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+		_closing = true;
+		await Shell.Current.GoToAsync($"../{AppShell.Routes.TransactionForm}", query);
+	}
+
+	// ---------- Saving ----------
+
+	private string? DefaultDescription()
+	{
+		if (_kind == TransactionType.Transfer)
+			return Account(_toAccountId) is { } to ? $"Transfer to {to.Name}" : null;
+
+		return _categories.FirstOrDefault(c => c.Id == _categoryId)?.Name;
+	}
+
+	private Label[] Errors() =>
+		[_amountError, _accountError, _categoryError, _toError, _receivedError, _dateError, _descriptionError];
+
+	/// <summary>The entry as the website takes it, or null with the problems shown.</summary>
+	private TransactionRequest? Read()
+	{
+		var amount = _amount.Value;
+		var received = _received.Value;
+		var from = Account(_accountId);
+		var to = Account(_toAccountId);
+		var category = _kind == TransactionType.Transfer ? null : _categories.FirstOrDefault(c => c.Id == _categoryId);
+		var typed = _description.Text?.Trim() ?? string.Empty;
+
+		// The website requires a description: the category's name (or "Transfer to …") stands in.
+		var description = typed.Length > 0 ? typed : DefaultDescription() ?? string.Empty;
+
+		if (description.Length > MaxDescription)
+			description = description[..MaxDescription];
+
+		_amountError.Show(_amount.IsEmpty || amount <= 0 ? "Enter an amount above zero."
+			: amount > MaxAmount ? "That amount is too large." : null);
+		_accountError.Show(from == null ? "Choose an account." : null);
+		_categoryError.Show(_kind != TransactionType.Transfer && category == null ? "Choose a category." : null);
+		_toError.Show(_kind == TransactionType.Transfer
+			? to == null ? "Choose where the money went." : to.Id == from?.Id ? "Choose a different account." : null
+			: null);
+		_receivedError.Show(_receivedSection.IsVisible
+			? received <= 0 ? "Enter the amount that arrived." : received > MaxAmount ? "The amount received is too large." : null
+			: null);
+		_dateError.Show(
+			from != null && _date < from.OpeningDate ? $"{from.Name} was opened on {from.OpeningDate:d MMM yyyy}; the date cannot be earlier."
+			: _kind == TransactionType.Transfer && to != null && _date < to.OpeningDate ? $"{to.Name} was opened on {to.OpeningDate:d MMM yyyy}; the date cannot be earlier."
+			: null);
+		_descriptionError.Show(_kind == TransactionType.Transfer && description.Length == 0 ? "Say what it was." : null);
+
+		if (Errors().FirstOrDefault(e => e.IsVisible) is { } first)
+		{
+			if (first != _amountError)
+				_ = _scroll.ScrollToAsync(first, ScrollToPosition.Center, true);
+
+			return null;
+		}
+
+		return new TransactionRequest
+		{
+			ClientId = _clientId,
+			Type = _kind,
+			Date = _date,
+			Description = description,
+			Amount = amount,
+			AccountId = from!.Id,
+			ToAccountId = _kind == TransactionType.Transfer ? to!.Id : null,
+			ToAmount = _receivedSection.IsVisible ? received : null,
+			CategoryId = category?.Id
+		};
+	}
+
+	/// <summary>
+	/// Saved as the full form saves a new transaction: queued with the
+	/// id made on this phone (and the receipt), then sent at once. Saving
+	/// again after a refusal changes the waiting entry instead of adding
+	/// one, and the website takes a repeated id as the same entry.
+	/// </summary>
+	private async Task SaveAsync()
+	{
+		if (_saving || _closing)
+			return;
+
+		if (Read() is not { } request)
+			return;
+
+		var currency = Account(_accountId)!.Currency;
+		var summary = $"{request.Description} · {Amounts.Format(request.Amount, currency)}";
+		var outbox = _sync.Outbox;
+
+		_saving = true;
+		_save.IsEnabled = false;
+
+		try
+		{
+			var waiting = (await outbox.AllAsync()).Any(o => o.Kind == OperationKind.CreateTransaction && o.ClientId == _clientId);
+
+			if (waiting)
+			{
+				// Turned down before: the waiting entry is changed, not added again.
+				await outbox.QueueUpdateAsync(null, _clientId, request, summary);
+
+				if (_receipt != null)
+					await outbox.QueueReceiptAsync(null, _clientId, _receipt.Bytes, _receipt.FileName, request.Description);
+				else if (_receiptQueued)
+					await outbox.QueueRemoveReceiptAsync(null, _clientId, request.Description);
+			}
+			else
+			{
+				await outbox.QueueCreateAsync(request, summary, _receipt?.Bytes, _receipt?.FileName);
+			}
+
+			_receiptQueued = _receipt != null;
+
+			var outcome = await _sync.SendAsync();
+
+			// Turned down: stay here with the reason, to fix and save again.
+			var refused = (await outbox.AllAsync()).Where(o => o.Failed && o.ClientId == _clientId).ToList();
+
+			if (refused.FirstOrDefault(o => o.Kind == OperationKind.CreateTransaction) is { } notAccepted)
+			{
+				_notice.Show($"Not accepted: {notAccepted.Error}", Icons.Warning);
+				await _scroll.ScrollToAsync(0, 0, true);
+				return;
+			}
+
+			QuickAddMemory.Remember(_session.Me?.Id, new QuickAddEntry(
+				request.Type,
+				request.Amount,
+				request.AccountId,
+				request.CategoryId,
+				request.ToAccountId,
+				request.ToAmount,
+				string.IsNullOrWhiteSpace(_description.Text) ? null : request.Description));
+
+			// The entry went in; only its receipt was turned down.
+			if (refused.Count > 0)
+			{
+				await DisplayAlertAsync("Receipt not attached",
+					$"The {_kind.ToString().ToLowerInvariant()} was saved, but not its receipt: {refused[0].Error}", "OK");
+			}
+
+			Feedback.Done(outcome is SyncOutcome.Offline or SyncOutcome.TryLater
+				? "Saved on your phone — it goes when you're back online"
+				: $"{_kind} saved");
+
+			_closing = true;
+			await Shell.Current.GoToAsync("..");
+		}
+		finally
+		{
+			_saving = false;
+
+			if (!_closing)
+				_save.IsEnabled = Active().Count > 0;
+		}
+	}
+}

@@ -120,10 +120,22 @@ namespace MyFinances.Services
             };
         }
 
-        public async Task<int> CreateAsync(AccountFormViewModel form)
+        /// <summary>
+        /// Adds the account and returns its id. With a ClientId the
+        /// Android app made, a repeat of the same create returns the
+        /// account the first one made instead of adding another.
+        /// </summary>
+        public async Task<int> CreateAsync(AccountFormViewModel form, Guid? clientId = null)
         {
+            if (clientId != null &&
+                await _context.Accounts.FirstOrDefaultAsync(a => a.ClientId == clientId) is { } earlier)
+            {
+                return earlier.Id;
+            }
+
             var account = new Account
             {
+                ClientId = clientId,
                 Name = form.Name.Trim(),
                 Type = form.Type,
                 Currency = form.Currency,
@@ -133,7 +145,17 @@ namespace MyFinances.Services
             };
 
             _context.Accounts.Add(account);
-            await _context.SaveChangesAsync();
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex) when (clientId != null && DbErrors.IsDuplicateKey(ex))
+            {
+                _context.Entry(account).State = EntityState.Detached;
+
+                return (await _context.Accounts.FirstAsync(a => a.ClientId == clientId)).Id;
+            }
 
             return account.Id;
         }

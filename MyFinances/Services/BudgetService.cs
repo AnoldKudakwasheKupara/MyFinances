@@ -5,13 +5,6 @@ using MyFinances.ViewModels;
 
 namespace MyFinances.Services
 {
-    public enum BudgetState
-    {
-        OnTrack,
-        Warning,
-        Over
-    }
-
     public record BudgetStatus(
         Budget Budget,
         DateRange Window,

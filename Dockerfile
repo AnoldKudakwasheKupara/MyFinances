@@ -1,9 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
+COPY MyFinances.Contracts/MyFinances.Contracts.csproj MyFinances.Contracts/
 COPY MyFinances/MyFinances.csproj MyFinances/
 RUN dotnet restore MyFinances/MyFinances.csproj
 
+COPY MyFinances.Contracts/ MyFinances.Contracts/
 COPY MyFinances/ MyFinances/
 RUN dotnet publish MyFinances/MyFinances.csproj -c Release -o /app --no-restore
 

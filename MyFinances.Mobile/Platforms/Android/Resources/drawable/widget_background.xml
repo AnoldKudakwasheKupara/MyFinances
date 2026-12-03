@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget's card: the app's green band, corners rounded like the launcher's. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="20dp" />
+    <gradient
+        android:angle="315"
+        android:startColor="#0C5047"
+        android:centerColor="#10675D"
+        android:endColor="#0A443D"
+        android:type="linear" />
+</shape>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget's words (BalanceWidget.cs, layout/balance_widget.xml). -->
+<resources>
+    <string name="widget_label">MyFinances balance</string>
+    <string name="widget_description">MyFinances — balance and quick add</string>
+    <string name="widget_total_available">Total available</string>
+    <string name="widget_spent_this_month">Spent this month</string>
+    <string name="widget_add">+ Add</string>
+    <string name="widget_add_description">Add a transaction</string>
+    <string name="widget_empty_amount">—</string>
+    <string name="widget_not_loaded">Open MyFinances to load</string>
+    <string name="widget_preview_balance">$4,250.00</string>
+    <string name="widget_preview_spent">$1,180.40</string>
+    <string name="widget_preview_updated">Updated 2 Dec, 14:05</string>
+</resources>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<?xaml-comp compile="true" ?>
+<!--
+    The website's colours (MyFinances/wwwroot/css/app-core.css), the
+    same green and beige as HR Portal, in light and dark.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <Color x:Key="Primary">#10675D</Color>
+    <Color x:Key="PrimaryDark">#056459</Color>
+    <Color x:Key="PrimaryDeep">#043F38</Color>
+    <Color x:Key="PrimarySoft">#E8F3F1</Color>
+    <Color x:Key="PrimarySoftDark">#1F3A36</Color>
+    <Color x:Key="PrimaryInkDark">#9FCDC7</Color>
+    <Color x:Key="PrimaryEdge">#C3DED9</Color>
+    <Color x:Key="PrimaryEdgeDark">#2F5A54</Color>
+
+    <Color x:Key="Sidebar">#0C4A40</Color>
+    <Color x:Key="SidebarActive">#176A5B</Color>
+    <Color x:Key="SidebarInk">#CFDEDB</Color>
+    <Color x:Key="SidebarInkDim">#9DB5AF</Color>
+    <Color x:Key="HeroFrom">#0C5047</Color>
+    <Color x:Key="HeroTo">#0A443D</Color>
+
+    <Color x:Key="Beige">#C2B480</Color>
+    <Color x:Key="Gold">#7E6E1E</Color>
+    <Color x:Key="GoldDark">#635616</Color>
+    <Color x:Key="GoldInkDark">#BFB68F</Color>
+
+    <Color x:Key="PageLight">#FAF9F6</Color>
+    <Color x:Key="PageDark">#111517</Color>
+    <Color x:Key="CardLight">#FFFFFF</Color>
+    <Color x:Key="CardDark">#1A1F22</Color>
+    <Color x:Key="SoftLight">#F8FAFC</Color>
+    <Color x:Key="SoftDark">#161A1D</Color>
+    <Color x:Key="BorderLight">#E7E3DB</Color>
+    <Color x:Key="BorderDark">#2C3337</Color>
+
+    <Color x:Key="InkLight">#3F4245</Color>
+    <Color x:Key="InkDark">#E4E7E9</Color>
+    <Color x:Key="HeadLight">#1E293B</Color>
+    <Color x:Key="SecondaryLight">#5F6368</Color>
+    <Color x:Key="SecondaryDark">#B8BFC4</Color>
+    <Color x:Key="MutedLight">#5E6267</Color>
+    <Color x:Key="MutedDark">#9CA5AB</Color>
+
+    <Color x:Key="IncomeLight">#1F7A55</Color>
+    <Color x:Key="IncomeDark">#5FD1A0</Color>
+    <Color x:Key="ExpenseLight">#C02B2B</Color>
+    <Color x:Key="ExpenseDark">#F39191</Color>
+    <Color x:Key="TransferLight">#2B62B8</Color>
+    <Color x:Key="TransferDark">#8FB4EC</Color>
+    <Color x:Key="WarningLight">#B45309</Color>
+    <Color x:Key="WarningDark">#F0B860</Color>
+    <Color x:Key="WarningSurfaceLight">#FFF5E6</Color>
+    <Color x:Key="WarningSurfaceDark">#2E2414</Color>
+
+</ResourceDictionary>

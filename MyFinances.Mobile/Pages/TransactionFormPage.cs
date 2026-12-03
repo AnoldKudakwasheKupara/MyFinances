@@ -1,0 +1,641 @@
+using Microsoft.Maui.Controls.Shapes;
+using MyFinances.Contracts;
+using MyFinances.Entities;
+using MyFinances.Mobile.Services;
+using MyFinances.Mobile.ViewModels;
+using MyFinances.Services;
+
+namespace MyFinances.Mobile.Pages;
+
+/// <summary>
+/// Recording an income, expense or transfer, or changing one. Every
+/// save goes into the queue first and is sent at once when there is a
+/// connection, so it works the same with or without signal. When the
+/// server turns it down, the form stays open with the reason.
+/// </summary>
+public sealed class TransactionFormPage : ContentPage, IQueryAttributable
+{
+	private static readonly TransactionType[] Kinds = [TransactionType.Expense, TransactionType.Income, TransactionType.Transfer];
+
+	/// <summary>The largest amount the website accepts (LedgerService.MaxAmount).</summary>
+	private const decimal MaxAmount = 9_999_999_999_999m;
+
+	private readonly ApiClient _api;
+	private readonly DataStore _data;
+	private readonly Session _session;
+	private readonly SyncService _sync;
+
+	private readonly Notice _notice = new();
+	private readonly Grid _typeSwitch = new() { ColumnSpacing = 6, Padding = 4 };
+	private readonly Button[] _typeButtons = new Button[3];
+	private readonly Entry _amount = new() { Keyboard = Keyboard.Numeric, Placeholder = "0.00", FontSize = 20, FontFamily = "MontserratBold" };
+	private readonly Label _amountCurrency = new() { FontFamily = "MontserratSemiBold", VerticalOptions = LayoutOptions.Center };
+	private readonly DatePicker _date = new() { Format = "dd MMM yyyy" };
+	private readonly Entry _description = new() { Placeholder = "e.g. Groceries at OK Mart" };
+	private readonly Picker _account = new() { Title = "Choose an account" };
+	private readonly Picker _category = new() { Title = "Choose a category" };
+	private readonly Picker _toAccount = new() { Title = "Choose an account" };
+	private readonly Entry _received = new() { Keyboard = Keyboard.Numeric, Placeholder = "0.00" };
+	private readonly Editor _notes = new() { Placeholder = "Optional", AutoSize = EditorAutoSizeOption.TextChanges, MinimumHeightRequest = 70 };
+
+	private readonly Label _amountError = Parts.ErrorLabel();
+	private readonly Label _descriptionError = Parts.ErrorLabel();
+	private readonly Label _accountError = Parts.ErrorLabel();
+	private readonly Label _categoryError = Parts.ErrorLabel();
+	private readonly Label _toAccountError = Parts.ErrorLabel();
+	private readonly Label _receivedError = Parts.ErrorLabel();
+
+	private readonly VerticalStackLayout _categoryField;
+	private readonly VerticalStackLayout _toAccountField;
+	private readonly VerticalStackLayout _receivedField;
+	private readonly Label _accountLabel = new() { Text = "Paid from", Style = Parts.Style("FieldLabel") };
+
+	private readonly Label _receiptName = new() { LineBreakMode = LineBreakMode.MiddleTruncation, VerticalOptions = LayoutOptions.Center };
+	private readonly Button _removeReceipt = new() { Text = "Remove", IsVisible = false };
+	private readonly Button _save = new() { Text = "Save" };
+	private readonly Button _delete = new() { Text = "Delete this transaction", IsVisible = false };
+
+	private List<AccountResponse> _accounts = [];
+	private List<CategoryResponse> _categories = [];
+	private List<AccountResponse> _choosable = [];
+	private List<CategoryResponse> _categoryChoices = [];
+	private TransactionType _kind = TransactionType.Expense;
+
+	// What is being changed: nothing (new), a transaction on the server, or a queued change.
+	private int? _id;
+	private Guid? _clientId;
+	private Guid? _pendingId;
+	private string? _existingReceipt;
+	private ReceiptPick? _newReceipt;
+	private bool _receiptRemoved;
+	private int? _startAccountId;
+
+	public TransactionFormPage(ApiClient api, DataStore data, Session session, SyncService sync)
+	{
+		_api = api;
+		_data = data;
+		_session = session;
+		_sync = sync;
+
+		Title = "Add transaction";
+
+		// Expense, Income or Transfer, picked like the website's tabs.
+		for (var i = 0; i < Kinds.Length; i++)
+		{
+			var kind = Kinds[i];
+			var button = new Button
+			{
+				Text = kind.ToString(),
+				FontSize = 14,
+				Padding = new Thickness(4, 8),
+				MinimumHeightRequest = 42,
+				CornerRadius = 6
+			};
+
+			button.Clicked += (_, _) => SetKind(kind);
+			_typeButtons[i] = button;
+			_typeSwitch.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+			_typeSwitch.Children.Add(button.Column(i));
+		}
+
+		var typeBox = new Border
+		{
+			StrokeShape = new RoundRectangle { CornerRadius = 8 },
+			StrokeThickness = 1,
+			Content = _typeSwitch
+		}.Themed(("#E7E3DB", "#2C3337"), ("#F8FAFC", "#161A1D"));
+
+		_account.SelectedIndexChanged += (_, _) => AccountChanged();
+		_toAccount.SelectedIndexChanged += (_, _) => AccountChanged();
+
+		_removeReceipt.Style = Parts.Style("LinkButton");
+		_removeReceipt.TextColor = Palette.Expense;
+		_removeReceipt.Clicked += (_, _) =>
+		{
+			_newReceipt = null;
+			_receiptRemoved = _existingReceipt != null;
+			ShowReceipt();
+		};
+
+		var photo = new Button { Text = "Take photo", Style = Parts.Style("LightButton"), FontSize = 14 };
+		photo.Clicked += async (_, _) => await UseReceiptAsync(Receipts.TakePhotoAsync);
+
+		var file = new Button { Text = "Choose file", Style = Parts.Style("LightButton"), FontSize = 14 };
+		file.Clicked += async (_, _) => await UseReceiptAsync(Receipts.PickFileAsync);
+
+		_save.Clicked += async (_, _) => await SaveAsync();
+
+		_delete.Style = Parts.Style("LightButton");
+		_delete.TextColor = Palette.Expense;
+		_delete.Clicked += async (_, _) => await DeleteAsync();
+
+		var cancel = new Button { Text = "Cancel", Style = Parts.Style("LightButton") };
+		cancel.Clicked += async (_, _) => await Shell.Current.GoToAsync("..");
+
+		_categoryField = Parts.Field("Category", _category, error: _categoryError);
+		_toAccountField = Parts.Field("To account", _toAccount, error: _toAccountError);
+		_receivedField = Parts.Field("Amount received", _received,
+			"The two accounts are in different currencies: enter what arrived.", _receivedError);
+
+		var accountField = new VerticalStackLayout
+		{
+			Children =
+			{
+				_accountLabel,
+				new Border { Style = Parts.Style("Field"), Content = _account },
+				_accountError
+			}
+		};
+
+		Content = new ScrollView
+		{
+			Content = new VerticalStackLayout
+			{
+				Padding = new Thickness(16, 16, 16, 32),
+				Spacing = 12,
+				Children =
+				{
+					_notice,
+					typeBox,
+					new Border
+					{
+						Style = Parts.Style("Card"),
+						Content = new VerticalStackLayout
+						{
+							Children =
+							{
+								Parts.Field("Amount", new Grid
+								{
+									ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+									Children = { _amount, _amountCurrency.Column(1) }
+								}, error: _amountError),
+								Parts.Field("Date", _date),
+								Parts.Field("Description", _description, error: _descriptionError),
+								accountField,
+								_categoryField,
+								_toAccountField,
+								_receivedField,
+								Parts.Field("Notes", _notes),
+								new Label { Text = "Receipt", Style = Parts.Style("FieldLabel") },
+								new Grid
+								{
+									ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) },
+									ColumnSpacing = 8,
+									Children =
+									{
+										new Label { Text = Icons.Paperclip, Style = Parts.Style("Icon") },
+										_receiptName.Column(1),
+										_removeReceipt.Column(2)
+									}
+								},
+								new Grid
+								{
+									Margin = new Thickness(0, 8, 0, 0),
+									ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) },
+									ColumnSpacing = 8,
+									Children = { photo, file.Column(1) }
+								},
+								new Label
+								{
+									Text = "A PDF or photo up to 5 MB. Photos are made smaller before they're sent.",
+									Style = Parts.Style("Muted"),
+									Margin = new Thickness(0, 6, 0, 0)
+								}
+							}
+						}
+					},
+					new Grid
+					{
+						Margin = new Thickness(0, 8, 0, 0),
+						ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) },
+						ColumnSpacing = 10,
+						Children = { cancel, _save.Column(1) }
+					},
+					_delete
+				}
+			}
+		};
+
+		SetKind(TransactionType.Expense);
+		_date.Date = DateTime.Today;
+		ShowReceipt();
+	}
+
+	/// <summary>Kept for when the page opens: the choices have to be loaded first.</summary>
+	public void ApplyQueryAttributes(IDictionary<string, object> query)
+	{
+		_query = new Dictionary<string, object>(query);
+		query.Clear();
+	}
+
+	private IDictionary<string, object> _query = new Dictionary<string, object>();
+	private bool _started;
+
+	protected override async void OnAppearing()
+	{
+		base.OnAppearing();
+
+		if (_started)
+			return;
+
+		_started = true;
+
+		await LoadChoicesAsync();
+
+		if (_query.TryGetValue("pending", out var pending))
+		{
+			await LoadPendingAsync(Guid.Parse(pending.ToString()!));
+		}
+		else if (_query.TryGetValue("id", out var id))
+		{
+			await LoadServerAsync(int.Parse(id.ToString()!));
+		}
+		else
+		{
+			if (_query.TryGetValue("accountId", out var account))
+				_startAccountId = int.Parse(account.ToString()!);
+
+			if (_query.TryGetValue("type", out var type) && Enum.TryParse<TransactionType>(type.ToString(), out var kind) && Kinds.Contains(kind))
+				_kind = kind;
+
+			int? Number(string key) =>
+				_query.TryGetValue(key, out var v) && int.TryParse(v?.ToString(), out var n) ? n : null;
+
+			// "More details" from quick add brings what was entered there.
+			var toAccountId = Number("toAccountId");
+			var categoryId = Number("categoryId");
+
+			FillAccounts(_startAccountId ?? _session.Me?.DefaultAccountId, toAccountId);
+			SetKind(_kind);
+
+			if (categoryId != null)
+				FillCategories(categoryId);
+
+			if (_query.TryGetValue("amount", out var amount))
+				_amount.Text = amount?.ToString();
+
+			if (_query.TryGetValue("toAmount", out var toAmount))
+				_received.Text = toAmount?.ToString();
+
+			if (_query.TryGetValue("description", out var description))
+				_description.Text = description?.ToString();
+
+			if (_query.TryGetValue("date", out var date) && DateOnly.TryParse(date?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d))
+				_date.Date = d.ToDateTime(TimeOnly.MinValue);
+		}
+	}
+
+	// ---------- Loading ----------
+
+	private async Task LoadChoicesAsync()
+	{
+		_accounts = (await _data.LoadAsync("accounts", _api.AccountsAsync)).Value ?? _accounts;
+		_categories = (await _data.LoadAsync("categories", _api.CategoriesAsync)).Value ?? _categories;
+
+		if (_accounts.Count == 0)
+		{
+			_notice.Show("Add an account first: transactions are recorded against one. That needs a connection the first time.", Icons.Warning);
+			_save.IsEnabled = false;
+		}
+	}
+
+	private async Task LoadServerAsync(int id)
+	{
+		Title = "Edit transaction";
+
+		TransactionResponse? t;
+
+		try
+		{
+			t = await _api.TransactionAsync(id);
+		}
+		catch (OfflineException)
+		{
+			// Without signal, the copy from the list will do.
+			t = (await _data.CachedAsync<PageResponse<TransactionResponse>>("transactions"))?.Items.FirstOrDefault(x => x.Id == id);
+		}
+		catch (ApiException ex)
+		{
+			_notice.Show(ex.Message, Icons.Warning);
+			_save.IsEnabled = false;
+			return;
+		}
+
+		if (t == null)
+		{
+			_notice.Show("This transaction can be changed once there's a connection.");
+			_save.IsEnabled = false;
+			return;
+		}
+
+		if (t.IsLinked)
+		{
+			_notice.Show("This entry was made by a bill, debt or savings goal. Change it there, on the website for now.", Icons.Warning);
+			_save.IsEnabled = false;
+		}
+
+		_id = t.Id;
+		_clientId = t.ClientId;
+		_existingReceipt = t.ReceiptFileName;
+		_delete.IsVisible = !t.IsLinked;
+
+		Fill(new TransactionRequest
+		{
+			Type = t.Type,
+			Date = t.Date,
+			Description = t.Description,
+			Amount = t.Amount,
+			AccountId = t.AccountId,
+			ToAccountId = t.ToAccountId,
+			ToAmount = t.ToAmount,
+			CategoryId = t.CategoryId,
+			Notes = t.Notes
+		});
+	}
+
+	private async Task LoadPendingAsync(Guid operationId)
+	{
+		var op = (await _sync.Outbox.AllAsync()).FirstOrDefault(o => o.Id == operationId);
+
+		if (op?.Request == null)
+		{
+			await Shell.Current.GoToAsync("..");
+			return;
+		}
+
+		_pendingId = op.Id;
+		_id = op.TransactionId;
+		_clientId = op.ClientId;
+		_delete.IsVisible = true;
+		Title = op.Kind == OperationKind.CreateTransaction ? "Fix transaction" : "Fix changes";
+
+		if (op.Error != null)
+			_notice.Show($"Not accepted: {op.Error}", Icons.Warning);
+
+		if (op.ReceiptName != null)
+			_existingReceipt = op.ReceiptName;
+
+		Fill(op.Request);
+	}
+
+	private void Fill(TransactionRequest r)
+	{
+		SetKind(Kinds.Contains(r.Type) ? r.Type : TransactionType.Expense);
+		_amount.Text = Parts.AmountText(r.Amount);
+		_date.Date = r.Date.ToDateTime(TimeOnly.MinValue);
+		_description.Text = r.Description;
+		_notes.Text = r.Notes;
+		_received.Text = r.ToAmount == null ? null : Parts.AmountText(r.ToAmount.Value);
+
+		FillAccounts(r.AccountId, r.ToAccountId);
+		FillCategories(r.CategoryId);
+		ShowReceipt();
+	}
+
+	/// <summary>Active accounts, and the ones this entry already uses even if archived since.</summary>
+	private void FillAccounts(int? accountId, int? toAccountId)
+	{
+		_choosable = _accounts
+			.Where(a => !a.IsArchived || a.Id == accountId || a.Id == toAccountId)
+			.ToList();
+
+		_account.Items.Clear();
+		_toAccount.Items.Clear();
+
+		foreach (var a in _choosable)
+		{
+			var text = $"{a.Name} · {a.Currency}";
+			_account.Items.Add(text);
+			_toAccount.Items.Add(text);
+		}
+
+		_account.SelectedIndex = accountId is { } id ? _choosable.FindIndex(a => a.Id == id) : (_choosable.Count == 1 ? 0 : -1);
+		_toAccount.SelectedIndex = toAccountId is { } to ? _choosable.FindIndex(a => a.Id == to) : -1;
+
+		AccountChanged();
+	}
+
+	/// <summary>Categories of the entry's kind that are in use, and its own even if switched off since.</summary>
+	private void FillCategories(int? categoryId)
+	{
+		var kind = _kind == TransactionType.Income ? CategoryKind.Income : CategoryKind.Expense;
+		_categoryChoices = Choosable(kind, categoryId);
+
+		_category.Items.Clear();
+		foreach (var c in _categoryChoices)
+			_category.Items.Add(c.Name);
+
+		_category.SelectedIndex = categoryId is { } id ? _categoryChoices.FindIndex(c => c.Id == id) : -1;
+	}
+
+	private List<CategoryResponse> Choosable(CategoryKind kind, int? keep) =>
+		_categories.Where(c => c.Kind == kind && (c.IsActive || c.Id == keep)).ToList();
+
+	// ---------- Reacting ----------
+
+	private void SetKind(TransactionType kind)
+	{
+		var keep = _category.SelectedIndex >= 0 && _kind == kind ? CategoryId() : null;
+		_kind = kind;
+
+		for (var i = 0; i < Kinds.Length; i++)
+		{
+			var on = Kinds[i] == kind;
+			var color = Kinds[i] switch
+			{
+				TransactionType.Income => Palette.Income,
+				TransactionType.Transfer => Palette.Transfer,
+				_ => Palette.Expense
+			};
+
+			_typeButtons[i].BackgroundColor = on
+				? (Application.Current?.RequestedTheme == AppTheme.Dark ? Color.FromArgb("#1A1F22") : Colors.White)
+				: Colors.Transparent;
+			_typeButtons[i].TextColor = on ? color : Palette.Muted;
+			_typeButtons[i].Shadow = on ? new Shadow { Opacity = 0.08f, Radius = 3, Offset = new Point(0, 1) } : null!;
+		}
+
+		_accountLabel.Text = kind switch
+		{
+			TransactionType.Income => "Paid into",
+			TransactionType.Transfer => "From account",
+			_ => "Paid from"
+		};
+
+		_categoryField.IsVisible = kind != TransactionType.Transfer;
+		_toAccountField.IsVisible = kind == TransactionType.Transfer;
+
+		FillCategories(keep);
+		AccountChanged();
+	}
+
+	private void AccountChanged()
+	{
+		var from = Selected(_account);
+		var to = Selected(_toAccount);
+
+		_amountCurrency.Text = from?.Currency.ToString() ?? string.Empty;
+		_receivedField.IsVisible = _kind == TransactionType.Transfer && from != null && to != null && from.Currency != to.Currency;
+
+		if (_receivedField.IsVisible)
+			_received.Placeholder = $"0.00 {to!.Currency}";
+	}
+
+	private AccountResponse? Selected(Picker picker) =>
+		picker.SelectedIndex >= 0 && picker.SelectedIndex < _choosable.Count ? _choosable[picker.SelectedIndex] : null;
+
+	private int? CategoryId() =>
+		_category.SelectedIndex >= 0 && _category.SelectedIndex < _categoryChoices.Count
+			? _categoryChoices[_category.SelectedIndex].Id
+			: null;
+
+	private async Task UseReceiptAsync(Func<Task<(ReceiptPick? Pick, string? Problem)>> get)
+	{
+		try
+		{
+			var (pick, problem) = await get();
+
+			if (problem != null)
+				await DisplayAlertAsync("Receipt", problem, "OK");
+
+			if (pick != null)
+			{
+				_newReceipt = pick;
+				_receiptRemoved = false;
+				ShowReceipt();
+			}
+		}
+		catch (Exception ex) when (ex is PermissionException or FeatureNotSupportedException)
+		{
+			await DisplayAlertAsync("Receipt", "The phone didn't allow that. Try choosing a file instead.", "OK");
+		}
+	}
+
+	private void ShowReceipt()
+	{
+		var name = _newReceipt?.FileName ?? (_receiptRemoved ? null : _existingReceipt);
+
+		_receiptName.Text = name ?? "No receipt attached";
+		_receiptName.Style = Parts.Style(name == null ? "Muted" : "Secondary");
+		_removeReceipt.IsVisible = name != null;
+	}
+
+	// ---------- Saving ----------
+
+	private TransactionRequest? Read()
+	{
+		var amount = 0m;
+		var received = 0m;
+		var from = Selected(_account);
+		var to = Selected(_toAccount);
+		var categoryId = CategoryId();
+		var description = _description.Text?.Trim() ?? string.Empty;
+
+		_amountError.Show(!Parts.TryAmount(_amount.Text, out amount) || amount <= 0 ? "Enter an amount above zero."
+			: amount > MaxAmount ? "That amount is too large." : null);
+		_descriptionError.Show(description.Length == 0 ? "Say what it was." : description.Length > 200 ? "Keep it under 200 characters." : null);
+		_accountError.Show(from == null ? "Choose an account." : null);
+		_categoryError.Show(_kind != TransactionType.Transfer && categoryId == null ? "Choose a category." : null);
+		_toAccountError.Show(_kind == TransactionType.Transfer
+			? to == null ? "Choose where the money went." : to.Id == from?.Id ? "Choose a different account." : null
+			: null);
+		_receivedError.Show(_receivedField.IsVisible && (!Parts.TryAmount(_received.Text, out received) || received <= 0)
+			? "Enter the amount that arrived."
+			: null);
+
+		if (new[] { _amountError, _descriptionError, _accountError, _categoryError, _toAccountError, _receivedError }.Any(e => e.IsVisible))
+			return null;
+
+		return new TransactionRequest
+		{
+			ClientId = _clientId,
+			Type = _kind,
+			Date = DateOnly.FromDateTime(_date.Date ?? DateTime.Today),
+			Description = description,
+			Amount = amount,
+			AccountId = from!.Id,
+			ToAccountId = _kind == TransactionType.Transfer ? to!.Id : null,
+			ToAmount = _receivedField.IsVisible ? received : null,
+			CategoryId = _kind == TransactionType.Transfer ? null : categoryId,
+			Notes = string.IsNullOrWhiteSpace(_notes.Text) ? null : _notes.Text.Trim()
+		};
+	}
+
+	private async Task SaveAsync()
+	{
+		if (Read() is not { } request)
+			return;
+
+		var currency = Selected(_account)!.Currency;
+		var summary = $"{request.Description} · {Amounts.Format(request.Amount, currency)}";
+		var outbox = _sync.Outbox;
+
+		_save.IsEnabled = false;
+
+		try
+		{
+			// A change that was turned down is replaced by this one.
+			var pending = _pendingId == null ? null : (await outbox.AllAsync()).FirstOrDefault(o => o.Id == _pendingId);
+
+			if (pending is { Kind: OperationKind.UpdateTransaction })
+				await outbox.DiscardAsync(pending.Id);
+
+			if (pending is { Kind: OperationKind.CreateTransaction })
+			{
+				await outbox.QueueUpdateAsync(null, _clientId, request, summary);
+			}
+			else if (_id != null)
+			{
+				await outbox.QueueUpdateAsync(_id, _clientId, request, summary);
+			}
+			else
+			{
+				var created = await outbox.QueueCreateAsync(request, summary);
+				_clientId = created.ClientId;
+			}
+
+			if (_newReceipt != null)
+				await outbox.QueueReceiptAsync(_id, _clientId, _newReceipt.Bytes, _newReceipt.FileName, request.Description);
+			else if (_receiptRemoved)
+				await outbox.QueueRemoveReceiptAsync(_id, _clientId, request.Description);
+
+			var outcome = await _sync.SendAsync();
+
+			// Turned down: stay here with the reason, editing what was queued.
+			var refused = (await outbox.AllAsync()).FirstOrDefault(o =>
+				o.Failed && ((o.ClientId != null && o.ClientId == _clientId) || (o.TransactionId != null && o.TransactionId == _id)));
+
+			if (refused != null)
+			{
+				_pendingId = refused.Id;
+				_notice.Show($"Not accepted: {refused.Error}", Icons.Warning);
+				return;
+			}
+
+			if (outcome is SyncOutcome.Offline or SyncOutcome.TryLater)
+				await DisplayAlertAsync("Saved on your phone", "It will be sent as soon as there's a connection.", "OK");
+
+			await Shell.Current.GoToAsync("..");
+		}
+		finally
+		{
+			_save.IsEnabled = true;
+		}
+	}
+
+	private async Task DeleteAsync()
+	{
+		var description = _description.Text?.Trim() ?? "this transaction";
+
+		if (!await DisplayAlertAsync("Delete this transaction?", "Balances and reports will be updated.", "Delete", "Cancel"))
+			return;
+
+		if (_pendingId != null && _id == null)
+			await _sync.Outbox.DiscardAsync(_pendingId.Value);
+		else
+			await _sync.Outbox.QueueDeleteAsync(_id, _clientId, description);
+
+		_sync.Kick();
+		await Shell.Current.GoToAsync(_pendingId == null && _id != null ? "../.." : "..");
+	}
+}

@@ -34,13 +34,6 @@ namespace MyFinances.Services.Reporting
         public decimal Net => Income - Expenses;
     }
 
-    public enum SeriesGrain
-    {
-        Monthly,
-        Quarterly,
-        Yearly
-    }
-
     /// <summary>
     /// Sums the ledger for the dashboard and the reports. Every figure
     /// uses each transaction's stored conversion to the reporting

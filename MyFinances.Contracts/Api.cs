@@ -1,0 +1,221 @@
+using MyFinances.Entities;
+
+namespace MyFinances.Contracts
+{
+    // Everything here travels as JSON with camelCase names, enums as
+    // their names ("Expense", "USD") and dates as yyyy-MM-dd.
+
+    /// <summary>Where the API lives on the website.</summary>
+    public static class ApiRoutes
+    {
+        public const string Root = "api/v1";
+    }
+
+    /// <summary>
+    /// Why a request was refused, when the app should react to it in a
+    /// particular way rather than only show the message. Sent as
+    /// "code" next to the problem's title.
+    /// </summary>
+    public static class ApiErrorCodes
+    {
+        public const string WrongPassword = "wrong_password";
+        public const string LockedOut = "locked_out";
+        public const string NotAllowed = "not_allowed";
+        public const string TwoFactorRequired = "two_factor_required";
+        public const string Refused = "refused";
+
+        /// <summary>The same change is still being saved from an earlier send.</summary>
+        public const string InProgress = "in_progress";
+    }
+
+    public static class ApiHeaders
+    {
+        /// <summary>
+        /// A Guid the app gives each change it queues. Sent again with the
+        /// same key, the change is made once and the first answer returned.
+        /// </summary>
+        public const string IdempotencyKey = "Idempotency-Key";
+
+        /// <summary>Set on an answer that was kept from an earlier send.</summary>
+        public const string Replayed = "Idempotent-Replayed";
+    }
+
+    // ---------- Signing in ----------
+
+    public record SignInRequest(string Email, string Password, string? TwoFactorCode = null);
+
+    public record RefreshRequest(string RefreshToken);
+
+    /// <summary>A sign-in the website offers besides the password: Google, GitHub, Facebook or X.</summary>
+    public record ExternalProviderResponse(string Scheme, string Name);
+
+    /// <summary>
+    /// The phone's half of a sign-in through Google and the like. The
+    /// browser comes back to the app with a one-off code; the app sends
+    /// it with the secret it made before opening the browser (whose
+    /// hash went in the address), so only the app that started the
+    /// sign-in can finish it.
+    /// </summary>
+    public record ExternalTokenRequest(string Code, string Verifier, string? TwoFactorCode = null);
+
+    /// <summary>Where the website sends the browser back to the app.</summary>
+    public static class AppSignIn
+    {
+        public const string CallbackScheme = "myfinances";
+        public const string Callback = CallbackScheme + "://signin";
+    }
+
+    /// <summary>
+    /// The website's answer to a sign-in or refresh. The access token
+    /// goes in "Authorization: Bearer"; when it runs out (ExpiresIn
+    /// seconds) the refresh token buys a new pair.
+    /// </summary>
+    public record TokenResponse(string TokenType, string AccessToken, long ExpiresIn, string RefreshToken);
+
+    public record MeResponse(
+        int Id,
+        string FullName,
+        string Email,
+        Currency ReportingCurrency,
+        string DateFormat,
+        ThemePreference Theme,
+        int? DefaultAccountId);
+
+    // ---------- Lists ----------
+
+    public record PageResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
+    {
+        public int TotalPages => PageSize == 0 ? 0 : (TotalCount + PageSize - 1) / PageSize;
+    }
+
+    // ---------- Accounts ----------
+
+    public record AccountResponse(
+        int Id,
+        Guid? ClientId,
+        string Name,
+        AccountType Type,
+        Currency Currency,
+        decimal OpeningBalance,
+        DateOnly OpeningDate,
+        string? Description,
+        bool IsArchived,
+        decimal Balance,
+        bool CurrencyLocked);
+
+    /// <summary>
+    /// What the active accounts hold: in total, in the reporting
+    /// currency at today's recorded rates, and in each currency as it
+    /// is. Amounts with no rate to convert them are listed apart.
+    /// </summary>
+    public record AccountTotalsResponse(
+        Currency ReportingCurrency,
+        decimal Total,
+        IReadOnlyList<MoneyAmount> Unconverted,
+        IReadOnlyList<MoneyAmount> ByCurrency);
+
+    /// <summary>
+    /// A new account or a change to one. A ClientId made on the phone
+    /// makes a repeated create harmless: the second one returns the
+    /// account the first one made.
+    /// </summary>
+    public class AccountRequest
+    {
+        public Guid? ClientId { get; set; }
+
+        public string Name { get; set; } = string.Empty;
+
+        public AccountType Type { get; set; } = AccountType.Bank;
+
+        public Currency Currency { get; set; } = Currency.USD;
+
+        public decimal OpeningBalance { get; set; }
+
+        public DateOnly OpeningDate { get; set; }
+
+        public string? Description { get; set; }
+    }
+
+    // ---------- Categories ----------
+
+    public record CategoryResponse(int Id, string Name, CategoryKind Kind, string Icon, bool IsActive);
+
+    // ---------- Transactions ----------
+
+    public record TransactionResponse(
+        int Id,
+        Guid? ClientId,
+        DateOnly Date,
+        TransactionType Type,
+        string Description,
+        decimal Amount,
+        Currency Currency,
+        int AccountId,
+        string? AccountName,
+        int? ToAccountId,
+        string? ToAccountName,
+        decimal? ToAmount,
+        int? CategoryId,
+        string? CategoryName,
+        string? CategoryIcon,
+        string? Notes,
+        string? ReceiptFileName,
+        Currency? ReportingCurrency,
+        decimal? ReportingAmount,
+        bool IsLinked)
+    {
+        public bool HasReceipt => ReceiptFileName != null;
+    }
+
+    /// <summary>
+    /// An income, expense or transfer to record, or the new state of
+    /// one. Debt, bill and savings-goal entries are made through those
+    /// records, not here.
+    /// </summary>
+    public class TransactionRequest
+    {
+        public Guid? ClientId { get; set; }
+
+        public TransactionType Type { get; set; }
+
+        public DateOnly Date { get; set; }
+
+        public string Description { get; set; } = string.Empty;
+
+        public decimal Amount { get; set; }
+
+        public int AccountId { get; set; }
+
+        public int? ToAccountId { get; set; }
+
+        /// <summary>For a transfer between currencies: what arrived.</summary>
+        public decimal? ToAmount { get; set; }
+
+        public int? CategoryId { get; set; }
+
+        public string? Notes { get; set; }
+    }
+
+    /// <summary>Filters for the transaction list, as query parameters.</summary>
+    public class TransactionQuery
+    {
+        public string? Q { get; set; }
+
+        public DateOnly? From { get; set; }
+
+        public DateOnly? To { get; set; }
+
+        public int? AccountId { get; set; }
+
+        public int? CategoryId { get; set; }
+
+        public TransactionType? Type { get; set; }
+
+        /// <summary>date, amount or description.</summary>
+        public string Sort { get; set; } = "date";
+
+        public bool Asc { get; set; }
+
+        public int Page { get; set; } = 1;
+    }
+}

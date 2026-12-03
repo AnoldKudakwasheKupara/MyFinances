@@ -37,6 +37,11 @@ namespace MyFinances.Security
                 ["/Identity/Account/ExternalLogin"] = new(30, TimeSpan.FromHours(1)),
                 ["/Identity/Account/ResendEmailConfirmation"] = new(20, TimeSpan.FromHours(1)),
                 ["/Identity/Account/ResetPassword"] = new(20, TimeSpan.FromMinutes(15)),
+                // The Android app's sign-in, held to the sign-in page's limit.
+                ["/api/v1/auth/token"] = new(60, TimeSpan.FromMinutes(5)),
+                ["/api/v1/auth/refresh"] = new(120, TimeSpan.FromMinutes(5)),
+                // Finishing a sign-in with Google and the like from the app.
+                ["/api/v1/auth/external/token"] = new(60, TimeSpan.FromMinutes(5)),
             };
 
         private static readonly Dictionary<string, Rule> ByEmail =

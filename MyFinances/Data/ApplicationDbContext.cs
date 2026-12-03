@@ -40,6 +40,7 @@ namespace MyFinances.Data
         public DbSet<BillPayment> BillPayments => Set<BillPayment>();
         public DbSet<Holding> Holdings => Set<Holding>();
         public DbSet<HoldingValuation> HoldingValuations => Set<HoldingValuation>();
+        public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
 
         /// <summary>
         /// The keys that sign cookies and antiforgery tokens. Kept in the
@@ -85,6 +86,7 @@ namespace MyFinances.Data
                     .HasForeignKey(a => a.UserId)
                     .OnDelete(DeleteBehavior.Cascade);
                 e.HasIndex(a => new { a.UserId, a.Name });
+                e.HasIndex(a => new { a.UserId, a.ClientId }).IsUnique().HasFilter("[ClientId] IS NOT NULL");
             });
 
             builder.Entity<Category>(e =>
@@ -153,6 +155,7 @@ namespace MyFinances.Data
                 e.HasIndex(t => new { t.UserId, t.Date });
                 e.HasIndex(t => new { t.UserId, t.AccountId });
                 e.HasIndex(t => new { t.UserId, t.CategoryId });
+                e.HasIndex(t => new { t.UserId, t.ClientId }).IsUnique().HasFilter("[ClientId] IS NOT NULL");
                 Owned(e, cascade: false);
             });
 
@@ -264,6 +267,15 @@ namespace MyFinances.Data
                     .HasForeignKey(v => v.HoldingId)
                     .OnDelete(DeleteBehavior.Cascade);
                 Owned(e, cascade: false);
+            });
+
+            builder.Entity<ApiRequest>(e =>
+            {
+                e.Property(r => r.Method).HasMaxLength(10);
+                e.Property(r => r.Path).HasMaxLength(300);
+                e.HasIndex(r => new { r.UserId, r.Key }).IsUnique();
+                e.HasIndex(r => r.CreatedAt);
+                Owned(e);
             });
 
             builder.Entity<UserSettings>()
