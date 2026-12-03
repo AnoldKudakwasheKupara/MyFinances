@@ -56,6 +56,11 @@ public sealed class Session : ISession
 	{
 		get
 		{
+#if !DEBUG
+			// A release build always talks to the website it was built for.
+			if (!string.IsNullOrEmpty(BuiltInServer))
+				return BuiltInServer;
+#endif
 			var saved = Preferences.Get(ServerKey, null);
 
 			if (string.Equals(saved, WrongFirstAddress, StringComparison.OrdinalIgnoreCase))

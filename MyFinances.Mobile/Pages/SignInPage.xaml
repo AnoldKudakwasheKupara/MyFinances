@@ -126,7 +126,7 @@
                 <Button x:Name="UpdateButton" IsVisible="False" Clicked="OnInstallUpdate"
                         Style="{StaticResource LightButton}" />
 
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4,0">
+                <Grid x:Name="ServerRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Padding="4,0">
                     <Label Text="&#xf233;" Style="{StaticResource Icon}" FontSize="12"
                            TextColor="{AppThemeBinding Light={StaticResource MutedLight}, Dark={StaticResource MutedDark}}" />
                     <Label x:Name="ServerText" Grid.Column="1" Style="{StaticResource Muted}" VerticalOptions="Center" LineBreakMode="MiddleTruncation" />

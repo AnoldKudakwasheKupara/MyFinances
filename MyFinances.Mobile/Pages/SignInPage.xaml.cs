@@ -25,6 +25,11 @@ public partial class SignInPage : ContentPage
 
 		ShowServer();
 
+#if !DEBUG
+		// The app is built for one website; there is nothing to change.
+		ServerRow.IsVisible = false;
+#endif
+
 		_updater.Changed += ShowUpdate;
 		ShowUpdate();
 	}
@@ -191,7 +196,7 @@ public partial class SignInPage : ContentPage
 		catch (ApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound)
 		{
 			// Nothing answers sign-ins there: the wrong address, or a website without the app's API yet.
-			ShowError($"MyFinances wasn't found at {_session.ServerUrl}. Check the address under Change, or the website may not be updated for the app yet.");
+			ShowError($"MyFinances wasn't found at {_session.ServerUrl}. The website may be updating; try again in a few minutes.");
 		}
 		catch (ApiException ex)
 		{
