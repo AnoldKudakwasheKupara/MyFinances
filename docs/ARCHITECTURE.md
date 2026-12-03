@@ -6,15 +6,16 @@ reports, in one place.
 
 It follows the approach of My Intellego (the `HrPortal` repository):
 one ASP.NET Core MVC project on .NET 10, ASP.NET Identity, EF Core,
-Microsoft SQL Server, a Docker image hosted on Render from a
-`render.yaml` blueprint, user secrets for local configuration, and
-migrations applied on startup. The SQL Server is hosted separately,
-since Render does not offer one.
+PostgreSQL, a Docker image hosted on Render from a `render.yaml`
+blueprint, user secrets for local configuration, and migrations applied
+on startup. Both run on free plans that need no card: the web service
+on Render and the database on Neon.
 
 ## Deviations from the original brief
 
 | Brief | MyFinances | Why |
 | --- | --- | --- |
+| Microsoft SQL Server | PostgreSQL 16+ (Npgsql) | Same database setup as HrPortal, and the free host that works from Zimbabwe (Neon) offers PostgreSQL; a hosted SQL Server needs a card. EF Core keeps the code provider-neutral. |
 | Excel export | CSV (opens in Excel) and PDF | CSV covers spreadsheets without another dependency; PDF uses QuestPDF as HrPortal does. |
 | Email reminders | In-app reminders; email digest behind `Email:Enabled` | Email is off until a mail account is configured, as in HrPortal. |
 
@@ -22,7 +23,7 @@ since Render does not offer one.
 
 ```
 MyFinances.slnx
-Dockerfile, render.yaml           Render blueprint (web service; SQL Server is hosted elsewhere)
+Dockerfile, render.yaml           Render blueprint (web service; the database is on Neon)
 docs/                             this document
 MyFinances/                       the web application
   Controllers/                    thin MVC controllers
@@ -34,7 +35,7 @@ MyFinances/                       the web application
   ViewModels/                     form and screen models
   Views/, Areas/Identity/         Razor views, restyled Identity pages
   wwwroot/                        css, js, vendored libraries (Bootstrap, Bootstrap Icons, Chart.js, jQuery Validation)
-MyFinances.Tests/                 xUnit integration tests against a throwaway SQL Server database
+MyFinances.Tests/                 xUnit integration tests against a throwaway PostgreSQL database
 ```
 
 Controllers never calculate money. They call services
@@ -66,6 +67,7 @@ Enums are stored as text so the database stays readable.
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
+| Microsoft SQL Server | PostgreSQL 16+ (Npgsql) | Same database setup as HrPortal, and the free host that works from Zimbabwe (Neon) offers PostgreSQL; a hosted SQL Server needs a card. EF Core keeps the code provider-neutral. |
 | `AspNetUsers` | `FullName` | Identity, `int` keys |
 | `UserSettings` | `UserId` (PK/FK), `ReportingCurrency`, `DateFormat`, `FinancialYearStartMonth`, `DefaultDashboardPeriod`, `BudgetWarningPercent`, `BudgetLimitPercent`, `Theme`, `BillReminderDays`, `EmailReminders` | one row per user |
 | `Accounts` | `Name`, `Type`, `Currency`, `OpeningBalance`, `OpeningDate`, `Description`, `IsArchived` | balance is never stored |
@@ -88,7 +90,7 @@ cannot be deleted, only archived or deactivated. Child rows (contributions, paym
 from their parent, and their linked ledger rows are removed in the same
 database transaction by the owning service.
 
-SQL Server allows only one cascade path to a table, so only top-level
+Only top-level
 tables cascade from the user; child tables go with their parent, and
 the ledger cascades from nothing. Closing an account therefore deletes
 the person's ledger and then their sign-in, in one database

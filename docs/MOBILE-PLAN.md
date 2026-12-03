@@ -101,7 +101,7 @@ Each phase ends with something that runs and is tested.
 1. **API foundation (website).** `MyFinances.Contracts`; bearer sign-in,
    refresh and sign-out; `/api/v1/me`; accounts and transactions
    (list, search, add, edit, delete, receipts) with `ClientId`
-   idempotency; integration tests against SQL Server.
+   idempotency; integration tests against PostgreSQL.
 2. **App shell.** Android SDK and emulator; `MyFinances.Mobile` project;
    sign-in, secure token storage, sidebar-style menu, dashboard, light
    and dark.
@@ -123,7 +123,7 @@ Each phase ends with something that runs and is tested.
 
 - **A server the app can reach.** Locally the emulator reaches the
   development site at `http://10.0.2.2:5180`. A release needs the
-  website hosted with its SQL Server (still undecided, see README) and
+  website on Render with its Neon database (see README) and
   HTTPS.
 - **Google Play developer account** (one-off US$25) to publish, and a
   signing key kept safe outside the repository: losing it means the

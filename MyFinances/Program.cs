@@ -5,12 +5,12 @@ using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.ResponseCompression;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 using MyFinances.Data;
 using MyFinances.Security;
 using MyFinances.Services;
+using Npgsql;
 using System.Globalization;
 using System.Text.Json.Serialization;
 using MyFinances.Controllers.Api;
@@ -24,21 +24,25 @@ var builder = WebApplication.CreateBuilder(args);
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var connectionString =
-    builder.Configuration.GetConnectionString("DefaultConnection");
+    builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? PostgresUrl.ToConnectionString(
+        builder.Configuration["DATABASE_URL"]);
 
 if (string.IsNullOrWhiteSpace(connectionString))
 {
     throw new InvalidOperationException(
-        "No database was configured. Set a SQL Server connection " +
-        "string as ConnectionStrings:DefaultConnection, in user " +
-        "secrets (dotnet user-secrets set) or the " +
-        "ConnectionStrings__DefaultConnection environment variable.");
+        "No database was configured. Set a PostgreSQL connection " +
+        "string in user secrets (dotnet user-secrets set " +
+        "\"ConnectionStrings:DefaultConnection\" \"Host=...;" +
+        "Database=...;Username=...;Password=...\"), in the " +
+        "ConnectionStrings__DefaultConnection environment variable, " +
+        "or as a postgres:// address in DATABASE_URL.");
 }
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(
+    options.UseNpgsql(
         connectionString,
-        sql => sql.EnableRetryOnFailure()
+        npgsql => npgsql.EnableRetryOnFailure()
     ));
 
 builder.Services.Configure<EmailOptions>(
@@ -252,18 +256,18 @@ using (var scope = app.Services.CreateScope())
     {
         await db.Database.MigrateAsync();
     }
-    catch (SqlException ex)
+    catch (NpgsqlException ex)
     {
-        var target = new SqlConnectionStringBuilder(connectionString);
+        var target = new NpgsqlConnectionStringBuilder(connectionString);
 
         app.Logger.LogError(
             ex,
             "Could not prepare the database '{Database}' on '{Host}'. " +
-            "Check that SQL Server is running and that the login in the " +
+            "Check that PostgreSQL is running and that the login in the " +
             "connection string can reach it (and, locally, create " +
             "databases). See README.md for first-run setup.",
-            target.InitialCatalog,
-            target.DataSource);
+            target.Database,
+            target.Host);
 
         throw;
     }

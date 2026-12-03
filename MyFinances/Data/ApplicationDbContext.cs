@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -86,7 +86,7 @@ namespace MyFinances.Data
                     .HasForeignKey(a => a.UserId)
                     .OnDelete(DeleteBehavior.Cascade);
                 e.HasIndex(a => new { a.UserId, a.Name });
-                e.HasIndex(a => new { a.UserId, a.ClientId }).IsUnique().HasFilter("[ClientId] IS NOT NULL");
+                e.HasIndex(a => new { a.UserId, a.ClientId }).IsUnique();
             });
 
             builder.Entity<Category>(e =>
@@ -155,7 +155,7 @@ namespace MyFinances.Data
                 e.HasIndex(t => new { t.UserId, t.Date });
                 e.HasIndex(t => new { t.UserId, t.AccountId });
                 e.HasIndex(t => new { t.UserId, t.CategoryId });
-                e.HasIndex(t => new { t.UserId, t.ClientId }).IsUnique().HasFilter("[ClientId] IS NOT NULL");
+                e.HasIndex(t => new { t.UserId, t.ClientId }).IsUnique();
                 Owned(e, cascade: false);
             });
 
