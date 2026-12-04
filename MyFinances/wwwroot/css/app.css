@@ -82,7 +82,7 @@
 .change.flat { color: var(--text-muted); }
 
 /* The figure a page leads with. */
-.stat-card.is-hero { background: linear-gradient(135deg, var(--hero-from) 0%, var(--primary) 55%, var(--hero-to) 100%); border-color: transparent; }
+.stat-card.is-hero { background: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-to) 100%); border-color: transparent; }
 .stat-card.is-hero .stat-label, .stat-card.is-hero .stat-note { color: rgba(255, 255, 255, 0.82); }
 .stat-card.is-hero .stat-value { color: #fff; }
 .stat-card.is-hero .stat-icon { background: rgba(255, 255, 255, 0.14); color: #fff; }
@@ -122,7 +122,7 @@
 
 .amount { white-space: nowrap; font-weight: 600; }
 .amount.in { color: var(--income); }
-.amount.out { color: var(--expense); }
+.amount.out { color: var(--spend); }
 .amount.move { color: var(--transfer); }
 .amount-sub { display: block; font-size: 0.72rem; color: var(--text-muted); font-weight: 500; }
 
@@ -273,7 +273,7 @@ a.row-title:hover { color: var(--primary-ink); }
 }
 .type-switch input:checked + label { background: var(--bg-card); box-shadow: var(--shadow-sm); }
 .type-switch input:checked + label.is-income { color: var(--income); }
-.type-switch input:checked + label.is-expense { color: var(--expense); }
+.type-switch input:checked + label.is-expense { color: var(--spend); }
 .type-switch input:checked + label.is-transfer { color: var(--transfer); }
 .type-switch input:focus-visible + label { outline: 3px solid var(--primary-ink); }
 
@@ -288,10 +288,20 @@ a.row-title:hover { color: var(--primary-ink); }
 .btn { font-weight: 600; font-size: 0.875rem; border-radius: var(--radius-sm); padding: 0.62rem 1.2rem; display: inline-flex; align-items: center; gap: 0.5rem; justify-content: center; transition: var(--transition); }
 .btn-sm { font-size: 0.8rem; padding: 0.4rem 0.8rem; }
 .btn-primary {
-    --bs-btn-bg: var(--accent-gold); --bs-btn-border-color: var(--accent-gold);
-    --bs-btn-hover-bg: var(--accent-gold-dark); --bs-btn-hover-border-color: var(--accent-gold-dark);
-    --bs-btn-active-bg: var(--accent-gold-dark); --bs-btn-active-border-color: var(--accent-gold-dark);
-    --bs-btn-disabled-bg: var(--accent-gold); --bs-btn-disabled-border-color: var(--accent-gold);
+    --bs-btn-color: var(--on-brand); --bs-btn-hover-color: var(--on-brand); --bs-btn-active-color: var(--on-brand); --bs-btn-disabled-color: var(--on-brand);
+    --bs-btn-bg: var(--brand); --bs-btn-border-color: var(--brand);
+    --bs-btn-hover-bg: var(--brand-deep); --bs-btn-hover-border-color: var(--brand-deep);
+    --bs-btn-active-bg: var(--brand-deep); --bs-btn-active-border-color: var(--brand-deep);
+    --bs-btn-disabled-bg: var(--brand); --bs-btn-disabled-border-color: var(--brand);
+    --bs-btn-focus-shadow-rgb: var(--primary-rgb);
+}
+/* Copper is for the "+" only: the one button that adds an entry. */
+.btn-add {
+    --bs-btn-color: #1A1C2E; --bs-btn-hover-color: #1A1C2E; --bs-btn-active-color: #1A1C2E; --bs-btn-disabled-color: #1A1C2E;
+    --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--accent) 88%, #000); --bs-btn-hover-border-color: color-mix(in srgb, var(--accent) 88%, #000);
+    --bs-btn-active-bg: color-mix(in srgb, var(--accent) 80%, #000); --bs-btn-active-border-color: color-mix(in srgb, var(--accent) 80%, #000);
+    --bs-btn-disabled-bg: var(--accent); --bs-btn-disabled-border-color: var(--accent);
     --bs-btn-focus-shadow-rgb: var(--primary-rgb);
 }
 .btn-light, .btn-secondary, .btn-outline-secondary, .btn-outline-primary {
@@ -459,8 +469,8 @@ a.list-row-title:hover { color: var(--primary-ink); }
     transition: var(--transition);
 }
 .dash-btn:hover { background: var(--bg-main); border-color: var(--text-muted); color: var(--gray-800); transform: translateY(-1px); }
-.dash-btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-.dash-btn.primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); color: #fff; box-shadow: 0 6px 16px -6px rgba(var(--primary-rgb), 0.55); }
+.dash-btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-brand); }
+.dash-btn.primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); color: var(--on-brand); box-shadow: 0 6px 16px -6px rgba(var(--primary-rgb), 0.55); }
 .panel-header .dash-btn { padding: 0.42rem 0.8rem; font-size: 0.78rem; }
 
 /* Headline tiles: a category pill, a bold figure and a way in. */
@@ -473,7 +483,7 @@ a.list-row-title:hover { color: var(--primary-ink); }
     --card-accent: var(--primary);
     --card-badge-bg: var(--primary-light);
     --card-badge-ink: var(--primary-ink);
-    --card-cta-ink: #ffffff;
+    --card-cta-ink: var(--on-brand);
     position: relative;
     display: flex;
     flex-direction: column;
@@ -591,7 +601,7 @@ a.list-row-title:hover { color: var(--primary-ink); }
 
 .segmented { display: inline-flex; background: var(--gray-100); border: 1px solid var(--border); border-radius: 10px; padding: 2px; }
 .segmented a, .segmented button { border: none; background: none; padding: 0.3rem 0.75rem; border-radius: 8px; font-size: 0.74rem; font-weight: 600; color: var(--text-muted); text-decoration: none; }
-.segmented .active { background: var(--primary); color: #fff; }
+.segmented .active { background: var(--primary); color: var(--on-brand); }
 
 /* ---------- Jump-to cards: dashboard, reports, settings ---------- */
 

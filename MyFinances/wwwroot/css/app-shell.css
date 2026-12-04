@@ -196,8 +196,8 @@
     height: 1.25rem;
     padding: 0 0.25rem;
     border-radius: 999px;
-    background: var(--accent-gold);
-    color: #fff;
+    background: var(--accent);
+    color: #1A1C2E;
     font-size: 0.65rem;
     font-weight: 700;
     line-height: 1rem;
@@ -226,8 +226,8 @@
     width: 38px;
     height: 38px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-    color: #fff;
+    background: var(--brand);
+    color: var(--on-brand);
     display: grid;
     place-items: center;
     font-weight: 700;
@@ -423,7 +423,7 @@
     display: flex;
     align-items: center;
     padding: clamp(2.5rem, 1.5rem + 3vw, 5rem);
-    background: linear-gradient(150deg, var(--hero-from) 0%, var(--primary) 45%, var(--hero-to) 100%);
+    background: linear-gradient(150deg, var(--hero-from) 0%, var(--hero-to) 100%);
     color: #fff;
 }
 .auth-feature-art { position: absolute; inset: 0; width: 100%; height: 100%; }
