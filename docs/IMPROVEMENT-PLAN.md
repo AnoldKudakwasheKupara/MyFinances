@@ -1,6 +1,22 @@
 # MyFinances: Improvement Plan
 
-Status: proposal. Nothing here is built yet.
+Status: Phase 1 partly built (shipped on master as "App 2.0"); everything else is still a proposal. Last updated 4 December 2026. The look and navigation work is tracked in [`UX-IMPROVEMENT-PLAN.md`](UX-IMPROVEMENT-PLAN.md).
+
+### Build progress
+
+| Phase | State | Notes |
+|---|---|---|
+| 1 Know the "who" and the groups | Partly built | Built: counterparties (shown as Payers and payees) with `CounterpartyId` on transactions and debts, merge, hide and delete when unused, quick-add chips, category groups with a one-time confirm screen, and the reports for spending by group, income by source and spending by recipient. Not built: household members and the spender chip, habit categories and limits, spending by member |
+| 2 The monthly plan | Not started | Plans, incomes, lines, pay cycle, month view. Needed before the Home hero, the cycle selector and the Plan screens in the UX plan can be finished |
+| 3 Allowances, giving and rebalancing | Not started | |
+| 4 Savings and goal timelines | Not started | |
+| 5 People ledger | Not started | Debts already point to the same person as transactions, which is the first step |
+| 6 Projects and investments | Not started | |
+| 7 Watch list and reviews | Not started | |
+| 8 Capture and polish | Not started | |
+| 9 Optional | Not started | |
+
+The intent tag (4.3) is not built either. The web screens for sign in and the new navigation are covered in the UX plan, not here.
 Scope: web app, API, shared contracts and the mobile app.
 
 ---

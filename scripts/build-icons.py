@@ -58,7 +58,7 @@ MAP = {
  "skip-forward": "skip-forward", "sliders": "sliders-horizontal", "speedometer": "gauge",
  "speedometer2": "gauge", "sun": "sun", "tag": "tag", "tags": "tags", "three-dots": "ellipsis",
  "tools": "wrench", "trash3": "trash-2", "wallet2": "wallet", "water": "waves", "wifi": "wifi",
- "x-lg": "x", "1-circle": "circle-dot", "2-circle": "circle-dot", "diagram-3": "network",
+ "x-lg": "x", "bullseye": "target", "keyboard": "keyboard", "journal-text": "notebook-text", "shield": "shield", "1-circle": "circle-dot", "2-circle": "circle-dot", "diagram-3": "network",
 }
 
 # page head tile per section, and the sidebar chevron

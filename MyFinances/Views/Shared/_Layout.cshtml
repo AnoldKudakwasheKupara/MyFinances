@@ -19,6 +19,11 @@
         ?? "You";
 
     var crumbs = ViewData["Crumbs"] as IEnumerable<(string Text, string Url)>;
+    var signedIn = SignInManager.IsSignedIn(User);
+    var controller = ViewContext.RouteData.Values["controller"] as string;
+
+    string Tab(params string[] controllers) =>
+        controllers.Any(c => string.Equals(controller, c, StringComparison.OrdinalIgnoreCase)) ? "is-on" : "";
 }
 
 <!DOCTYPE html>
@@ -54,19 +59,23 @@
 
     <a href="#main-content" class="skip-link">Skip to main content</a>
 
-    <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
-
     <div class="app-layout">
 
         <aside class="sidebar" id="sidebar">
 
-            <a class="sidebar-header" asp-controller="Home" asp-action="Index">
-                <i class="bi bi-wallet2" aria-hidden="true"></i>
-                <span class="brand-text">
-                    <span class="brand-name">MyFinances</span>
-                    <span class="brand-sub">Personal finance</span>
-                </span>
+            <a class="brandmark" asp-controller="Home" asp-action="Index" aria-label="MyFinances home">
+                <span class="brand-full">My<b>Finances</b></span>
+                <span class="brand-mono" aria-hidden="true">M</span>
             </a>
+
+            @if (signedIn)
+            {
+                <a class="btn btn-add new-entry" asp-controller="Transactions" asp-action="Create" title="New entry (N)">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                    <span>New entry</span>
+                    <kbd class="kbd" aria-hidden="true">N</kbd>
+                </a>
+            }
 
             <partial name="_Sidebar" />
 
@@ -78,9 +87,7 @@
 
                 <div class="topbar-left">
 
-                    <button class="mobile-toggle" type="button" onclick="toggleSidebar()" aria-label="Open the menu">
-                        <i class="bi bi-list"></i>
-                    </button>
+                    <a class="topbar-brand" asp-controller="Home" asp-action="Index" aria-label="MyFinances home">My<b>Finances</b></a>
 
                     <nav class="crumbs" aria-label="Breadcrumb">
                         @if (crumbs != null && crumbs.Any())
@@ -98,7 +105,7 @@
 
                 </div>
 
-                @if (SignInManager.IsSignedIn(User))
+                @if (signedIn)
                 {
                     <div class="topbar-right">
 
@@ -106,24 +113,58 @@
 
                         <partial name="_TopbarTools" />
 
-                        <div class="user-profile">
+                        <div class="dropdown user-menu">
 
-                            <a class="profile-link" asp-area="Identity" asp-page="/Account/Manage/Index" title="My profile">
+                            <button class="avatar-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account menu for @displayName">
                                 <span class="user-avatar" aria-hidden="true">@displayName.Trim()[0].ToString().ToUpper()</span>
-                                <span class="user-info">
-                                    <span class="user-name d-block">@displayName</span>
-                                    <span class="user-role">Reports in @settings.ReportingCurrency</span>
-                                </span>
-                                <span class="visually-hidden">My profile</span>
-                            </a>
+                            </button>
 
-                            <form class="logout-form" asp-area="Identity" asp-page="/Account/Logout"
-                                  asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })"
-                                  method="post">
-                                <button type="submit" class="btn-logout" title="Sign out" aria-label="Sign out">
-                                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                            <div class="dropdown-menu dropdown-menu-end user-menu-panel">
+
+                                <div class="user-menu-head">
+                                    <span class="user-name">@displayName</span>
+                                    <span class="user-role">Reports in @settings.ReportingCurrency</span>
+                                </div>
+
+                                <a class="dropdown-item" asp-area="Identity" asp-page="/Account/Manage/Index">
+                                    <i class="bi bi-person" aria-hidden="true"></i> Profile and security
+                                </a>
+                                <a class="dropdown-item" asp-area="" asp-controller="Settings" asp-action="Index">
+                                    <i class="bi bi-sliders" aria-hidden="true"></i> Settings
+                                </a>
+                                <a class="dropdown-item" asp-area="" asp-controller="Notifications" asp-action="Index">
+                                    <i class="bi bi-bell" aria-hidden="true"></i> Notifications
+                                </a>
+
+                                <div class="menu-phone-only">
+                                    <hr class="dropdown-divider" />
+                                    <a class="dropdown-item" asp-area="" asp-controller="Accounts" asp-action="Index">
+                                        <i class="bi bi-wallet2" aria-hidden="true"></i> Accounts
+                                    </a>
+                                    <a class="dropdown-item" asp-area="" asp-controller="Bills" asp-action="Index">
+                                        <i class="bi bi-calendar-day" aria-hidden="true"></i> Bills
+                                    </a>
+                                    <a class="dropdown-item" asp-area="" asp-controller="Reports" asp-action="Index">
+                                        <i class="bi bi-bar-chart" aria-hidden="true"></i> Reports
+                                    </a>
+                                </div>
+
+                                <hr class="dropdown-divider" />
+
+                                <button type="button" class="dropdown-item" data-shortcuts-open>
+                                    <i class="bi bi-keyboard" aria-hidden="true"></i> Keyboard shortcuts
                                 </button>
-                            </form>
+
+                                <form class="logout-form"
+                                      asp-area="Identity" asp-page="/Account/Logout"
+                                      asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })"
+                                      method="post">
+                                    <button type="submit" class="dropdown-item">
+                                        <i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out
+                                    </button>
+                                </form>
+
+                            </div>
 
                         </div>
 
@@ -159,9 +200,10 @@
 
             </header>
 
-            <main id="main-content" class="content" tabindex="-1" data-section="@ViewContext.RouteData.Values["controller"]">
+            <main id="main-content" class="content" tabindex="-1" data-section="@controller">
                 <div class="content-inner">
                     <partial name="_Flash" />
+                    <partial name="_SectionTabs" />
                     @RenderBody()
                 </div>
             </main>
@@ -170,6 +212,32 @@
 
     </div>
 
+    @if (signedIn)
+    {
+        <nav class="tabbar" aria-label="Main">
+            <a class="@Tab("Home")" asp-controller="Home" asp-action="Index"><i class="bi bi-house" aria-hidden="true"></i>Home</a>
+            <a class="@Tab("Transactions")" asp-controller="Transactions" asp-action="Index"><i class="bi bi-list-ul" aria-hidden="true"></i>Activity</a>
+            <a class="tabbar-add" asp-controller="Transactions" asp-action="Create" aria-label="New entry"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>
+            <a class="@Tab("Budgets", "Goals", "Holdings")" asp-controller="Budgets" asp-action="Index"><i class="bi bi-bullseye" aria-hidden="true"></i>Plan</a>
+            <a class="@Tab("Counterparties", "Debts")" asp-controller="Counterparties" asp-action="Index"><i class="bi bi-people" aria-hidden="true"></i>People</a>
+        </nav>
+
+        <dialog id="shortcuts" class="shortcuts-dialog" aria-labelledby="shortcuts-title">
+            <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+            <dl class="shortcut-list">
+                <div><dt><kbd class="kbd">N</kbd></dt><dd>New entry</dd></div>
+                <div><dt><kbd class="kbd">/</kbd></dt><dd>Search entries</dd></div>
+                <div><dt><kbd class="kbd">G</kbd> then <kbd class="kbd">H</kbd></dt><dd>Go to Home</dd></div>
+                <div><dt><kbd class="kbd">G</kbd> then <kbd class="kbd">A</kbd></dt><dd>Go to Activity</dd></div>
+                <div><dt><kbd class="kbd">G</kbd> then <kbd class="kbd">P</kbd></dt><dd>Go to Plan</dd></div>
+                <div><dt><kbd class="kbd">G</kbd> then <kbd class="kbd">L</kbd></dt><dd>Go to People</dd></div>
+                <div><dt><kbd class="kbd">?</kbd></dt><dd>Show this list</dd></div>
+                <div><dt><kbd class="kbd">Esc</kbd></dt><dd>Close a dialog</dd></div>
+            </dl>
+            <form method="dialog"><button class="btn btn-primary">Close</button></form>
+        </dialog>
+    }
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
@@ -177,6 +245,7 @@
     <script src="~/js/idle.js" asp-append-version="true"></script>
     <script src="~/js/app.js" asp-append-version="true"></script>
     <script src="~/js/theme.js" asp-append-version="true"></script>
+    <script src="~/js/shell.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

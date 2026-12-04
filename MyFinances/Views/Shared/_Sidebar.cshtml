@@ -1,3 +1,6 @@
+@* The main navigation: Home, Activity, Plan, People, then the places used less often.
+   On a wide screen it is the sidebar; on a phone the first four also make the
+   bottom bar (see _TabBar). Which item is lit comes from the controller. *@
 @{
     var current = ViewContext.RouteData.Values["controller"] as string;
 
@@ -6,53 +9,40 @@
             ? "active"
             : "";
 
-    var sections = new (string Group, (string Controller, string Icon, string Text, string[] Also)[] Items)[]
-    {
-        ("Overview", new[]
-        {
-            ("Home", "speedometer2", "Dashboard", Array.Empty<string>())
-        }),
-        ("Money", new[]
-        {
-            ("Transactions", "arrow-left-right", "Transactions", Array.Empty<string>()),
-            ("Accounts", "bank", "Accounts", Array.Empty<string>()),
-            ("Counterparties", "people", "Payers & Payees", Array.Empty<string>())
-        }),
-        ("Planning", new[]
-        {
-            ("Budgets", "pie-chart", "Budgets", Array.Empty<string>()),
-            ("Goals", "piggy-bank", "Savings Goals", Array.Empty<string>()),
-            ("Debts", "cash-coin", "Debts & Loans", Array.Empty<string>()),
-            ("Bills", "calendar-check", "Bills & Recurring", Array.Empty<string>())
-        }),
-        ("Wealth", new[]
-        {
-            ("Holdings", "safe2", "Assets & Liabilities", Array.Empty<string>()),
-            ("Reports", "bar-chart-line", "Reports & Analytics", Array.Empty<string>())
-        })
-    };
+    string Page(params string[] controllers) =>
+        controllers.Any(c => string.Equals(current, c, StringComparison.OrdinalIgnoreCase))
+            ? "page"
+            : null!;
 }
 
 <nav class="sidebar-nav" id="sidebarNav" aria-label="Main navigation">
 
-    @foreach (var group in sections)
-    {
-        <div class="nav-group">@group.Group</div>
+    <a class="nav-item @On("Home")" asp-controller="Home" asp-action="Index" aria-current="@Page("Home")" title="Home">
+        <i class="bi bi-house" aria-hidden="true"></i><span>Home</span>
+    </a>
+    <a class="nav-item @On("Transactions")" asp-controller="Transactions" asp-action="Index" aria-current="@Page("Transactions")" title="Activity">
+        <i class="bi bi-list-ul" aria-hidden="true"></i><span>Activity</span>
+    </a>
+    <a class="nav-item @On("Budgets", "Goals", "Holdings")" asp-controller="Budgets" asp-action="Index" aria-current="@Page("Budgets", "Goals", "Holdings")" title="Plan">
+        <i class="bi bi-bullseye" aria-hidden="true"></i><span>Plan</span>
+    </a>
+    <a class="nav-item @On("Counterparties", "Debts")" asp-controller="Counterparties" asp-action="Index" aria-current="@Page("Counterparties", "Debts")" title="People">
+        <i class="bi bi-people" aria-hidden="true"></i><span>People</span>
+    </a>
 
-        foreach (var item in group.Items)
-        {
-            <a class="nav-item @On([item.Controller, .. item.Also])"
-               asp-controller="@item.Controller"
-               asp-action="Index">
-                <i class="bi bi-@item.Icon" aria-hidden="true"></i> @item.Text
-            </a>
-        }
-    }
+    <hr class="nav-rule" />
 
-    <div class="sidebar-foot">
-        <a class="nav-item @On("Settings", "Categories", "ExchangeRates")" asp-controller="Settings" asp-action="Index">
-            <i class="bi bi-gear" aria-hidden="true"></i> Settings
-        </a>
-    </div>
+    <a class="nav-item is-secondary @On("Accounts")" asp-controller="Accounts" asp-action="Index" aria-current="@Page("Accounts")" title="Accounts">
+        <i class="bi bi-wallet2" aria-hidden="true"></i><span>Accounts</span>
+    </a>
+    <a class="nav-item is-secondary @On("Bills")" asp-controller="Bills" asp-action="Index" aria-current="@Page("Bills")" title="Bills">
+        <i class="bi bi-calendar-day" aria-hidden="true"></i><span>Bills</span>
+    </a>
+    <a class="nav-item is-secondary @On("Reports")" asp-controller="Reports" asp-action="Index" aria-current="@Page("Reports")" title="Reports">
+        <i class="bi bi-bar-chart" aria-hidden="true"></i><span>Reports</span>
+    </a>
+    <a class="nav-item is-secondary @On("Settings", "Categories", "ExchangeRates")" asp-controller="Settings" asp-action="Index" aria-current="@Page("Settings", "Categories", "ExchangeRates")" title="Settings">
+        <i class="bi bi-sliders" aria-hidden="true"></i><span>Settings</span>
+    </a>
 
 </nav>

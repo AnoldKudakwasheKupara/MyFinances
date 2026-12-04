@@ -1,6 +1,22 @@
 # MyFinances: UI/UX Improvement Plan
 
-Status: proposal. Nothing here is built yet.
+Status: in progress on branch `ui-revamp`. The web is being built first; the phone app has not been started. Last updated 4 December 2026.
+
+### Build progress
+
+| Phase | State | What exists | What is still open |
+|---|---|---|---|
+| UX-0 Baseline | Not done | | Five-person test, tap counts, before screenshots |
+| UX-1 Foundations (web) | Done, light theme checked | Tokens (`wwwroot/css/myfinances.tokens.css`), Manrope and Bricolage self-hosted, ivory and indigo theme, spend shown in ink not red, one line-icon set (Lucide, built by `scripts/build-icons.py`, also added to the style guide), copper used only for the "+" actions, charts read their palette from the tokens, FontAwesome, Bootstrap Icons and Montserrat removed | Dark theme not walked through page by page; remaining one-off colours in `app.css`; the rest of the pages still use Bootstrap cards and tables |
+| UX-1 Foundations (phone) | Not started | | Tokens XAML, fonts, `Icon` component |
+| UX-2a Account and sign in (web screens) | Partly done | One door (email first, then password or create), Google first when configured, other providers as outline pills, show/hide eye, no confirm box, left panel as in W1 | Leaked-password check and the 10-character rule, emailed sign-in code, Google linking with a code, email confirmation no longer blocking, devices list, new-device alerts, lockout wording, error banners with an icon, the other Identity pages (forgot, reset, two-step) still use the old forms |
+| UX-2b Security settings | Not started | | |
+| UX-3 Onboarding | Not started | | |
+| UX-2 Shell and navigation (web) | Built, not fully checked | Light sidebar with the copper New entry button, Home, Activity, Plan, People, then Accounts, Bills, Reports, Settings; top line with search and the avatar menu; selector pill for Plan (Month, Save, Invest) and People (Payers and payees, Debts and loans); icon rail under 1024 px; bottom bar with a docked "+" under 600 px; keyboard shortcuts (N, /, G then H, A, P or L, ?) | Wide layout checked in a browser; the icon rail and the phone bar were not seen on a real viewport; cycle selector and hide-amounts eye not built (they need the monthly plan); New entry opens the full form, not a dialog; search covers entries only; Plan and People hold the older pages, not the rebuilt Plan and People screens |
+| UX-4 to UX-8 | Not started | | |
+| UX-9 Web | Started | The shell above | Tables with bulk actions, master and detail, dialogs, print and export, web onboarding split view |
+
+Differences from this plan that are deliberate for now: Plan opens on Budgets and People on Payers and payees, because the month plan and the people ledger do not exist yet; the avatar menu also holds Notifications and the shortcuts list.
 Companion documents:
 - The single style reference: [`style-direction/MyFinances-Style-Direction.html`](style-direction/MyFinances-Style-Direction.html). One file with the rules, foundations, components, screens and flows, example screens (including sign in, account creation and optional two-step sign-in), the chart catalogue and report pages. Open it in a browser; the Dark button flips the theme and the Contents button hides the sidebar.
 - Features this UI carries: [`IMPROVEMENT-PLAN.md`](IMPROVEMENT-PLAN.md).
