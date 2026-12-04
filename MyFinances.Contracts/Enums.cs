@@ -243,4 +243,21 @@ namespace MyFinances.Entities
 
         Other
     }
+
+    /// <summary>
+    /// Someone in the household whose spending is recorded. Every
+    /// person has one account holder, themselves; the rest are only
+    /// labels and change no figure.
+    /// </summary>
+    public enum HouseholdRole
+    {
+        [Display(Name = "Account holder")]
+        AccountHolder,
+
+        Partner,
+
+        Child,
+
+        Other
+    }
 }

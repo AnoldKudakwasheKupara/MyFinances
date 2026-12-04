@@ -159,6 +159,8 @@ public static class ReportIcons
 		"spending-by-group" => Icons.Layers,
 		"income-by-source" => Icons.HandCoins,
 		"spending-by-recipient" => Icons.Cart,
+		"spending-by-member" => Icons.Users,
+		"habit-spending" => Icons.MugHot,
 		"account-balances" => Icons.Bank,
 		"cash-flow" => Water,
 		"budget-performance" => Gauge,

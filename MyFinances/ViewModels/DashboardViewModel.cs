@@ -50,6 +50,9 @@ namespace MyFinances.ViewModels
 
         public int TransactionCount { get; set; }
 
+        /// <summary>Habit categories this calendar month, whatever the period shown.</summary>
+        public List<MyFinances.Contracts.HabitResponse> Habits { get; set; } = new();
+
         /// <summary>Share of income kept, when there was income.</summary>
         public decimal? SavingsRate =>
             Flows.Income > 0 ? Math.Round(Flows.Net / Flows.Income * 100, 1) : null;

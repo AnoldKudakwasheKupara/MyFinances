@@ -76,6 +76,8 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(HoldingsRoutes.HoldingForm, typeof(HoldingFormPage));
 		Routing.RegisterRoute(PayerRoutes.Payers, typeof(PayersPage));
 		Routing.RegisterRoute(PayerRoutes.Form, typeof(PayerFormPage));
+		Routing.RegisterRoute(HouseholdRoutes.Household, typeof(HouseholdPage));
+		Routing.RegisterRoute(HouseholdRoutes.Form, typeof(MemberFormPage));
 		Routing.RegisterRoute(HoldingsRoutes.Categories, typeof(CategoriesPage));
 		Routing.RegisterRoute(HoldingsRoutes.CategoryForm, typeof(CategoryFormPage));
 		Routing.RegisterRoute(HoldingsRoutes.ExchangeRates, typeof(ExchangeRatesPage));

@@ -56,7 +56,8 @@ namespace MyFinances.Controllers.Api
                 d.LargestExpense?.Description,
                 d.Flows.DebtIn,
                 d.Flows.DebtOut,
-                d.TransactionCount);
+                d.TransactionCount,
+                d.Habits);
         }
     }
 }

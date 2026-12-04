@@ -182,6 +182,9 @@ public sealed class CategoriesPage : ContentPage
 			VerticalOptions = LayoutOptions.Center
 		});
 
+		if (c.IsHabit)
+			sub.Children.Add(Parts.Pill("Habit", Palette.Warning, ("#FEF3C7", "#3A2E12")));
+
 		if (!c.IsActive)
 			sub.Children.Add(Parts.Pill("Deactivated", Palette.Muted, ("#F1F5F9", "#1E2427")));
 

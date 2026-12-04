@@ -266,6 +266,31 @@
                         </VerticalStackLayout>
                     </Border>
 
+                    <!-- Habits this month -->
+                    <Border Style="{StaticResource Card}" IsVisible="{Binding HasHabits}">
+                        <VerticalStackLayout>
+                            <Grid Style="{StaticResource PanelHead}">
+                                <Label Text="&#xf7b6;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="Habits this month" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Habits}" Spacing="14">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:HabitRow">
+                                        <VerticalStackLayout Spacing="6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Text="{Binding Title}" Style="{StaticResource RowTitle}" FontSize="13" />
+                                                <Label Grid.Column="1" Text="{Binding Amount}" FontFamily="MontserratSemiBold" FontSize="13" />
+                                            </Grid>
+                                            <ProgressBar Progress="{Binding Progress}" ProgressColor="{Binding Bar}" IsVisible="{Binding HasLimit}" />
+                                            <Label Text="{Binding Sentence}" Style="{StaticResource Muted}" IsVisible="{Binding HasSentence}" />
+                                            <Label Text="{Binding ByMember}" Style="{StaticResource Muted}" IsVisible="{Binding HasByMember}" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
                     <!-- Savings goals -->
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout>

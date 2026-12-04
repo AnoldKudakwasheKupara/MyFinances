@@ -19,6 +19,11 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 	private readonly Picker _kind = new() { Title = "Kind" };
 	private readonly Picker _group = new() { Title = "Group" };
 	private readonly VerticalStackLayout _groupField;
+	private readonly Switch _habit = new();
+	private readonly Entry _limit = new() { Keyboard = Keyboard.Numeric, Placeholder = "Optional" };
+	private readonly Label _limitError = Parts.ErrorLabel();
+	private readonly VerticalStackLayout _habitField;
+	private readonly VerticalStackLayout _limitField;
 	private readonly FlexLayout _icons = new() { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, Margin = new Thickness(0, 4, 0, 0) };
 	private readonly Dictionary<string, Border> _tiles = new();
 	private readonly Label _nameError = Parts.ErrorLabel();
@@ -46,6 +51,8 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 		{
 			PaintIcons();
 			_groupField!.IsVisible = Kinds[Math.Max(0, _kind.SelectedIndex)] == CategoryKind.Expense;
+			_habitField!.IsVisible = _groupField.IsVisible;
+			_limitField!.IsVisible = _groupField.IsVisible && _habit.IsToggled;
 		};
 
 		// First: worked out from the name. Then the groups in order.
@@ -56,6 +63,28 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 
 		_group.SelectedIndex = 0;
 		_groupField = Parts.Field("Group", _group, "Where it counts in reports: Needs, Family support, Giving and so on.");
+
+		// A habit: kept in view on the home screen, with a monthly limit if wanted.
+		_habitField = new VerticalStackLayout
+		{
+			Margin = new Thickness(0, 10, 0, 0),
+			Children =
+			{
+				new Grid
+				{
+					ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+					Children =
+					{
+						new Label { Text = "A habit", Style = Parts.Style("FieldLabel"), VerticalOptions = LayoutOptions.Center },
+						_habit.Column(1)
+					}
+				},
+				new Label { Text = "Alcohol, betting, takeaways… kept in view on the home screen and in the habit spending report.", Style = Parts.Style("Muted") }
+			}
+		};
+		_limitField = Parts.Field("Monthly limit", _limit, "In your reporting currency. Leave it empty for no limit.", _limitError);
+		_limitField.IsVisible = false;
+		_habit.Toggled += (_, _) => _limitField.IsVisible = _habit.IsToggled && _groupField.IsVisible;
 
 		foreach (var (name, glyph) in CategoryIcons.All)
 		{
@@ -115,6 +144,8 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 								Parts.Field("Name", _name, error: _nameError),
 								Parts.Field("Kind", _kind),
 								_groupField,
+								_habitField,
+								_limitField,
 								new Label { Text = "Icon", Style = Parts.Style("FieldLabel") },
 								_icons
 							}
@@ -187,7 +218,7 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 		var c = loaded.Value;
 
 		if (c == null && (await _data.CachedAsync<List<CategoryRowResponse>>(CategoriesPage.CacheKey))?.FirstOrDefault(r => r.Id == id) is { } row)
-			c = new CategoryResponse(row.Id, row.Name, row.Kind, row.Icon, row.IsActive, row.Group);
+			c = new CategoryResponse(row.Id, row.Name, row.Kind, row.Icon, row.IsActive, row.Group, row.IsHabit, row.MonthlyLimit);
 
 		_notice.Show(loaded.Problem);
 
@@ -201,6 +232,8 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 		_kind.SelectedIndex = Array.IndexOf(Kinds, c.Kind);
 		_icon = c.Icon;
 		_group.SelectedIndex = c.Group is { } g ? CategoryGroups.All.ToList().IndexOf(g) + 1 : 0;
+		_habit.IsToggled = c.IsHabit;
+		_limit.Text = c.MonthlyLimit is { } limit ? Parts.AmountText(limit) : null;
 		PaintIcons();
 	}
 
@@ -211,7 +244,12 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 		_nameError.Show(name.Length == 0 ? "The Name field is required."
 			: name.Length > 60 ? "Keep the name to 60 characters." : null);
 
-		if (_nameError.IsVisible)
+		decimal limit = 0;
+		var hasLimit = _habit.IsToggled && !string.IsNullOrWhiteSpace(_limit.Text);
+
+		_limitError.Show(hasLimit && (!Parts.TryAmount(_limit.Text, out limit) || limit < 0) ? "Enter a limit of zero or more, or leave it empty." : null);
+
+		if (_nameError.IsVisible || _limitError.IsVisible)
 			return;
 
 		var request = new CategoryRequest
@@ -219,7 +257,9 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 			Name = name,
 			Kind = Kinds[Math.Max(0, _kind.SelectedIndex)],
 			Icon = _icon,
-			Group = _group.SelectedIndex > 0 ? CategoryGroups.All[_group.SelectedIndex - 1] : null
+			Group = _group.SelectedIndex > 0 ? CategoryGroups.All[_group.SelectedIndex - 1] : null,
+			IsHabit = _habit.IsToggled,
+			MonthlyLimit = hasLimit ? limit : null
 		};
 
 		_save.IsEnabled = false;

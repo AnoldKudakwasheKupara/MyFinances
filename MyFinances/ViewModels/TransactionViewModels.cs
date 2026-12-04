@@ -40,6 +40,10 @@ namespace MyFinances.ViewModels
         [StringLength(100)]
         public string? Counterparty { get; set; }
 
+        /// <summary>Who in the household spent it; expenses only. Empty: not recorded.</summary>
+        [Display(Name = "Spent by")]
+        public int? SpenderId { get; set; }
+
         [StringLength(1000)]
         public string? Notes { get; set; }
 
@@ -59,6 +63,9 @@ namespace MyFinances.ViewModels
         /// <summary>Names offered as the person types, most used first.</summary>
         public List<string> CounterpartyNames { get; set; } = new();
 
+        /// <summary>The household, account holder first, for "Spent by".</summary>
+        public List<MyFinances.Contracts.MemberResponse> Members { get; set; } = new();
+
         public TransactionInput ToInput() => new()
         {
             Type = Type,
@@ -75,6 +82,7 @@ namespace MyFinances.ViewModels
                 _ => null
             },
             Counterparty = Type is TransactionType.Income or TransactionType.Expense ? Counterparty : null,
+            SpenderId = Type == TransactionType.Expense ? SpenderId : null,
             Notes = Notes
         };
     }
@@ -101,5 +109,8 @@ namespace MyFinances.ViewModels
 
         /// <summary>Set when the list shows one payer or payee's entries only.</summary>
         public string? CounterpartyName { get; init; }
+
+        /// <summary>The household, for the "Spent by" filter.</summary>
+        public List<MyFinances.Contracts.MemberResponse> Members { get; init; } = new();
     }
 }

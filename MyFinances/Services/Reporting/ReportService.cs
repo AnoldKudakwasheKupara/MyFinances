@@ -21,6 +21,8 @@ namespace MyFinances.Services.Reporting
             new("spending-by-group", "Spending by group", "diagram-3", "Needs, family support, giving, wants and the rest, compared with the period before."),
             new("income-by-source", "Income by source", "person-down", "Who your money came from: employers, clients, family."),
             new("spending-by-recipient", "Spending by recipient", "person-up", "Who your money went to: shops, family, church, landlords."),
+            new("spending-by-member", "Spending by member", "people", "What each person in the household spent, the account holder included, by group."),
+            new("habit-spending", "Habit spending", "cup-hot", "Each habit category month by month, against its limit."),
             new("account-balances", "Account balances", "bank", "What each account held on a day, in its own currency and yours.", UsesRange: false),
             new("cash-flow", "Monthly cash flow", "water", "Everything that moved in and out of your accounts, including debt principal."),
             new("budget-performance", "Budget performance", "speedometer", "Each budget against what was actually spent, period by period."),
@@ -38,6 +40,7 @@ namespace MyFinances.Services.Reporting
         private readonly DebtService _debts;
         private readonly NetWorthService _netWorth;
         private readonly UserPreferences _preferences;
+        private readonly HabitService _habits;
 
         public ReportService(
             ApplicationDbContext context,
@@ -48,8 +51,10 @@ namespace MyFinances.Services.Reporting
             GoalService goals,
             DebtService debts,
             NetWorthService netWorth,
-            UserPreferences preferences)
+            UserPreferences preferences,
+            HabitService habits)
         {
+            _habits = habits;
             _context = context;
             _analytics = analytics;
             _balances = balances;
@@ -121,6 +126,8 @@ namespace MyFinances.Services.Reporting
                 case "spending-by-group": await GroupsAsync(report); break;
                 case "income-by-source": await ByPartyAsync(report, TransactionType.Income); break;
                 case "spending-by-recipient": await ByPartyAsync(report, TransactionType.Expense); break;
+                case "spending-by-member": await ByMemberAsync(report); break;
+                case "habit-spending": await HabitsAsync(report); break;
                 case "account-balances": await BalancesAsync(report); break;
                 case "cash-flow": await CashFlowAsync(report); break;
                 case "budget-performance": await BudgetsAsync(report); break;
@@ -364,6 +371,133 @@ namespace MyFinances.Services.Reporting
 
             if (!income)
                 report.Notes.Add("Money lent or repaid on a debt is not spending; see the debt summary.");
+
+            NoteUnconverted(report, flows.Unconverted);
+        }
+
+        /// <summary>
+        /// Spending per household member across the headline groups.
+        /// Spending with no spender recorded is a row of its own, last,
+        /// and is never shared out among the members.
+        /// </summary>
+        private async Task ByMemberAsync(Report report)
+        {
+            var flows = await _analytics.FlowsAsync(report.Range);
+            var spending = flows.Of(TransactionType.Expense).ToList();
+            var members = Analytics.ByMember(flows);
+
+            var groups = Contracts.CategoryGroups.All
+                .Select(Contracts.CategoryGroups.Text)
+                .Where(g => spending.Any(f => Analytics.GroupName(f) == g))
+                .ToList();
+
+            report.Columns.Add(new("Member"));
+            report.Columns.AddRange(groups.Select(g => new ReportColumn(g, true)));
+            report.Columns.AddRange([new($"Total ({report.Currency})", true), new("Share", true)]);
+
+            foreach (var m in members)
+            {
+                var theirs = spending.Where(f => f.SpenderId == m.CategoryId).ToList();
+                var cells = new List<ReportCell> { m.Name };
+
+                cells.AddRange(groups.Select(g => ReportCell.Money(theirs.Where(f => Analytics.GroupName(f) == g).Sum(f => f.Amount), report.Currency)));
+                cells.Add(ReportCell.Money(m.Amount, report.Currency));
+                cells.Add(ReportCell.Percent(m.Share));
+
+                report.Add(cells.ToArray());
+            }
+
+            var totals = new List<ReportCell> { "Total" };
+            totals.AddRange(groups.Select(g => ReportCell.Money(spending.Where(f => Analytics.GroupName(f) == g).Sum(f => f.Amount), report.Currency)));
+            totals.Add(ReportCell.Money(flows.Expenses, report.Currency));
+            totals.Add(ReportCell.Percent(members.Any() ? 100 : null));
+            report.Totals = totals;
+
+            if (members.Any())
+                report.Chart = new ReportChart("share", Share(report, members));
+
+            var unrecorded = spending.Where(f => f.SpenderId == null).Sum(f => f.Amount);
+
+            if (unrecorded > 0)
+            {
+                report.Notes.Add(
+                    $"{Money.Format(unrecorded, report.Currency)} of spending has no spender recorded, so each member's figure may be incomplete. " +
+                    "Pick who spent it (\"Spent by\") on each expense to see it here.");
+            }
+
+            report.Notes.Add("Every member is shown the same way, the account holder included.");
+            NoteUnconverted(report, flows.Unconverted);
+        }
+
+        /// <summary>
+        /// Each habit category month by month against its limit. Months
+        /// are cut to the dates chosen, so the total matches the ledger.
+        /// </summary>
+        private async Task HabitsAsync(Report report)
+        {
+            var habits = await _habits.HabitsAsync();
+            var flows = await _analytics.FlowsAsync(report.Range);
+            var spending = flows.Of(TransactionType.Expense).ToList();
+
+            var months = Analytics.MonthsBetween(report.Range)
+                .Select(m => new DateRange(m.Start < report.Range.Start ? report.Range.Start : m.Start, m.End > report.Range.End ? report.Range.End : m.End))
+                .ToList();
+
+            report.Columns.AddRange([new("Month"), new("Habit"), new($"Spent ({report.Currency})", true), new("Monthly limit", true), new("Above the limit", true)]);
+
+            decimal spentTotal = 0, limitTotal = 0, aboveTotal = 0;
+            var totals = new List<CategoryTotal>();
+
+            foreach (var month in months)
+            {
+                foreach (var h in habits)
+                {
+                    var spent = spending.Where(f => f.CategoryId == h.Id && month.Contains(f.Date)).Sum(f => f.Amount);
+                    var above = h.MonthlyLimit is { } limit && spent > limit ? spent - limit : 0;
+
+                    spentTotal += spent;
+                    limitTotal += h.MonthlyLimit ?? 0;
+                    aboveTotal += above;
+
+                    report.Add(
+                        Analytics.Label(month, SeriesGrain.Monthly),
+                        h.Name,
+                        ReportCell.Money(spent, report.Currency),
+                        h.MonthlyLimit is { } l ? ReportCell.Money(l, report.Currency) : "no limit",
+                        h.MonthlyLimit == null ? "—" : ReportCell.Money(above, report.Currency));
+                }
+            }
+
+            report.Totals =
+            [
+                "Total",
+                "",
+                ReportCell.Money(spentTotal, report.Currency),
+                ReportCell.Money(limitTotal, report.Currency),
+                ReportCell.Money(aboveTotal, report.Currency)
+            ];
+
+            foreach (var h in habits)
+            {
+                var all = spending.Where(f => f.CategoryId == h.Id).Sum(f => f.Amount);
+                totals.Add(new CategoryTotal(h.Id, h.Name, h.Icon, all, spentTotal == 0 ? 0 : Math.Round(all / spentTotal * 100, 1)));
+
+                var monthsAbove = h.MonthlyLimit is { } limit
+                    ? months.Count(m => spending.Where(f => f.CategoryId == h.Id && m.Contains(f.Date)).Sum(f => f.Amount) > limit)
+                    : 0;
+
+                report.Notes.Add(h.MonthlyLimit == null
+                    ? $"{h.Name} came to {Money.Format(all, report.Currency)} in the period, with no monthly limit set."
+                    : $"{h.Name} came to {Money.Format(all, report.Currency)} in the period and was above its limit in {monthsAbove} of {months.Count} month{(months.Count == 1 ? "" : "s")}.");
+            }
+
+            if (totals.Any(t => t.Amount > 0))
+                report.Chart = new ReportChart("share", Share(report, totals.Where(t => t.Amount > 0).OrderByDescending(t => t.Amount)));
+
+            if (habits.Count == 0)
+                report.Notes.Add("No category is marked as a habit yet. Mark one (alcohol, betting, takeaways…) on the Categories page.");
+            else
+                report.Notes.Add("The first and last month count only the days in the dates chosen; limits are shown for the whole month.");
 
             NoteUnconverted(report, flows.Unconverted);
         }

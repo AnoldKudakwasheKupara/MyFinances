@@ -30,6 +30,12 @@ namespace MyFinances.Services
         /// <summary>Or by name: found, else added. Ignored when CounterpartyId is set.</summary>
         public string? Counterparty { get; set; }
 
+        /// <summary>Who in the household spent it, by id; expenses typed in only.</summary>
+        public int? SpenderId { get; set; }
+
+        /// <summary>Or by name: found, else added. Ignored when SpenderId is set. Neither: not recorded.</summary>
+        public string? Spender { get; set; }
+
         public string? Notes { get; set; }
 
         /// <summary>Made by the Android app; see <see cref="Transaction.ClientId"/>.</summary>
@@ -62,6 +68,7 @@ namespace MyFinances.Services
         private readonly CurrentUser _currentUser;
 
         private readonly CounterpartyService _counterparties;
+        private readonly HouseholdService _household;
 
         public LedgerService(
             ApplicationDbContext context,
@@ -69,9 +76,11 @@ namespace MyFinances.Services
             UserPreferences preferences,
             ReceiptStorage receipts,
             CurrentUser currentUser,
-            CounterpartyService counterparties)
+            CounterpartyService counterparties,
+            HouseholdService household)
         {
             _counterparties = counterparties;
+            _household = household;
             _context = context;
             _currency = currency;
             _preferences = preferences;
@@ -156,7 +165,8 @@ namespace MyFinances.Services
                 AccountId = transaction.AccountId,
                 ToAccountId = transaction.ToAccountId,
                 CategoryId = transaction.CategoryId,
-                CounterpartyId = transaction.CounterpartyId
+                CounterpartyId = transaction.CounterpartyId,
+                SpenderId = transaction.SpenderId
             };
 
             var error = await ApplyAsync(transaction, input, allowSystemTypes: false, existing: snapshot);
@@ -307,6 +317,8 @@ namespace MyFinances.Services
                 target.CategoryId = null;
                 target.CounterpartyId = null;
                 target.Party = null;
+                target.SpenderId = null;
+                target.Spender = null;
 
                 if (to.Currency == account.Currency)
                 {
@@ -379,10 +391,35 @@ namespace MyFinances.Services
                             target.Party = party;
                         }
                     }
+
+                    // Only spending has a spender, and only one a person typed in.
+                    // None given is "not recorded": nobody is assumed.
+                    if (!allowSystemTypes && input.Type == TransactionType.Expense)
+                    {
+                        var (spender, problem) = await _household.ResolveAsync(input.SpenderId, input.Spender);
+
+                        if (problem != null)
+                            return problem;
+
+                        if (spender != null && !spender.IsActive && existing?.SpenderId != spender.Id && input.SpenderId != null)
+                            return $"{spender.Name} is hidden from the pickers. Show them again first, or pick someone else.";
+
+                        target.Spender = spender;
+
+                        if (spender == null)
+                            target.SpenderId = null;
+                    }
+                    else
+                    {
+                        target.Spender = null;
+                        target.SpenderId = null;
+                    }
                 }
                 else
                 {
                     target.CategoryId = input.CategoryId;
+                    target.Spender = null;
+                    target.SpenderId = null;
                 }
             }
 

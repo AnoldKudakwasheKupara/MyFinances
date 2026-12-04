@@ -58,6 +58,14 @@ namespace MyFinances.Entities
 
         public Counterparty? Party { get; set; }
 
+        /// <summary>
+        /// Who in the household spent it; expenses only. Empty means not
+        /// recorded, which is never taken to be anyone in particular.
+        /// </summary>
+        public int? SpenderId { get; set; }
+
+        public HouseholdMember? Spender { get; set; }
+
         public string? Notes { get; set; }
 
         /// <summary>The stored file's name under the receipts folder.</summary>

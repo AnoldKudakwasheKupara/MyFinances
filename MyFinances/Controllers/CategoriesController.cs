@@ -96,7 +96,9 @@ namespace MyFinances.Controllers
                         Name = row.Category.Name,
                         Kind = row.Category.Kind,
                         Icon = row.Category.Icon,
-                        Group = row.Category.Group
+                        Group = row.Category.Group,
+                        IsHabit = row.Category.IsHabit,
+                        MonthlyLimit = row.Category.MonthlyLimit
                     };
                 }
             }

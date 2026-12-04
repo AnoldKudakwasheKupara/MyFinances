@@ -63,6 +63,15 @@ namespace MyFinances.Entities
 
         public bool IsActive { get; set; } = true;
 
+        /// <summary>
+        /// Spending kept in view on its own (alcohol, betting, takeaways):
+        /// a card on the dashboard and its own report. Expense only.
+        /// </summary>
+        public bool IsHabit { get; set; }
+
+        /// <summary>The habit's monthly limit in the reporting currency; empty for none.</summary>
+        public decimal? MonthlyLimit { get; set; }
+
         public DateTime CreatedAt { get; set; }
     }
 

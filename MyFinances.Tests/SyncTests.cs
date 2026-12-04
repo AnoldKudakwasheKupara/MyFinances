@@ -222,6 +222,40 @@ namespace MyFinances.Tests
 		}
 
 		[Fact]
+		public async Task A_spender_named_offline_becomes_one_member_once_sent()
+		{
+			var app = await SignedInAppAsync();
+			var bank = await app.AccountAsync("Bank", 100);
+			var food = await app.CategoryAsync(CategoryKind.Expense);
+
+			app.Line.Mode = LineMode.Down;
+
+			var sweets = Expense(bank, food, 2, "Sweets");
+			sweets.Spender = "Tafadzwa";
+			var juice = Expense(bank, food, 1, "Juice");
+			juice.Spender = "  tafadzwa ";
+			var bread = Expense(bank, food, 3, "Bread");
+
+			await app.Outbox.QueueCreateAsync(sweets, "Sweets");
+			await app.Outbox.QueueCreateAsync(juice, "Juice");
+			await app.Outbox.QueueCreateAsync(bread, "Bread");
+			Assert.Equal(SyncOutcome.Offline, await app.Sync.RunAsync());
+
+			app.Line.Mode = LineMode.Up;
+			Assert.Equal(SyncOutcome.Done, await app.Sync.RunAsync());
+
+			var members = (await app.Api.GetAsync<List<MemberResponse>>("members"))!;
+			Assert.Equal(2, members.Count);
+			Assert.True(members[0].IsAccountHolder);
+			Assert.Equal(0, members[0].ExpenseCount); // the bread was not recorded for anyone
+
+			var child = members.Single(m => !m.IsAccountHolder);
+			Assert.Equal("Tafadzwa", child.Name);
+			Assert.Equal(2, child.ExpenseCount);
+			Assert.Equal(3m, child.Spent);
+		}
+
+		[Fact]
 		public async Task The_queue_survives_the_app_closing()
 		{
 			var app = await SignedInAppAsync();

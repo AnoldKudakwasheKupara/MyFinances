@@ -72,7 +72,8 @@ public static class Display
 			? $"{t.AccountName} → {t.ToAccountName}"
 			: (t.CategoryName ?? t.AccountName ?? string.Empty) + (t.CounterpartyName is { } who
 				? (t.Type is TransactionType.Income or TransactionType.DebtIn ? " · from " : " · to ") + who
-				: string.Empty));
+				: string.Empty)
+			+ (t.SpenderName is { } spender ? " · by " + spender : string.Empty));
 
 	public static string Icon(this AccountType type) => type switch
 	{
@@ -142,6 +143,9 @@ public static class Icons
 	public const string Retry = "";
 	public const string Bars = "\uf0c9";
 	public const string Users = "\uf0c0";
+	public const string UserCheck = "\uf4fc";
+	public const string HouseUser = "\ue1b0";
+	public const string MugHot = "\uf7b6";
 	public const string Briefcase = "\uf0b1";
 	public const string Building = "\uf1ad";
 	public const string Store = "\uf54e";

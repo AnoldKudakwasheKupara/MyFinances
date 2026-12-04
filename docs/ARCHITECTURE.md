@@ -71,10 +71,11 @@ Enums are stored as text so the database stays readable.
 | `AspNetUsers` | `FullName` | Identity, `int` keys |
 | `UserSettings` | `UserId` (PK/FK), `ReportingCurrency`, `DateFormat`, `FinancialYearStartMonth`, `DefaultDashboardPeriod`, `BudgetWarningPercent`, `BudgetLimitPercent`, `Theme`, `BillReminderDays`, `EmailReminders` | one row per user |
 | `Accounts` | `Name`, `Type`, `Currency`, `OpeningBalance`, `OpeningDate`, `Description`, `IsArchived` | balance is never stored |
-| `Categories` | `Name`, `Kind` (Income/Expense), `Icon`, `IsActive`, `Group` (expense only; empty = guessed from the name) | defaults seeded per user at sign-up; unique (`UserId`, `Kind`, `Name`) |
+| `Categories` | `Name`, `Kind` (Income/Expense), `Icon`, `IsActive`, `Group` (expense only; empty = guessed from the name), `IsHabit`, `MonthlyLimit` (expense only; reporting currency) | defaults seeded per user at sign-up; unique (`UserId`, `Kind`, `Name`) |
 | `ExchangeRates` | `FromCurrency`, `ToCurrency`, `Rate`, `EffectiveDate` | entered by hand; unique per pair and day |
-| `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `CounterpartyId`, `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
+| `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `CounterpartyId`, `SpenderId` (expenses only), `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
 | `Counterparties` | `Name`, `NormalizedName`, `Kind` (Person/Employer/Organisation/Merchant), `Relationship`, `Notes`, `IsActive` | payers and payees; unique (`UserId`, `NormalizedName`) — spacing and case ignored |
+| `HouseholdMembers` | `Name`, `Role` (AccountHolder/Partner/Child/Other), `IsActive`, `CreatedAt`, `UpdatedAt` | who spent it; one account holder per user (unique filtered index), made on sign-up, on first use, or by the migration for existing users |
 | `Budgets` | `Name`, `CategoryId`, `Period`, `Amount`, `Currency`, `StartDate`, `EndDate` | |
 | `SavingsGoals` | `Name`, `Description`, `TargetAmount`, `Currency`, `TargetDate`, `AccountId`, `Status` | |
 | `GoalContributions` | `GoalId`, `Date`, `Amount` (negative = withdrawal), `TransactionId` | |
@@ -152,6 +153,24 @@ name someone new while offline. A debt points to the same person; the
 money it moves is linked to them too. Transfers never have one. A payer
 with history cannot be deleted, only merged into another or hidden.
 
+**Who spent it.** Only an expense a person enters carries a spender (a
+household member); income, transfers and entries made by bills, debts and
+goals never do, and changing an expense into one of those clears it. The
+spender is named by id or by name (found with spacing and case ignored,
+else added), so the phone can name someone new offline. An expense with
+no spender is **not recorded**: the server never assigns one, and reports
+list it last as its own row instead of sharing it out. New expenses on the
+website and the phone start with the account holder picked. The account
+holder cannot be deleted, hidden or given another role; other members
+can be hidden, and deleted only while no entry names them.
+
+**Habits.** An expense category may be marked as a habit, with an
+optional monthly limit in the reporting currency. `HabitService` works out,
+for the dashboard (website and app) and the habit spending report, each
+habit's spending in the current calendar month against its limit, the
+calendar year so far, and who spent it. Wording describes the spending,
+not people: "Alcohol came to $90.00 this month against a limit of $40.00."
+
 **Budgets.** Spending = expenses in the budget's category inside the
 period window (month, quarter or year from the start date, until the end
 date). Expenses in another currency are converted with the rate on their
@@ -208,9 +227,11 @@ a dark theme.
 - **Dashboard** — period picker; four summary cards with change versus the
   previous period; income vs expenses chart (monthly, quarterly, yearly);
   spending doughnut; account balances; recent transactions; budgets;
-  goals; upcoming bills; period summary; quick actions; an empty state
+  goals; upcoming bills; habits this month (when any category is a
+  habit); period summary; quick actions; an empty state
   that walks a new user through adding an account and a first transaction.
-- **Transactions** — filter bar (search, dates, account, category, type),
+- **Transactions** — filter bar (search, dates, account, category, type,
+  and who spent it once the household has more than one person),
   sortable paged table, CSV export; a form whose fields change with the
   type.
 - **Accounts** — cards per account with balance in its currency, detail
@@ -220,7 +241,9 @@ a dark theme.
 - **Assets & Liabilities** — list with current value and a valuation
   history.
 - **Reports** — one page per report, shared date filter, CSV and PDF.
-- **Settings** — preferences, categories, exchange rates, data export.
+- **Payers & payees, Household** — who money comes from and goes to, and
+  who in the household spent it.
+- **Settings** — preferences, categories (groups and habits), exchange rates, data export.
 
 ## Implementation plan
 

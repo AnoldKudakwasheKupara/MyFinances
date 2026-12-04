@@ -21,6 +21,8 @@ namespace MyFinances.Services
 
         public int? CounterpartyId { get; set; }
 
+        public int? SpenderId { get; set; }
+
         public TransactionType? Type { get; set; }
 
         /// <summary>date, amount or description.</summary>
@@ -32,7 +34,7 @@ namespace MyFinances.Services
 
         public bool IsFiltered =>
             !string.IsNullOrWhiteSpace(Q) || From != null || To != null ||
-            AccountId != null || CategoryId != null || CounterpartyId != null || Type != null;
+            AccountId != null || CategoryId != null || CounterpartyId != null || SpenderId != null || Type != null;
 
         public Dictionary<string, string?> RouteValues(int? page = null, string? sort = null, bool? asc = null) => new()
         {
@@ -42,6 +44,7 @@ namespace MyFinances.Services
             ["accountId"] = AccountId?.ToString(),
             ["categoryId"] = CategoryId?.ToString(),
             ["counterpartyId"] = CounterpartyId?.ToString(),
+            ["spenderId"] = SpenderId?.ToString(),
             ["type"] = Type?.ToString(),
             ["sort"] = sort ?? Sort,
             ["asc"] = (asc ?? Asc) ? "true" : null,
@@ -68,6 +71,7 @@ namespace MyFinances.Services
                 .Include(t => t.ToAccount)
                 .Include(t => t.Category)
                 .Include(t => t.Party)
+                .Include(t => t.Spender)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(filter.Q))
@@ -80,7 +84,8 @@ namespace MyFinances.Services
                     EF.Functions.ILike(t.Description, pattern, "\\") ||
                     (t.Notes != null && EF.Functions.ILike(t.Notes, pattern, "\\")) ||
                     (t.Category != null && EF.Functions.ILike(t.Category.Name, pattern, "\\")) ||
-                    (t.Party != null && EF.Functions.ILike(t.Party.Name, pattern, "\\")));
+                    (t.Party != null && EF.Functions.ILike(t.Party.Name, pattern, "\\")) ||
+                    (t.Spender != null && EF.Functions.ILike(t.Spender.Name, pattern, "\\")));
             }
 
             if (filter.From != null)
@@ -97,6 +102,9 @@ namespace MyFinances.Services
 
             if (filter.CounterpartyId != null)
                 query = query.Where(t => t.CounterpartyId == filter.CounterpartyId);
+
+            if (filter.SpenderId != null)
+                query = query.Where(t => t.SpenderId == filter.SpenderId);
 
             if (filter.Type != null)
                 query = query.Where(t => t.Type == filter.Type);
@@ -138,7 +146,7 @@ namespace MyFinances.Services
             var csv = new StringBuilder();
 
             csv.AppendLine(string.Join(",",
-                "Date", "Type", "Description", "Category", "Paid to or received from", "Account", "To account",
+                "Date", "Type", "Description", "Category", "Paid to or received from", "Spent by", "Account", "To account",
                 "Amount", "Currency", "Amount received", "Received currency",
                 "Reporting amount", "Reporting currency", "Rate used", "Rate date", "Notes"));
 
@@ -150,6 +158,7 @@ namespace MyFinances.Services
                     Cell(t.Description),
                     Cell(t.Category?.Name),
                     Cell(t.Party?.Name),
+                    Cell(t.Spender?.Name),
                     Cell(t.Account?.Name),
                     Cell(t.ToAccount?.Name),
                     Number(t.Amount),

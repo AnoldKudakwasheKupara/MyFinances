@@ -26,7 +26,7 @@ namespace MyFinances.Tests
         private static readonly string[] Keys =
         [
             "income", "expenses", "income-vs-expenses", "spending-by-category",
-            "spending-by-group", "income-by-source", "spending-by-recipient", "account-balances",
+            "spending-by-group", "income-by-source", "spending-by-recipient", "spending-by-member", "habit-spending", "account-balances",
             "cash-flow", "budget-performance", "savings-goals", "debt-summary", "net-worth"
         ];
 

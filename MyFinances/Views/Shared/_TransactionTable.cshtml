@@ -47,9 +47,18 @@
                         {
                             <i class="bi bi-paperclip text-muted" title="Has a receipt" aria-label="Has a receipt"></i>
                         }
-                        @if (t.Party != null)
+                        @if (t.Party != null || t.Spender != null)
                         {
-                            <span class="row-sub">@(t.Type is TransactionType.Income or TransactionType.DebtIn ? "from" : "to") @t.Party.Name</span>
+                            var who = new List<string>();
+                            if (t.Party != null)
+                            {
+                                who.Add((t.Type is TransactionType.Income or TransactionType.DebtIn ? "from " : "to ") + t.Party.Name);
+                            }
+                            if (t.Spender != null)
+                            {
+                                who.Add("spent by " + t.Spender.Name);
+                            }
+                            <span class="row-sub">@string.Join(" · ", who)</span>
                         }
                     </td>
                     <td data-label="Category">

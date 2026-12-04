@@ -359,6 +359,41 @@ if (Model.Flows.Unconverted > 0)
         </ul>
     </section>
 
+    @if (Model.Habits.Any())
+    {
+        <section class="panel span-12" aria-labelledby="habits-title">
+            <div class="panel-header">
+                <h2 class="panel-title" id="habits-title"><i class="bi bi-cup-hot" aria-hidden="true"></i>Habits this month</h2>
+                <a class="dash-btn" asp-controller="Reports" asp-action="Show" asp-route-id="habit-spending">Month by month</a>
+            </div>
+            <div class="panel-body">
+                <div class="row g-3">
+                    @foreach (var h in Model.Habits)
+                    {
+                        var over = h.Over > 0;
+                        <div class="col-md-6 col-xl-4">
+                            <div class="d-flex justify-content-between small fw-semibold mb-1">
+                                <span><i class="bi bi-@h.Icon me-1" aria-hidden="true"></i>@h.Name</span>
+                                <span class="num">@Money.Format(h.ThisMonth, h.Currency)@(h.MonthlyLimit is { } limit ? " of " + Money.Format(limit, h.Currency) : "")</span>
+                            </div>
+                            @if (h.Percent is { } percent)
+                            {
+                                <div class="meter @(over ? "is-over" : percent >= 80 ? "is-warning" : "")" role="progressbar" aria-valuenow="@((int)percent)" aria-valuemin="0" aria-valuemax="100" aria-label="@h.Name against its limit">
+                                    <span style="width:@(Math.Min(100, percent).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span>
+                                </div>
+                            }
+                            <p class="small text-muted mt-2 mb-1">@h.Sentence</p>
+                            @if (h.ByMember.Count > 1 || h.ByMember.Any(m => m.MemberId == null))
+                            {
+                                <p class="small text-muted mb-0">@string.Join(" · ", h.ByMember.Select(m => m.Name + " " + Money.Format(m.Amount, h.Currency)))</p>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
     <section class="panel span-12 overflow-hidden" aria-labelledby="summary-title">
         <div class="panel-header">
             <h2 class="panel-title" id="summary-title"><i class="bi bi-list-check" aria-hidden="true"></i>Financial summary</h2>

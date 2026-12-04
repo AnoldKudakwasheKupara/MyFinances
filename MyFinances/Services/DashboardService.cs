@@ -22,6 +22,7 @@ namespace MyFinances.Services
         private readonly GoalService _goals;
         private readonly BillService _bills;
         private readonly UserPreferences _preferences;
+        private readonly HabitService _habits;
 
         public DashboardService(
             ApplicationDbContext context,
@@ -32,8 +33,10 @@ namespace MyFinances.Services
             BudgetService budgets,
             GoalService goals,
             BillService bills,
-            UserPreferences preferences)
+            UserPreferences preferences,
+            HabitService habits)
         {
+            _habits = habits;
             _context = context;
             _analytics = analytics;
             _balances = balances;
@@ -128,6 +131,7 @@ namespace MyFinances.Services
                 .Include(t => t.ToAccount)
                 .Include(t => t.Category)
                 .Include(t => t.Party)
+                .Include(t => t.Spender)
                 .OrderByDescending(t => t.Date)
                 .ThenByDescending(t => t.Id)
                 .Take(8)
@@ -139,6 +143,8 @@ namespace MyFinances.Services
                 .Where(b => b.Bill.IsActive && b.Bill.NextDueDate <= today.AddDays(30))
                 .Take(5)
                 .ToList();
+
+            model.Habits = await _habits.ThisMonthAsync(today);
 
             var expenses = flows.Of(TransactionType.Expense).ToList();
             var elapsed = Math.Max(1, (today < range.End ? today : range.End).DayNumber - range.Start.DayNumber + 1);

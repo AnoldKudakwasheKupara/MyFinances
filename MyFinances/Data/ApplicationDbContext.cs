@@ -30,6 +30,7 @@ namespace MyFinances.Data
         public DbSet<Account> Accounts => Set<Account>();
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<Counterparty> Counterparties => Set<Counterparty>();
+        public DbSet<HouseholdMember> HouseholdMembers => Set<HouseholdMember>();
         public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
         public DbSet<Transaction> Transactions => Set<Transaction>();
         public DbSet<Budget> Budgets => Set<Budget>();
@@ -111,6 +112,17 @@ namespace MyFinances.Data
                 Owned(e);
             });
 
+            builder.Entity<HouseholdMember>(e =>
+            {
+                e.Property(m => m.Name).HasMaxLength(100);
+                e.Property(m => m.Role).HasConversion<string>().HasMaxLength(20);
+                // One account holder per person, even if two saves race to add it.
+                e.HasIndex(m => new { m.UserId, m.Role })
+                    .IsUnique()
+                    .HasFilter("\"Role\" = 'AccountHolder'");
+                Owned(e);
+            });
+
             builder.Entity<ExchangeRate>(e =>
             {
                 e.Property(r => r.Rate).HasPrecision(18, 8);
@@ -152,6 +164,13 @@ namespace MyFinances.Data
                     .HasForeignKey(t => t.CounterpartyId)
                     .OnDelete(DeleteBehavior.SetNull);
 
+                // A member is removed only when nothing uses it; should
+                // one go, the entries keep their money and become "not recorded".
+                e.HasOne(t => t.Spender)
+                    .WithMany()
+                    .HasForeignKey(t => t.SpenderId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 // Rows another module wrote go when that record goes. The
                 // owning service removes them itself; SQL Server allows
                 // only one cascade path to a table, so the database does
@@ -177,6 +196,7 @@ namespace MyFinances.Data
                 e.HasIndex(t => new { t.UserId, t.AccountId });
                 e.HasIndex(t => new { t.UserId, t.CategoryId });
                 e.HasIndex(t => new { t.UserId, t.CounterpartyId });
+                e.HasIndex(t => new { t.UserId, t.SpenderId });
                 e.HasIndex(t => new { t.UserId, t.ClientId }).IsUnique();
                 Owned(e, cascade: false);
             });

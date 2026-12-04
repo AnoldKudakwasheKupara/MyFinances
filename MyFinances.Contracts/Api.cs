@@ -138,8 +138,20 @@ namespace MyFinances.Contracts
 
     // ---------- Categories ----------
 
-    /// <summary>Group is where an expense category counts (chosen, or guessed from its name); null for income.</summary>
-    public record CategoryResponse(int Id, string Name, CategoryKind Kind, string Icon, bool IsActive, CategoryGroup? Group = null);
+    /// <summary>
+    /// Group is where an expense category counts (chosen, or guessed from
+    /// its name); null for income. A habit category has its own card and
+    /// may have a monthly limit, in the reporting currency.
+    /// </summary>
+    public record CategoryResponse(
+        int Id,
+        string Name,
+        CategoryKind Kind,
+        string Icon,
+        bool IsActive,
+        CategoryGroup? Group = null,
+        bool IsHabit = false,
+        decimal? MonthlyLimit = null);
 
     // ---------- Transactions ----------
 
@@ -165,7 +177,9 @@ namespace MyFinances.Contracts
         decimal? ReportingAmount,
         bool IsLinked,
         int? CounterpartyId = null,
-        string? CounterpartyName = null)
+        string? CounterpartyName = null,
+        int? SpenderId = null,
+        string? SpenderName = null)
     {
         public bool HasReceipt => ReceiptFileName != null;
     }
@@ -206,6 +220,16 @@ namespace MyFinances.Contracts
         /// </summary>
         public string? Counterparty { get; set; }
 
+        /// <summary>Who in the household spent it, by id; for expenses only. Empty: not recorded.</summary>
+        public int? SpenderId { get; set; }
+
+        /// <summary>
+        /// Or by name, when SpenderId is empty: the household member of
+        /// that name, else a new one. This is how the phone names someone
+        /// while offline.
+        /// </summary>
+        public string? Spender { get; set; }
+
         public string? Notes { get; set; }
     }
 
@@ -223,6 +247,9 @@ namespace MyFinances.Contracts
         public int? CategoryId { get; set; }
 
         public int? CounterpartyId { get; set; }
+
+        /// <summary>Only expenses this household member spent.</summary>
+        public int? SpenderId { get; set; }
 
         public TransactionType? Type { get; set; }
 

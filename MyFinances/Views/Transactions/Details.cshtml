@@ -90,6 +90,21 @@
                         <dd><a asp-controller="Counterparties" asp-action="Details" asp-route-id="@t.Party.Id">@t.Party.Name</a></dd>
                     }
 
+                    @if (t.Type == TransactionType.Expense)
+                    {
+                        <dt>Spent by</dt>
+                        <dd>
+                            @if (t.Spender != null)
+                            {
+                                <a asp-controller="Transactions" asp-action="Index" asp-route-spenderId="@t.Spender.Id">@t.Spender.Name</a>
+                            }
+                            else
+                            {
+                                <span class="text-muted">@MyFinances.Contracts.Household.NotRecorded</span>
+                            }
+                        </dd>
+                    }
+
                     @if (!string.IsNullOrWhiteSpace(t.Notes))
                     {
                         <dt>Notes</dt>

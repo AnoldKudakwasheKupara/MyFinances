@@ -84,6 +84,18 @@ namespace MyFinances.Services
             else if (form.Group != null)
                 category.Group = form.Group;
 
+            // A habit is spending kept in view; income is never one.
+            if (category.Kind == CategoryKind.Income)
+            {
+                category.IsHabit = false;
+                category.MonthlyLimit = null;
+            }
+            else if (form.HabitGiven)
+            {
+                category.IsHabit = form.IsHabit;
+                category.MonthlyLimit = form.IsHabit && form.MonthlyLimit != null ? Money.Round(form.MonthlyLimit.Value) : null;
+            }
+
             await _context.SaveChangesAsync();
 
             return ServiceResult.Ok(id == null ? $"{name} was added." : $"{name} was updated.");

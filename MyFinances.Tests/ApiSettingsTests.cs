@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyFinances.Contracts;
 using MyFinances.Data;
@@ -116,7 +117,12 @@ namespace MyFinances.Tests
         [Fact]
         public async Task Closing_the_account_needs_the_password_then_signs_out_for_good()
         {
-            var (client, email, _) = await SignedInAsync();
+            var (client, email, userId) = await SignedInAsync();
+
+            // The household goes too: the account holder and anyone added.
+            var members = await client.GetFromJsonAsync<List<MemberResponse>>("/api/v1/members", Json);
+            Assert.Single(members!);
+            await client.PostAsJsonAsync("/api/v1/members", new MemberRequest { Name = "Rudo", Role = HouseholdRole.Partner }, Json);
 
             var wrong = await client.PostAsJsonAsync("/api/v1/me/close", new CloseAccountRequest { Password = "nope" }, Json);
             Assert.Equal(HttpStatusCode.UnprocessableEntity, wrong.StatusCode);
@@ -127,6 +133,9 @@ namespace MyFinances.Tests
             using var scope = _factory.Services.CreateScope();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             Assert.Null(await users.FindByEmailAsync(email));
+
+            var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.False(await context.HouseholdMembers.IgnoreQueryFilters().AnyAsync(m => m.UserId == userId));
         }
 
         [Fact]

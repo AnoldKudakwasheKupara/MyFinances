@@ -20,13 +20,20 @@ The architecture, schema and money rules are in
   export. Each income or expense can name who paid or was paid.
 - **Payers & payees** — employers, relatives, shops, your church: what
   you received from and paid to each, and their debts.
+- **Household** — who spent it: each expense can name someone in the
+  household (the account holder included), and spending adds up per person.
+  An expense with nobody named is "not recorded", never guessed.
+- **Habits** — mark spending categories such as alcohol, betting or
+  takeaways as habits, with an optional monthly limit; the dashboard shows
+  each one this month against its limit and the year so far.
 - **Accounts** — bank, mobile money, cash, savings, investment. Balances
   are always worked out from the opening balance and the ledger.
 - **Budgets, savings goals, debts & loans, bills** — with warnings,
   progress, principal/interest split, pay-once bills and reminders.
 - **Assets & liabilities** — valuations over time and net worth.
-- **Reports** — thirteen reports, including spending by group (needs, family
-  support, giving…), income by source and spending by recipient, each exportable to CSV and PDF with exactly
+- **Reports** — fifteen reports, including spending by group (needs, family
+  support, giving…), income by source, spending by recipient, spending by
+  household member and habit spending, each exportable to CSV and PDF with exactly
   the figures shown.
 - **Settings** — main currency, date format, financial year, budget
   thresholds, theme, reminders, categories, exchange rates and a full

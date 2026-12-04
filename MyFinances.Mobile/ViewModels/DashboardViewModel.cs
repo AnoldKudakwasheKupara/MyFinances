@@ -160,6 +160,11 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
 	public ObservableCollection<Meter> Goals { get; } = new();
 
+	/// <summary>Habit categories this calendar month, against their limits.</summary>
+	public ObservableCollection<HabitRow> Habits { get; } = new();
+
+	public bool HasHabits => Habits.Count > 0;
+
 	public ObservableCollection<Row> Bills { get; } = new();
 
 	public ObservableCollection<SummaryItem> Summary { get; } = new();
@@ -322,6 +327,25 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 				g.Percent >= 100 ? Palette.Income : Palette.Bright));
 		}
 
+		Habits.Clear();
+		foreach (var h in d.Habits ?? [])
+		{
+			var over = h.Over > 0;
+			var byMember = h.ByMember.Count > 1 || h.ByMember.Any(m => m.MemberId == null)
+				? string.Join(" · ", h.ByMember.Select(m => $"{m.Name} {Amounts.Format(m.Amount, h.Currency)}"))
+				: null;
+
+			Habits.Add(new HabitRow(
+				h.Name,
+				h.MonthlyLimit is { } limit ? $"{Amounts.Format(h.ThisMonth, h.Currency)} of {Amounts.Format(limit, h.Currency)}" : Amounts.Format(h.ThisMonth, h.Currency),
+				h.Percent != null,
+				(double)Math.Min(100, h.Percent ?? 0) / 100,
+				over ? Palette.Expense : h.Percent >= 80 ? Color.FromArgb("#F5B042") : Palette.Bright,
+				// The sentence names amounts, so it stays out of sight while they are hidden.
+				Amounts.Hidden ? null : h.Sentence,
+				byMember));
+		}
+
 		Bills.Clear();
 		foreach (var b in d.Bills)
 		{
@@ -360,7 +384,7 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 		{
 			nameof(Data), nameof(RangeText), nameof(HasAccounts), nameof(NoAccounts), nameof(HasTransactions),
 			nameof(PeriodIndex), nameof(FirstName), nameof(HasName), nameof(NameComma), nameof(Greeting),
-			nameof(NoBudgets), nameof(NoGoals), nameof(NoBills), nameof(NoRecent), nameof(NoSpending)
+			nameof(NoBudgets), nameof(NoGoals), nameof(NoBills), nameof(NoRecent), nameof(NoSpending), nameof(HasHabits)
 		})
 		{
 			OnPropertyChanged(name);
@@ -501,6 +525,14 @@ public sealed record Row(string Icon, string Title, string Subtitle, string Amou
 
 /// <summary>A budget or goal with its progress bar.</summary>
 public sealed record Meter(string Title, string Percent, string Detail, double Progress, Color Bar);
+
+/// <summary>A habit on the dashboard: this month's amount (against its limit), the server's sentence, and who spent it.</summary>
+public sealed record HabitRow(string Title, string Amount, bool HasLimit, double Progress, Color Bar, string? Sentence, string? ByMember)
+{
+	public bool HasSentence => Sentence != null;
+
+	public bool HasByMember => ByMember != null;
+}
 
 public sealed record SummaryItem(string Label, string Value, Color? ValueColor)
 {
