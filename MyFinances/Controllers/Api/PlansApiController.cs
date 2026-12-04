@@ -70,6 +70,25 @@ namespace MyFinances.Controllers.Api
             return CreatedAtAction(nameof(Get), new { id }, await _plans.GetAsync(id!.Value, UserPreferences.Today));
         }
 
+        /// <summary>
+        /// Moves money between two lines of the running cycle, for that
+        /// cycle only. From saving (FromLineId empty) it is refused unless
+        /// ConfirmLowerSaving is set; the refusal says what saving becomes.
+        /// Answers with the month view as it now stands.
+        /// </summary>
+        [HttpPost("moves")]
+        public async Task<IActionResult> Move(PlanMoveRequest request)
+        {
+            var (result, _) = await _plans.MoveAsync(request, UserPreferences.Today);
+
+            return await FromAsync(result, async () => Ok(await _plans.MonthAsync(request.Date ?? UserPreferences.Today, UserPreferences.Today)));
+        }
+
+        /// <summary>Undoes a move while its cycle is running.</summary>
+        [HttpDelete("moves/{id:int}")]
+        public async Task<IActionResult> UndoMove(int id) =>
+            From(await _plans.UndoMoveAsync(id, UserPreferences.Today), NoContent);
+
         /// <summary>Removes a version that has not planned a past cycle; the one before carries on.</summary>
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete(int id) =>

@@ -11,6 +11,7 @@ namespace MyFinances.Controllers.Api
             t.CategoryId, t.Category?.Name, t.Category?.Icon, t.Notes, t.ReceiptFileName,
             t.ReportingCurrency, t.ReportingAmount, t.IsLinked,
             t.CounterpartyId, t.Party?.Name,
-            t.SpenderId, t.Spender?.Name);
+            t.SpenderId, t.Spender?.Name,
+            t.OutsideArrangement);
     }
 }

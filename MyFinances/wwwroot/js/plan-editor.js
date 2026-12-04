@@ -46,6 +46,8 @@
             var rows = pair[1].querySelectorAll("[data-row]");
             rows.forEach(function (row, i) {
                 row.querySelectorAll("[name]").forEach(function (el) {
+                    // Sub-lines sit inside their line's row: each row renames only its own fields.
+                    if (el.closest("[data-row]") !== row) { return; }
                     el.name = el.name.replace(new RegExp("^" + pair[0] + "\\[[^\\]]*\\]"), pair[0] + "[" + i + "]");
                 });
             });
@@ -148,6 +150,20 @@
     }
 
     form.addEventListener("click", function (event) {
+        var addSub = event.target.closest("[data-add-sub]");
+        if (addSub) {
+            var parent = addSub.closest("[data-line]");
+            var parentKey = parent.querySelector("[data-line-key]").value;
+            var subKey = "n" + Date.now().toString(36) + (counter++);
+            var subHtml = document.getElementById("subline-template").innerHTML.split("__i__").join(subKey).split("__p__").join(parentKey);
+            var subs = parent.querySelector("[data-subs]");
+            subs.insertAdjacentHTML("beforeend", subHtml);
+            renumber();
+            var added = subs.lastElementChild.querySelector("input:not([type=hidden])");
+            if (added) { added.focus(); }
+            return;
+        }
+
         var add = event.target.closest("[data-add]");
         if (add) {
             var template = document.getElementById(add.getAttribute("data-add"));

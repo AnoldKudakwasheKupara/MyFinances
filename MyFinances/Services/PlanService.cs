@@ -22,17 +22,20 @@ namespace MyFinances.Services
         private readonly CurrencyService _currency;
         private readonly UserPreferences _preferences;
         private readonly CounterpartyService _counterparties;
+        private readonly ArrangementService _arrangements;
 
         public PlanService(
             ApplicationDbContext context,
             CurrencyService currency,
             UserPreferences preferences,
-            CounterpartyService counterparties)
+            CounterpartyService counterparties,
+            ArrangementService arrangements)
         {
             _context = context;
             _currency = currency;
             _preferences = preferences;
             _counterparties = counterparties;
+            _arrangements = arrangements;
         }
 
         // ---------- Versions ----------
@@ -45,6 +48,7 @@ namespace MyFinances.Services
                 .Include(p => p.Incomes).ThenInclude(i => i.Source)
                 .Include(p => p.Lines).ThenInclude(l => l.Category)
                 .Include(p => p.Lines).ThenInclude(l => l.Member)
+                .Include(p => p.Lines).ThenInclude(l => l.Counterparty)
                 .OrderBy(p => p.EffectiveFrom)
                 .ToListAsync();
 
@@ -104,11 +108,16 @@ namespace MyFinances.Services
                     l.Ceiling,
                     l.Notes,
                     l.SortOrder,
-                    PlanMath.Amount(l, plan, perIncome, guaranteed),
-                    l.Name))
+                    PlanMath.IsSubLine(l) ? Money.Round(l.Value) : PlanMath.Amount(l, plan, perIncome, guaranteed),
+                    l.Name,
+                    l.Id.ToString(),
+                    l.ParentId?.ToString(),
+                    l.CounterpartyId,
+                    l.Counterparty?.Name))
                 .ToList();
 
-            var total = lines.Sum(l => l.Amount);
+            // Sub-lines share their parent's amount: only the parents count.
+            var total = lines.Where(l => l.ParentKey == null).Sum(l => l.Amount);
 
             return new PlanResponse(
                 plan.Id,
@@ -281,28 +290,29 @@ namespace MyFinances.Services
                     return (ServiceResult.Refused("Two incomes have the same key."), null);
             }
 
-            // Lines.
+            // Lines, and the sub-lines under them (one level deep).
             var categories = await _context.Categories.AsNoTracking().Where(c => c.Kind == CategoryKind.Expense).ToDictionaryAsync(c => c.Id);
             var members = await _context.HouseholdMembers.AsNoTracking().ToDictionaryAsync(m => m.Id);
             var lines = new List<PlanLine>();
             var targets = new HashSet<string>();
+            var lineKeys = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            string? KeyOf(string? key) => string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+
+            for (var i = 0; i < request.Lines.Count; i++)
+            {
+                if (KeyOf(request.Lines[i].Key) is { } key && !lineKeys.TryAdd(key, i))
+                    return (ServiceResult.Refused("Two lines have the same key."), null);
+            }
 
             for (var i = 0; i < request.Lines.Count; i++)
             {
                 var r = request.Lines[i];
                 var label = string.IsNullOrWhiteSpace(r.Name) ? null : Counterparties.Clean(r.Name);
-
-                if (r.CategoryId == null && r.Group == null && r.MemberId == null)
-                    return (ServiceResult.Refused("Each line needs a category, a group or someone in the household."), null);
-
-                if (r.CategoryId != null && r.Group != null)
-                    return (ServiceResult.Refused("A line is for a category or a whole group, not both."), null);
-
-                if (r.CategoryId is { } categoryId && !categories.ContainsKey(categoryId))
-                    return (ServiceResult.Refused("Plan lines are for expense categories."), null);
-
-                if (r.MemberId is { } memberId && !members.ContainsKey(memberId))
-                    return (ServiceResult.Refused("Pick someone in your household."), null);
+                var parentKey = KeyOf(r.ParentKey);
+                var isSub = parentKey != null;
+                var hasSubs = KeyOf(r.Key) is { } own && request.Lines.Any(x => KeyOf(x.ParentKey) == own);
+                var namesPayee = r.CounterpartyId != null || !string.IsNullOrWhiteSpace(r.Counterparty);
 
                 if (label?.Length > Plans.MaxName)
                     return (ServiceResult.Refused($"Keep line names to {Plans.MaxName} characters."), null);
@@ -310,41 +320,100 @@ namespace MyFinances.Services
                 if (r.Value < 0)
                     return (ServiceResult.Refused("A planned amount cannot be below zero."), null);
 
-                if (r.Mode == PlanLineMode.PercentOfIncome && r.Value > 100)
-                    return (ServiceResult.Refused("A percent line can be at most 100%."), null);
-
-                if (r.Ceiling is <= 0)
-                    return (ServiceResult.Refused("Leave the ceiling empty, or make it more than zero."), null);
-
-                if (r.Mode == PlanLineMode.Fixed && r.Ceiling is { } ceiling && ceiling <= r.Value)
-                    return (ServiceResult.Refused("A ceiling is the most a line may stretch to, so it is more than the planned amount."), null);
-
                 if (r.Notes?.Trim().Length > 500)
                     return (ServiceResult.Refused("Keep line notes to 500 characters."), null);
 
-                PlanIncome? source = null;
-
-                if (r.Mode == PlanLineMode.PercentOfIncome && !string.IsNullOrWhiteSpace(r.SourceKey))
-                {
-                    if (!byKey.TryGetValue(r.SourceKey.Trim(), out source))
-                        return (ServiceResult.Refused("A percent line points at an income that is not in the plan."), null);
-                }
+                if (r.CategoryId is { } categoryId && !categories.ContainsKey(categoryId))
+                    return (ServiceResult.Refused("Plan lines are for expense categories."), null);
 
                 var line = new PlanLine
                 {
                     Name = label,
                     CategoryId = r.CategoryId,
-                    Group = r.Group,
-                    MemberId = r.MemberId,
-                    Mode = r.Mode,
-                    Value = r.Mode == PlanLineMode.Fixed ? Money.Round(r.Value) : Math.Round(r.Value, 2),
-                    PlanIncome = source,
-                    Behaviour = r.Behaviour,
-                    Rollover = r.Rollover,
-                    Ceiling = r.Ceiling == null ? null : Money.Round(r.Ceiling.Value),
                     Notes = string.IsNullOrWhiteSpace(r.Notes) ? null : r.Notes.Trim(),
                     SortOrder = i
                 };
+
+                if (isSub)
+                {
+                    if (!lineKeys.TryGetValue(parentKey!, out var parentIndex) || parentIndex == i)
+                        return (ServiceResult.Refused("A sub-line points at a line that is not in the plan."), null);
+
+                    if (KeyOf(request.Lines[parentIndex].ParentKey) != null)
+                        return (ServiceResult.Refused("Sub-lines go one level deep: a sub-line cannot have sub-lines of its own."), null);
+
+                    if (hasSubs)
+                        return (ServiceResult.Refused("Sub-lines go one level deep: a sub-line cannot have sub-lines of its own."), null);
+
+                    if (r.Group != null || r.MemberId != null)
+                        return (ServiceResult.Refused("A sub-line is for a category or a payee, not a group or a person in the household."), null);
+
+                    if ((r.CategoryId == null) == !namesPayee)
+                        return (ServiceResult.Refused("Each sub-line needs a category or a payee: one of the two."), null);
+
+                    if (r.Mode != PlanLineMode.Fixed)
+                        return (ServiceResult.Refused("A sub-line's share of its line is an amount, not a percent."), null);
+
+                    if (namesPayee)
+                    {
+                        var (party, error) = await _counterparties.ResolveAsync(r.CounterpartyId, r.Counterparty);
+
+                        if (error != null)
+                            return (ServiceResult.Refused(error), null);
+
+                        line.Counterparty = party;
+
+                        if (party!.Id != 0)
+                            line.CounterpartyId = party.Id;
+                    }
+
+                    line.Mode = PlanLineMode.Fixed;
+                    line.Value = Money.Round(r.Value);
+                    line.Behaviour = PlanLineBehaviour.Variable;
+                }
+                else
+                {
+                    if (namesPayee)
+                        return (ServiceResult.Refused("Only a sub-line is for a payee. Put it under a line, such as Giving."), null);
+
+                    if (r.CategoryId == null && r.Group == null && r.MemberId == null && !hasSubs)
+                        return (ServiceResult.Refused("Each line needs a category, a group or someone in the household."), null);
+
+                    if (r.CategoryId == null && r.Group == null && r.MemberId == null && label == null)
+                        return (ServiceResult.Refused("A line with only sub-lines needs a name, such as Giving."), null);
+
+                    if (r.CategoryId != null && r.Group != null)
+                        return (ServiceResult.Refused("A line is for a category or a whole group, not both."), null);
+
+                    if (r.MemberId is { } memberId && !members.ContainsKey(memberId))
+                        return (ServiceResult.Refused("Pick someone in your household."), null);
+
+                    if (r.Mode == PlanLineMode.PercentOfIncome && r.Value > 100)
+                        return (ServiceResult.Refused("A percent line can be at most 100%."), null);
+
+                    if (r.Ceiling is <= 0)
+                        return (ServiceResult.Refused("Leave the ceiling empty, or make it more than zero."), null);
+
+                    if (r.Mode == PlanLineMode.Fixed && r.Ceiling is { } ceiling && ceiling <= r.Value)
+                        return (ServiceResult.Refused("A ceiling is the most a line may stretch to, so it is more than the planned amount."), null);
+
+                    PlanIncome? source = null;
+
+                    if (r.Mode == PlanLineMode.PercentOfIncome && !string.IsNullOrWhiteSpace(r.SourceKey))
+                    {
+                        if (!byKey.TryGetValue(r.SourceKey.Trim(), out source))
+                            return (ServiceResult.Refused("A percent line points at an income that is not in the plan."), null);
+                    }
+
+                    line.Group = r.Group;
+                    line.MemberId = r.MemberId;
+                    line.Mode = r.Mode;
+                    line.Value = r.Mode == PlanLineMode.Fixed ? Money.Round(r.Value) : Math.Round(r.Value, 2);
+                    line.PlanIncome = source;
+                    line.Behaviour = r.Behaviour;
+                    line.Rollover = r.Rollover;
+                    line.Ceiling = r.Ceiling == null ? null : Money.Round(r.Ceiling.Value);
+                }
 
                 if (!targets.Add(PlanMath.Key(line)))
                 {
@@ -356,6 +425,27 @@ namespace MyFinances.Services
                 lines.Add(line);
             }
 
+            // Each sub-line under its parent, and the parent's share kept whole.
+            for (var i = 0; i < request.Lines.Count; i++)
+            {
+                if (KeyOf(request.Lines[i].ParentKey) is { } parentKey)
+                    lines[i].Parent = lines[lineKeys[parentKey]];
+            }
+
+            foreach (var parent in lines.Where(l => l.Parent == null))
+            {
+                var children = lines.Where(l => l.Parent == parent).ToList();
+
+                if (children.Count > Plans.MaxSubLines)
+                    return (ServiceResult.Refused($"A line can have up to {Plans.MaxSubLines} sub-lines."), null);
+
+                if (parent.Mode == PlanLineMode.Fixed && children.Sum(c => c.Value) > parent.Value)
+                {
+                    parent.Category = parent.CategoryId is { } c ? categories[c] : null;
+                    return (ServiceResult.Refused($"The sub-lines of {PlanMath.Name(parent)} come to more than its own amount. They share it, so lower one of them."), null);
+                }
+            }
+
             Plan plan;
 
             try
@@ -363,6 +453,21 @@ namespace MyFinances.Services
                 plan = await _context.InTransactionAsync(async () =>
                 {
                     Plan target;
+
+                    // Moves in the cycles this save covers follow the lines they named.
+                    var moves = await _context.PlanAdjustments.Where(a => a.CycleStart >= from).ToListAsync();
+                    var named = moves.SelectMany(a => new[] { a.FromLineId, a.ToLineId }).OfType<int>().Distinct().ToList();
+                    var keyOf = (await _context.PlanLines.AsNoTracking().Include(l => l.Counterparty).Where(l => named.Contains(l.Id)).ToListAsync())
+                        .ToDictionary(l => l.Id, PlanMath.Key);
+                    var kept = moves.Select(a => new
+                    {
+                        a.CycleStart,
+                        From = a.FromLineId is { } f ? keyOf.GetValueOrDefault(f) ?? "" : null,
+                        To = a.ToLineId is { } t ? keyOf.GetValueOrDefault(t) ?? "" : null,
+                        a.Amount,
+                        a.Notes
+                    }).ToList();
+                    _context.PlanAdjustments.RemoveRange(moves);
 
                     if (id == null)
                     {
@@ -389,6 +494,30 @@ namespace MyFinances.Services
 
                     foreach (var line in lines)
                         target.Lines.Add(line);
+
+                    await _context.SaveChangesAsync();
+
+                    // A move whose line is gone is dropped; the rest point at the new lines.
+                    var mains = lines.Where(l => !PlanMath.IsSubLine(l)).ToList();
+
+                    foreach (var m in kept)
+                    {
+                        var fromLine = m.From == null ? null : mains.FirstOrDefault(l => PlanMath.Key(l) == m.From);
+                        var toLine = m.To == null ? null : mains.FirstOrDefault(l => PlanMath.Key(l) == m.To);
+
+                        if ((m.From != null && fromLine == null) || (m.To != null && toLine == null))
+                            continue;
+
+                        _context.PlanAdjustments.Add(new PlanAdjustment
+                        {
+                            PlanId = target.Id,
+                            CycleStart = m.CycleStart,
+                            FromLineId = fromLine?.Id,
+                            ToLineId = toLine?.Id,
+                            Amount = m.Amount,
+                            Notes = m.Notes
+                        });
+                    }
 
                     await _context.SaveChangesAsync();
 
@@ -483,14 +612,68 @@ namespace MyFinances.Services
 
         // ---------- The month view ----------
 
-        /// <summary>The cycle holding <paramref name="date"/>, worked out against its plan.</summary>
+        /// <summary>The cycle holding <paramref name="date"/>, worked out against its plan, with the arrangements under their lines.</summary>
         public async Task<PlanMonthResponse> MonthAsync(DateOnly date, DateOnly today)
         {
             var versions = await VersionsAsync();
             var settings = await _preferences.GetAsync();
             var rates = await _currency.LoadAsync();
+            var adjustments = await _context.PlanAdjustments.AsNoTracking().ToListAsync();
+            var cycle = PlanMath.CycleOf(versions, date);
+            var month = (await EvaluateAsync(versions, cycle, today, rates, settings.ReportingCurrency, null, adjustments)).Month;
 
-            return (await EvaluateAsync(versions, PlanMath.CycleOf(versions, date), today, rates, settings.ReportingCurrency, null)).Month;
+            if (!month.HasPlan || cycle.Plan == null)
+                return month;
+
+            return month with { Arrangements = await ArrangementsAsync(cycle, versions) };
+        }
+
+        /// <summary>
+        /// Each arrangement under the line its payments count on: a sub-line
+        /// for the payee first, else the line their latest payment counts on.
+        /// </summary>
+        private async Task<List<PlanMonthArrangement>> ArrangementsAsync(PlanCycle cycle, IReadOnlyList<Plan> versions)
+        {
+            var plan = cycle.Plan!;
+            var ids = await _context.Arrangements.Select(a => a.CounterpartyId).ToListAsync();
+
+            if (ids.Count == 0)
+                return [];
+
+            var latest = (await _context.Transactions
+                .AsNoTracking()
+                .Where(t => t.Type == TransactionType.Expense && t.CounterpartyId != null && ids.Contains(t.CounterpartyId.Value) && t.Date <= cycle.End)
+                .OrderByDescending(t => t.Date)
+                .ThenByDescending(t => t.Id)
+                .Select(t => new
+                {
+                    Party = t.CounterpartyId!.Value,
+                    t.CategoryId,
+                    t.SpenderId,
+                    Kind = t.Category != null ? (CategoryKind?)t.Category.Kind : null,
+                    Group = t.Category != null ? t.Category.Group : null,
+                    Name = t.Category != null ? t.Category.Name : null
+                })
+                .Take(500)
+                .ToListAsync())
+                .GroupBy(t => t.Party)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            int? LineOf(int party)
+            {
+                var sub = plan.Lines.FirstOrDefault(l => PlanMath.IsSubLine(l) && l.CounterpartyId == party);
+
+                if (sub != null)
+                    return PlanMath.ParentOf(sub, plan.Lines.Where(l => !PlanMath.IsSubLine(l)))?.Id;
+
+                if (!latest.TryGetValue(party, out var last))
+                    return null;
+
+                var group = last.Kind == null ? null : CategoryGroups.Of(last.Kind.Value, last.Group, last.Name);
+                return PlanMath.LineFor(plan, last.CategoryId, group, last.SpenderId, party);
+            }
+
+            return await _arrangements.MonthAsync(cycle, versions, LineOf);
         }
 
         /// <summary>Left to spend and the verdict for the dashboard; null with no plan running.</summary>
@@ -499,7 +682,11 @@ namespace MyFinances.Services
             if (!await _context.Plans.AnyAsync())
                 return null;
 
-            var month = await MonthAsync(today, today);
+            var versions = await VersionsAsync();
+            var settings = await _preferences.GetAsync();
+            var rates = await _currency.LoadAsync();
+            var adjustments = await _context.PlanAdjustments.AsNoTracking().ToListAsync();
+            var month = (await EvaluateAsync(versions, PlanMath.CycleOf(versions, today), today, rates, settings.ReportingCurrency, null, adjustments)).Month;
 
             if (!month.HasPlan)
                 return null;
@@ -513,6 +700,7 @@ namespace MyFinances.Services
             var versions = await VersionsAsync();
             var settings = await _preferences.GetAsync();
             var rates = await _currency.LoadAsync();
+            var adjustments = await _context.PlanAdjustments.AsNoTracking().ToListAsync();
             var list = new List<PlanMonthResponse>();
 
             var cycles = new List<PlanCycle>();
@@ -528,11 +716,11 @@ namespace MyFinances.Services
                 return list;
 
             var entries = await EntriesAsync(Back(versions, cycles[0]).Start, cycles[^1].End);
-            IReadOnlyDictionary<string, decimal> carried = Carried(versions, cycles[0], today, rates, settings.ReportingCurrency, entries);
+            IReadOnlyDictionary<string, decimal> carried = Carried(versions, cycles[0], today, rates, settings.ReportingCurrency, entries, adjustments);
 
             foreach (var c in cycles)
             {
-                var evaluation = PlanMath.Evaluate(c, versions.Count > 0, today, entries, rates, carried, settings.ReportingCurrency, c.End.AddDays(1));
+                var evaluation = PlanMath.Evaluate(c, versions.Count > 0, today, entries, rates, carried, settings.ReportingCurrency, c.End.AddDays(1), adjustments);
                 list.Add(evaluation.Month);
                 carried = Carry(c, evaluation);
             }
@@ -540,12 +728,122 @@ namespace MyFinances.Services
             return list;
         }
 
-        private async Task<PlanEvaluation> EvaluateAsync(List<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry>? entries)
+        private async Task<PlanEvaluation> EvaluateAsync(List<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry>? entries, List<PlanAdjustment> adjustments)
         {
             entries ??= await EntriesAsync(Back(versions, cycle).Start, cycle.End);
-            var carried = Carried(versions, cycle, today, rates, reporting, entries);
+            var carried = Carried(versions, cycle, today, rates, reporting, entries, adjustments);
 
-            return PlanMath.Evaluate(cycle, versions.Count > 0, today, entries, rates, carried, reporting, cycle.End.AddDays(1));
+            return PlanMath.Evaluate(cycle, versions.Count > 0, today, entries, rates, carried, reporting, cycle.End.AddDays(1), adjustments);
+        }
+
+        // ---------- Moving money between lines ----------
+
+        /// <summary>
+        /// Moves money between two lines of the running cycle, for that
+        /// cycle only: the plan stays as it is. A line gives at most what it
+        /// has left. Taking from saving lowers this cycle's planned saving,
+        /// so it is refused unless the person has confirmed it.
+        /// </summary>
+        public async Task<(ServiceResult Result, int? Id)> MoveAsync(PlanMoveRequest request, DateOnly today)
+        {
+            var versions = await VersionsAsync();
+            var cycle = PlanMath.CycleOf(versions, request.Date ?? today);
+
+            if (cycle.Plan == null)
+                return (ServiceResult.Refused("There is no plan in that cycle to move money in."), null);
+
+            if (!cycle.Contains(today))
+                return (ServiceResult.Refused("Only the cycle running now can change. Cycles that have ended keep their figures."), null);
+
+            if (request.FromLineId == null && request.ToLineId == null)
+                return (ServiceResult.Refused("Pick where the money comes from and where it goes."), null);
+
+            if (request.FromLineId == request.ToLineId)
+                return (ServiceResult.Refused("Pick two different lines."), null);
+
+            var amount = Money.Round(request.Amount);
+
+            if (amount <= 0)
+                return (ServiceResult.Refused("Enter an amount above zero to move."), null);
+
+            var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+
+            if (notes?.Length > 500)
+                return (ServiceResult.Refused("Keep the note to 500 characters."), null);
+
+            var mains = cycle.Plan.Lines.Where(l => !PlanMath.IsSubLine(l)).ToDictionary(l => l.Id);
+
+            foreach (var id in new[] { request.FromLineId, request.ToLineId }.OfType<int>())
+            {
+                if (!mains.ContainsKey(id))
+                {
+                    return (cycle.Plan.Lines.Any(l => l.Id == id)
+                        ? ServiceResult.Refused("Sub-lines share their line's amount. Move money to or from the line above them.")
+                        : ServiceResult.Refused("Pick lines of this cycle's plan."), null);
+                }
+            }
+
+            var settings = await _preferences.GetAsync();
+            var rates = await _currency.LoadAsync();
+            var adjustments = await _context.PlanAdjustments.AsNoTracking().ToListAsync();
+            var month = (await EvaluateAsync(versions, cycle, today, rates, settings.ReportingCurrency, null, adjustments)).Month;
+            var c = month.Currency;
+            string M(decimal v) => Money.Format(v, c);
+
+            if (request.FromLineId is { } fromId && month.Lines.First(l => l.LineId == fromId) is var from && amount > from.Left)
+            {
+                return (ServiceResult.Refused(from.Left <= 0
+                    ? $"{from.Name} has nothing left to move this cycle."
+                    : $"{from.Name} has {M(from.Left)} left this cycle, so that is the most it can give."), null);
+            }
+
+            if (request.FromLineId == null && !request.ConfirmLowerSaving)
+            {
+                var to = month.Lines.First(l => l.LineId == request.ToLineId).Name;
+                var message = month.Saving.Planned is { } planned
+                    ? $"Moving {M(amount)} from saving to {to} lowers this cycle's planned saving from {M(planned + month.Saving.Moved)} to {M(planned + month.Saving.Moved - amount)}. Confirm to go ahead."
+                    : $"Moving {M(amount)} from saving to {to} lowers this cycle's saving by {M(amount)}. Confirm to go ahead.";
+
+                return (ServiceResult.Refused(message), null);
+            }
+
+            var adjustment = new PlanAdjustment
+            {
+                PlanId = cycle.Plan.Id,
+                CycleStart = cycle.Start,
+                FromLineId = request.FromLineId,
+                ToLineId = request.ToLineId,
+                Amount = amount,
+                Notes = notes
+            };
+
+            _context.PlanAdjustments.Add(adjustment);
+            await _context.SaveChangesAsync();
+
+            var fromName = request.FromLineId is { } f ? PlanMath.Name(mains[f]) : "saving";
+            var toName = request.ToLineId is { } t ? PlanMath.Name(mains[t]) : "saving";
+
+            return (ServiceResult.Ok($"{M(amount)} moved from {fromName} to {toName} for this cycle. Your plan itself is unchanged."), adjustment.Id);
+        }
+
+        /// <summary>Undoes a move while its cycle is running; once it has ended, its moves stay as they were.</summary>
+        public async Task<ServiceResult> UndoMoveAsync(int id, DateOnly today)
+        {
+            var adjustment = await _context.PlanAdjustments.FirstOrDefaultAsync(a => a.Id == id);
+
+            if (adjustment == null)
+                return ServiceResult.Missing();
+
+            var versions = await _context.Plans.AsNoTracking().OrderBy(p => p.EffectiveFrom).ToListAsync();
+            var cycle = PlanMath.CycleOf(versions, today);
+
+            if (cycle.Start != adjustment.CycleStart)
+                return ServiceResult.Refused("That cycle has ended, so its moves stay as they were.");
+
+            _context.PlanAdjustments.Remove(adjustment);
+            await _context.SaveChangesAsync();
+
+            return ServiceResult.Ok("The move was undone.");
         }
 
         /// <summary>The earliest cycle a rollover into this one can come from.</summary>
@@ -570,7 +868,7 @@ namespace MyFinances.Services
         }
 
         /// <summary>What each rollover line carries into <paramref name="cycle"/>, following the chain back.</summary>
-        private static Dictionary<string, decimal> Carried(IReadOnlyList<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry> entries)
+        private static Dictionary<string, decimal> Carried(IReadOnlyList<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry> entries, IReadOnlyList<PlanAdjustment> adjustments)
         {
             var chain = new List<PlanCycle>();
             var earliest = Back(versions, cycle);
@@ -581,7 +879,7 @@ namespace MyFinances.Services
             var carried = new Dictionary<string, decimal>();
 
             foreach (var c in chain)
-                carried = Carry(c, PlanMath.Evaluate(c, true, today, entries, rates, carried, reporting, null));
+                carried = Carry(c, PlanMath.Evaluate(c, true, today, entries, rates, carried, reporting, null, adjustments));
 
             return carried;
         }

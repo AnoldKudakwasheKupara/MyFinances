@@ -56,6 +56,11 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private readonly Label _accountError = Parts.ErrorLabel();
 
 	private readonly VerticalStackLayout _payerSection = new() { Spacing = 8 };
+
+	// "Outside the usual arrangement": shown for an expense to someone with a standing arrangement.
+	private readonly Switch _outside = new() { VerticalOptions = LayoutOptions.Center };
+	private readonly Label _outsideHint = new() { Style = Parts.Style("Secondary") };
+	private readonly VerticalStackLayout _outsideSection = new() { Spacing = 2, IsVisible = false };
 	private readonly Label _payerCaption = Caption("Paid to (optional)");
 	private readonly HorizontalStackLayout _payerRow = new() { Spacing = 8 };
 
@@ -213,6 +218,16 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		_payerSection.Children.Add(_payerCaption);
 		_payerSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _payerRow });
+
+		var outsideLabel = new Label { Text = Arrangements.OutsideLabel, Style = Parts.Style("FieldLabel"), VerticalOptions = LayoutOptions.Center };
+		SemanticProperties.SetDescription(_outside, Arrangements.OutsideLabel);
+		_outsideSection.Children.Add(new Grid
+		{
+			ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+			Children = { outsideLabel, _outside.Column(1) }
+		});
+		_outsideSection.Children.Add(_outsideHint);
+		_payerSection.Children.Add(_outsideSection);
 
 		// ----- Who spent it: expenses only -----
 
@@ -662,6 +677,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private void ShowPayers()
 	{
 		_payerRow.Children.Clear();
+		ShowOutside();
 
 		if (_kind == TransactionType.Transfer)
 			return;
@@ -762,6 +778,33 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		// A name already on the list is that one, whatever its spacing or case.
 		_payer = _payers.FirstOrDefault(p => SameName(p.Name, name))?.Name ?? name;
 		ShowPayers();
+	}
+
+	/// <summary>
+	/// The "outside the usual arrangement" tap, for an expense to someone
+	/// with a standing arrangement, with what is left of it. Off by
+	/// default: the server counts anything beyond the agreed amount anyway.
+	/// </summary>
+	private void ShowOutside()
+	{
+		var arrangement = _kind == TransactionType.Expense && _payer != null
+			? _payers.FirstOrDefault(p => SameName(p.Name, _payer))?.Arrangement
+			: null;
+
+		if (arrangement == null)
+		{
+			_outsideSection.IsVisible = false;
+			_outside.IsToggled = false;
+			return;
+		}
+
+		var p = arrangement.ThisPeriod;
+		var left = Amounts.Format(p.Left, arrangement.Currency);
+
+		_outsideSection.IsVisible = true;
+		_outsideHint.Text = arrangement.Frequency == ArrangementFrequency.CaseByCase
+			? $"{arrangement.Summary}. Tap if this request is not the usual one."
+			: $"{arrangement.Summary}; {left} left for {p.Label}. Anything beyond it counts as outside anyway.";
 	}
 
 	private async Task MorePayersAsync(List<string> names)
@@ -1135,7 +1178,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			ToAmount = _receivedSection.IsVisible ? received : null,
 			CategoryId = category?.Id,
 			Counterparty = _kind == TransactionType.Transfer ? null : _payer,
-			Spender = _kind == TransactionType.Expense ? _spender : null
+			Spender = _kind == TransactionType.Expense ? _spender : null,
+			OutsideArrangement = _outsideSection.IsVisible ? _outside.IsToggled : null
 		};
 	}
 

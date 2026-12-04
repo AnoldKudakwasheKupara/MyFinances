@@ -122,6 +122,17 @@
                     <span asp-validation-for="Counterparty" class="text-danger"></span>
                 </div>
 
+                @if (Model.Arrangements.Any())
+                {
+                    <div class="col-12" data-show-for="Expense">
+                        <div class="form-check" data-arrangement data-arrangements="@System.Text.Json.JsonSerializer.Serialize(Model.Arrangements)" data-editing="@(editing ? "true" : "false")" hidden>
+                            <input asp-for="OutsideArrangement" class="form-check-input" />
+                            <label asp-for="OutsideArrangement" class="form-check-label"></label>
+                            <div class="form-text" data-arrangement-note></div>
+                        </div>
+                    </div>
+                }
+
                 <div class="col-md-6" data-show-for="Expense">
                     <label asp-for="SpenderId" class="form-label"></label>
                     <select asp-for="SpenderId" class="form-select">

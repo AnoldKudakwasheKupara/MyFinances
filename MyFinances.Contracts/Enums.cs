@@ -307,6 +307,24 @@ namespace MyFinances.Entities
         OffPlan
     }
 
+    /// <summary>
+    /// How often a standing arrangement with someone is paid: each pay
+    /// cycle, each school term (a third of the year), each year, or case
+    /// by case from the buffer (the amount is the usual most per request).
+    /// </summary>
+    public enum ArrangementFrequency
+    {
+        Monthly,
+
+        [Display(Name = "Per term")]
+        PerTerm,
+
+        Yearly,
+
+        [Display(Name = "Case by case")]
+        CaseByCase
+    }
+
     /// <summary>When a change to the plan starts. Cycles already gone never change.</summary>
     public enum PlanStart
     {

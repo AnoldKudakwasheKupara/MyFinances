@@ -68,9 +68,13 @@ namespace MyFinances.ViewModels
                 })
                 .ToList(),
             Lines = Lines
-                .Where(l => !string.IsNullOrWhiteSpace(l.Target) || l.MemberId != null)
+                .Where(l => !string.IsNullOrWhiteSpace(l.Target) || l.MemberId != null || !string.IsNullOrWhiteSpace(l.Counterparty)
+                    || (!string.IsNullOrWhiteSpace(l.Name) && string.IsNullOrWhiteSpace(l.ParentKey)))
                 .Select(l => new PlanLineRequest
                 {
+                    Key = l.Key,
+                    ParentKey = string.IsNullOrWhiteSpace(l.ParentKey) ? null : l.ParentKey,
+                    Counterparty = string.IsNullOrWhiteSpace(l.ParentKey) ? null : l.Counterparty,
                     Name = l.Name,
                     CategoryId = l.Target?.StartsWith("c:") == true && int.TryParse(l.Target[2..], out var c) ? c : null,
                     Group = l.Target?.StartsWith("g:") == true && Enum.TryParse<CategoryGroup>(l.Target[2..], out var g) ? g : null,
@@ -103,6 +107,9 @@ namespace MyFinances.ViewModels
             }).ToList(),
             Lines = plan.Lines.Select(l => new PlanLineForm
             {
+                Key = l.Key,
+                ParentKey = l.ParentKey,
+                Counterparty = l.Counterparty,
                 Name = l.Label,
                 Target = l.CategoryId != null ? $"c:{l.CategoryId}" : l.Group != null ? $"g:{l.Group}" : null,
                 MemberId = l.MemberId,
@@ -134,6 +141,14 @@ namespace MyFinances.ViewModels
 
     public class PlanLineForm
     {
+        /// <summary>Names the line for its sub-lines, which carry it as ParentKey.</summary>
+        public string? Key { get; set; }
+
+        public string? ParentKey { get; set; }
+
+        /// <summary>For a sub-line: the payee whose spending it takes, by name.</summary>
+        public string? Counterparty { get; set; }
+
         public string? Name { get; set; }
 
         public string? Target { get; set; }

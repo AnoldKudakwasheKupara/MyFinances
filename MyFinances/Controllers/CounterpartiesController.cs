@@ -12,11 +12,15 @@ namespace MyFinances.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly CounterpartyService _counterparties;
+        private readonly ArrangementService _arrangements;
+        private readonly UserPreferences _preferences;
 
-        public CounterpartiesController(ApplicationDbContext context, CounterpartyService counterparties)
+        public CounterpartiesController(ApplicationDbContext context, CounterpartyService counterparties, ArrangementService arrangements, UserPreferences preferences)
         {
             _context = context;
             _counterparties = counterparties;
+            _arrangements = arrangements;
+            _preferences = preferences;
         }
 
         public async Task<IActionResult> Index(string? q = null, bool hidden = false)
@@ -42,6 +46,44 @@ namespace MyFinances.Controllers
 
         public async Task<IActionResult> Details(int id) =>
             await DetailsAsync(id, null) is { } model ? View(model) : NotFound();
+
+        /// <summary>Saves their standing arrangement: an agreed amount, how often, and a note.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Arrangement(int id, [Bind(Prefix = "ArrangementForm")] ArrangementFormViewModel form)
+        {
+            if (ModelState.IsValid)
+            {
+                var (result, _) = await _arrangements.SaveAsync(id, form.ToRequest(), UserPreferences.Today);
+
+                if (!result.Found)
+                    return NotFound();
+
+                if (result.Succeeded)
+                {
+                    TempData["Flash"] = result.Message;
+                    return RedirectToAction(nameof(Details), new { id });
+                }
+
+                ModelState.AddModelError(string.Empty, result.Message!);
+            }
+
+            return await DetailsAsync(id, null, form) is { } model ? View(nameof(Details), model) : NotFound();
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemoveArrangement(int id)
+        {
+            var result = await _arrangements.DeleteAsync(id);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData["Flash"] = result.Message;
+
+            return RedirectToAction(nameof(Details), new { id });
+        }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -133,16 +175,21 @@ namespace MyFinances.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        private async Task<CounterpartyDetailsViewModel?> DetailsAsync(int id, CounterpartyFormViewModel? form)
+        private async Task<CounterpartyDetailsViewModel?> DetailsAsync(int id, CounterpartyFormViewModel? form, ArrangementFormViewModel? arrangementForm = null)
         {
             var party = await _counterparties.GetAsync(id);
 
             if (party == null)
                 return null;
 
+            var arrangement = await _arrangements.GetAsync(id, UserPreferences.Today);
+            var settings = await _preferences.GetAsync();
+
             return new CounterpartyDetailsViewModel
             {
                 Party = party,
+                Arrangement = arrangement,
+                ArrangementForm = arrangementForm ?? ArrangementFormViewModel.From(arrangement, settings.ReportingCurrency),
                 Form = form ?? CounterpartyFormViewModel.From(party),
                 Recent = await _context.Transactions
                     .AsNoTracking()

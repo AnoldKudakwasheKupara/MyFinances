@@ -9,6 +9,7 @@ namespace MyFinances.Contracts
     /// Someone money comes from or goes to: an employer, a relative, a
     /// church, a shop. Received and Paid are in the reporting currency,
     /// from each entry's own rate; entries with no rate are left out.
+    /// Arrangement is their standing arrangement, if there is one.
     /// </summary>
     public record CounterpartyResponse(
         int Id,
@@ -23,7 +24,8 @@ namespace MyFinances.Contracts
         decimal Received,
         decimal Paid,
         Currency ReportingCurrency,
-        DateOnly? LastUsed)
+        DateOnly? LastUsed,
+        ArrangementResponse? Arrangement = null)
     {
         public int UseCount => IncomeCount + ExpenseCount + DebtCount;
     }

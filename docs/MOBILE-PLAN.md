@@ -6,7 +6,7 @@ Decided on 2 December 2026:
 | --- | --- |
 | How it is built | .NET MAUI in C#, so the app shares its models with the website |
 | Phones | Android first; iPhone later (needs a Mac or a cloud build and an Apple developer account) |
-| What it does | Everything the website does: every module and all sixteen reports |
+| What it does | Everything the website does: every module and all seventeen reports |
 | Without signal | Record now, send later; everything last seen stays readable |
 
 ## How the pieces fit
@@ -74,7 +74,7 @@ page points the app elsewhere.
 | 2. App shell | Done: sign-in (with two-factor code), secure tokens and refresh, the green menu, the dashboard with chart, light and dark, last copy shown offline |
 | 3. Money | Done: accounts list, account screen and form; transactions with search and filters; add, edit and delete expenses, income and transfers (across currencies); receipts from the camera or files; changes saved on the phone offline and sent when the connection returns, each once only |
 | 4. Planning | Done: budgets (by month, with history), savings goals (contributions and withdrawals, optionally moving money between accounts), debts and loans (payments split into principal and interest), bills (pay, skip, undo), assets and liabilities with the net worth statement; every change can be made offline and is sent once |
-| 5. Reports and settings | Done: the sixteen reports with their charts and date choices, CSV and PDF through the share sheet; categories, exchange rates, settings, the data download, closing the account; the website's reminders as phone notifications, checked every few hours |
+| 5. Reports and settings | Done: the seventeen reports with their charts and date choices, CSV and PDF through the share sheet; categories, exchange rates, settings, the data download, closing the account; the website's reminders as phone notifications, checked every few hours |
 | 6. Release | Done: one signed APK (`MyFinances/wwwroot/app/MyFinances.apk`, version 1.0) with the website's address built in, which updates itself from the website as Fiscal Star does; `scripts/release-apk.ps1` makes each new version. See [ANDROID-RELEASE.md](ANDROID-RELEASE.md) |
 
 ## Design round (version 1.1)
@@ -120,7 +120,7 @@ Each phase ends with something that runs and is tested.
 4. **Planning.** Budgets, savings goals, debts and loans, bills and
    recurring payments, assets and liabilities — the API for each, then
    the screens, all able to queue offline.
-5. **Reports and settings.** The sixteen reports on screen, CSV and PDF
+5. **Reports and settings.** The seventeen reports on screen, CSV and PDF
    downloads through the share sheet; categories, exchange rates,
    settings, profile, data download, closing the account; reminders as
    phone notifications.

@@ -36,6 +36,13 @@ namespace MyFinances.Services
         /// <summary>Or by name: found, else added. Ignored when SpenderId is set. Neither: not recorded.</summary>
         public string? Spender { get; set; }
 
+        /// <summary>
+        /// An expense to someone with a standing arrangement marked as a
+        /// request outside it (true) or not (false). Empty leaves an entry
+        /// as it was; it is cleared when there is no arrangement.
+        /// </summary>
+        public bool? OutsideArrangement { get; set; }
+
         public string? Notes { get; set; }
 
         /// <summary>Made by the Android app; see <see cref="Transaction.ClientId"/>.</summary>
@@ -317,6 +324,7 @@ namespace MyFinances.Services
                 target.CategoryId = null;
                 target.CounterpartyId = null;
                 target.Party = null;
+                target.OutsideArrangement = null;
                 target.SpenderId = null;
                 target.Spender = null;
 
@@ -390,6 +398,18 @@ namespace MyFinances.Services
                         {
                             target.Party = party;
                         }
+                    }
+
+                    // "Outside the usual arrangement" is for spending to someone who has one.
+                    if (!allowSystemTypes && input.Type == TransactionType.Expense && target.Party is { Id: > 0 } payee
+                        && await _context.Arrangements.AnyAsync(a => a.CounterpartyId == payee.Id))
+                    {
+                        if (input.OutsideArrangement != null)
+                            target.OutsideArrangement = input.OutsideArrangement;
+                    }
+                    else
+                    {
+                        target.OutsideArrangement = null;
                     }
 
                     // Only spending has a spender, and only one a person typed in.

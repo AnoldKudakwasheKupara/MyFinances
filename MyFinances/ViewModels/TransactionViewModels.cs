@@ -44,6 +44,10 @@ namespace MyFinances.ViewModels
         [Display(Name = "Spent by")]
         public int? SpenderId { get; set; }
 
+        /// <summary>For an expense to someone with a standing arrangement: a request outside it.</summary>
+        [Display(Name = "Outside the usual arrangement")]
+        public bool OutsideArrangement { get; set; }
+
         [StringLength(1000)]
         public string? Notes { get; set; }
 
@@ -66,6 +70,9 @@ namespace MyFinances.ViewModels
         /// <summary>The household, account holder first, for "Spent by".</summary>
         public List<MyFinances.Contracts.MemberResponse> Members { get; set; } = new();
 
+        /// <summary>Payees with a standing arrangement, by name in capitals: what is left inside it this period, for the "outside" tap.</summary>
+        public Dictionary<string, ArrangementHint> Arrangements { get; set; } = new();
+
         public TransactionInput ToInput() => new()
         {
             Type = Type,
@@ -83,9 +90,13 @@ namespace MyFinances.ViewModels
             },
             Counterparty = Type is TransactionType.Income or TransactionType.Expense ? Counterparty : null,
             SpenderId = Type == TransactionType.Expense ? SpenderId : null,
+            OutsideArrangement = Type == TransactionType.Expense ? OutsideArrangement : null,
             Notes = Notes
         };
     }
+
+    /// <summary>What the transaction form needs to offer the "outside the usual arrangement" tap.</summary>
+    public record ArrangementHint(string Name, string Currency, decimal Left, string Summary, string Period);
 
     public class TransactionsIndexViewModel
     {

@@ -17,6 +17,7 @@ namespace MyFinances.Controllers
         private readonly ReceiptStorage _receipts;
         private readonly CurrentUser _currentUser;
         private readonly HouseholdService _household;
+        private readonly ArrangementService _arrangements;
 
         public TransactionsController(
             ApplicationDbContext context,
@@ -26,9 +27,11 @@ namespace MyFinances.Controllers
             UserPreferences preferences,
             ReceiptStorage receipts,
             CurrentUser currentUser,
-            HouseholdService household)
+            HouseholdService household,
+            ArrangementService arrangements)
         {
             _household = household;
+            _arrangements = arrangements;
             _context = context;
             _ledger = ledger;
             _search = search;
@@ -162,6 +165,7 @@ namespace MyFinances.Controllers
                 ExpenseCategoryId = t.Type == TransactionType.Expense ? t.CategoryId : null,
                 Counterparty = t.Party?.Name,
                 SpenderId = t.Type == TransactionType.Expense ? t.SpenderId : null,
+                OutsideArrangement = t.OutsideArrangement == true,
                 Notes = t.Notes,
                 ExistingReceiptName = t.ReceiptFileName
             };
@@ -284,6 +288,21 @@ namespace MyFinances.Controllers
             form.Members = (await _household.ListAsync())
                 .Where(m => m.IsActive || m.Id == existing?.SpenderId || m.Id == form.SpenderId)
                 .ToList();
+
+            var arrangements = await _arrangements.AllAsync(UserPreferences.Today);
+
+            if (arrangements.Count > 0)
+            {
+                var names = await _context.Counterparties.AsNoTracking()
+                    .Where(c => arrangements.Keys.Contains(c.Id))
+                    .ToDictionaryAsync(c => c.Id, c => c.Name);
+
+                form.Arrangements = arrangements
+                    .Where(a => names.ContainsKey(a.Key))
+                    .ToDictionary(
+                        a => MyFinances.Contracts.Counterparties.Normalize(names[a.Key]),
+                        a => new ArrangementHint(names[a.Key], a.Value.Currency.ToString(), a.Value.ThisPeriod.Left, a.Value.Summary, a.Value.ThisPeriod.Label));
+            }
 
             return form;
         }

@@ -65,5 +65,39 @@ namespace MyFinances.ViewModels
 
         /// <summary>Everyone else, to merge into.</summary>
         public List<KeyValuePair<int, string>> Others { get; init; } = new();
+
+        /// <summary>Their standing arrangement as it stands today, if they have one.</summary>
+        public ArrangementResponse? Arrangement { get; init; }
+
+        public ArrangementFormViewModel ArrangementForm { get; init; } = new();
+    }
+
+    /// <summary>A standing arrangement on the payer's page.</summary>
+    public class ArrangementFormViewModel
+    {
+        [Display(Name = "Agreed amount")]
+        [Range(0.01, 9_999_999_999, ErrorMessage = "Enter the agreed amount, above zero.")]
+        public decimal? Amount { get; set; }
+
+        public Currency Currency { get; set; } = Currency.USD;
+
+        [Display(Name = "How often")]
+        public ArrangementFrequency Frequency { get; set; } = ArrangementFrequency.Monthly;
+
+        [StringLength(Arrangements.MaxNote)]
+        [Display(Name = "Note (optional)")]
+        public string? Note { get; set; }
+
+        public ArrangementRequest ToRequest() => new()
+        {
+            Amount = Amount ?? 0,
+            Currency = Currency,
+            Frequency = Frequency,
+            Note = Note
+        };
+
+        public static ArrangementFormViewModel From(ArrangementResponse? a, Currency fallback) => a == null
+            ? new ArrangementFormViewModel { Currency = fallback }
+            : new ArrangementFormViewModel { Amount = a.Amount, Currency = a.Currency, Frequency = a.Frequency, Note = a.Note };
     }
 }

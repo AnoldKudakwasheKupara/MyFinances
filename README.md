@@ -35,11 +35,18 @@ The architecture, schema and money rules are in
   expected, and a verdict: on track, at risk or off plan. Changes start
   from this cycle or the next, so past cycles never change. A first plan
   can be made from your budgets.
+- **Allowances, giving and rebalancing** — a line with a ceiling is an
+  allowance that may stretch, and every stretch shows what it costs your
+  saving. Giving lines can be split into sub-lines for a church or a
+  relative. Standing arrangements with family (monthly, per term, yearly
+  or case by case) show paid against agreed and what went outside them.
+  "Move X from A to B" changes one cycle only, can be undone, and asks
+  first when it comes out of saving.
 - **Budgets, savings goals, debts & loans, bills** — budgets stay as
   budget history; goals, debts and bills with warnings,
   progress, principal/interest split, pay-once bills and reminders.
 - **Assets & liabilities** — valuations over time and net worth.
-- **Reports** — sixteen reports, including plan vs actual, spending by group (needs, family
+- **Reports** — seventeen reports, including plan vs actual, family support and giving, spending by group (needs, family
   support, giving…), income by source, spending by recipient, spending by
   household member and habit spending, each exportable to CSV and PDF with exactly
   the figures shown.

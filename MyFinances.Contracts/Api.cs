@@ -179,7 +179,8 @@ namespace MyFinances.Contracts
         int? CounterpartyId = null,
         string? CounterpartyName = null,
         int? SpenderId = null,
-        string? SpenderName = null)
+        string? SpenderName = null,
+        bool? OutsideArrangement = null)
     {
         public bool HasReceipt => ReceiptFileName != null;
     }
@@ -229,6 +230,13 @@ namespace MyFinances.Contracts
         /// while offline.
         /// </summary>
         public string? Spender { get; set; }
+
+        /// <summary>
+        /// For an expense to someone with a standing arrangement: true
+        /// when this payment is a request outside it, so all of it counts
+        /// outside. Empty leaves an entry as it was (older apps send none).
+        /// </summary>
+        public bool? OutsideArrangement { get; set; }
 
         public string? Notes { get; set; }
     }

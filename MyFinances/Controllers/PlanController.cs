@@ -105,6 +105,32 @@ namespace MyFinances.Controllers
             return RedirectToAction(result.Succeeded ? nameof(Edit) : nameof(Index));
         }
 
+        /// <summary>Moves money between lines for the running cycle; from saving only once confirmed.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Move(PlanMoveRequest move)
+        {
+            var (result, _) = await _plans.MoveAsync(move, UserPreferences.Today);
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UndoMove(int id)
+        {
+            var result = await _plans.UndoMoveAsync(id, UserPreferences.Today);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+            return RedirectToAction(nameof(Index));
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)

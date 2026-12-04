@@ -178,6 +178,7 @@ builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<CounterpartyService>();
 builder.Services.AddScoped<HouseholdService>();
 builder.Services.AddScoped<HabitService>();
+builder.Services.AddScoped<ArrangementService>();
 builder.Services.AddScoped<PlanService>();
 builder.Services.AddSingleton<ReceiptStorage>();
 builder.Services.AddScoped<LedgerService>();

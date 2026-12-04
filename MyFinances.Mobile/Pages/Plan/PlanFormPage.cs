@@ -180,8 +180,12 @@ public sealed class PlanFormPage : ContentPage
 			foreach (var i in plan.Incomes)
 				AddIncome(i);
 
-			foreach (var l in plan.Lines)
+			foreach (var l in plan.Lines.Where(l => l.ParentKey == null))
 				AddLine(l);
+
+			// Sub-lines sit under their line.
+			foreach (var l in plan.Lines.Where(l => l.ParentKey != null))
+				_lineRows.FirstOrDefault(r => r.Key == l.ParentKey)?.AddSub(l);
 		}
 		else
 		{
@@ -222,7 +226,7 @@ public sealed class PlanFormPage : ContentPage
 		if (_lineRows.Count >= Plans.MaxLines)
 			return;
 
-		var row = new LineRow(_targets, _members);
+		var row = new LineRow(_targets, _members, from?.Key ?? $"n{++_key}");
 		row.SetSources(_incomeRows);
 		row.Fill(from);
 		row.Changed += Recalculate;
@@ -322,7 +326,7 @@ public sealed class PlanFormPage : ContentPage
 			From = _from.SelectedIndex == 1 ? PlanStart.NextCycle : PlanStart.ThisCycle,
 			Notes = _overview?.Current?.Notes,
 			Incomes = _incomeRows.Where(i => !i.IsBlank).Select(i => i.ToRequest()).ToList(),
-			Lines = _lineRows.Where(l => !l.IsBlank).Select(l => l.ToRequest()).ToList()
+			Lines = _lineRows.Where(l => !l.IsBlank).SelectMany(l => l.ToRequests()).ToList()
 		};
 
 		_save.IsEnabled = false;
@@ -529,13 +533,19 @@ public sealed class PlanFormPage : ContentPage
 		private readonly Label _amount = new() { Style = Parts.Style("Muted") };
 		private readonly List<string?> _sourceKeys = [null];
 		private string? _wantedSource;
-		private string? _label;
+		private readonly Entry _name = new() { Placeholder = "Optional, e.g. Giving", MaxLength = Plans.MaxName };
+		private readonly VerticalStackLayout _subs = new() { Spacing = 8 };
+		private readonly List<SubRow> _subRows = [];
 		private string? _notes;
 
-		public LineRow(List<(string Text, int? CategoryId, CategoryGroup? Group)> targets, List<MemberResponse> members)
+		public LineRow(List<(string Text, int? CategoryId, CategoryGroup? Group)> targets, List<MemberResponse> members, string key)
 		{
 			_targets = targets;
 			_members = members;
+			Key = key;
+
+			var addSub = Parts.SmallButton("Add a sub-line", () => { AddSub(null); return Task.CompletedTask; });
+			addSub.HorizontalOptions = LayoutOptions.Start;
 
 			foreach (var t in targets)
 				_target.Items.Add(t.Text);
@@ -580,6 +590,7 @@ public sealed class PlanFormPage : ContentPage
 							ColumnSpacing = 8,
 							Children = { Parts.Field("What", _target), RemoveButton("this line", () => Removed?.Invoke()).Column(1) }
 						},
+						Parts.Field("Name", _name, "A line of sub-lines only, such as Giving, needs just a name."),
 						Parts.Field("Whose spending", _member),
 						PlanParts.Pair(Parts.Field("Set as", _mode), Parts.Field("Value", _value)),
 						_sourceField,
@@ -594,11 +605,40 @@ public sealed class PlanFormPage : ContentPage
 								_rollover.Column(1)
 							}
 						},
-						_amount
+						_amount,
+						_subs,
+						addSub
 					}
 				}
 			};
 		}
+
+		public string Key { get; }
+
+		/// <summary>
+		/// A share of this line for one category or one person, such as
+		/// church or a relative: one level deep, a fixed amount, and the
+		/// line shows their sum. Saving counts the line only.
+		/// </summary>
+		public void AddSub(PlanLineResponse? from)
+		{
+			if (_subRows.Count >= Plans.MaxSubLines)
+				return;
+
+			var sub = new SubRow(_targets.Where(t => t.CategoryId != null).ToList());
+			sub.Fill(from);
+			sub.Removed += () =>
+			{
+				_subRows.Remove(sub);
+				_subs.Children.Remove(sub.View);
+			};
+
+			_subRows.Add(sub);
+			_subs.Children.Add(sub.View);
+		}
+
+		public IEnumerable<PlanLineRequest> ToRequests() =>
+			new[] { ToRequest() }.Concat(_subRows.Where(s => !s.IsBlank).Select(s => s.ToRequest(Key)));
 
 		public event Action? Changed;
 
@@ -612,7 +652,7 @@ public sealed class PlanFormPage : ContentPage
 
 		public string? SourceKey => _source.SelectedIndex > 0 && _source.SelectedIndex < _sourceKeys.Count ? _sourceKeys[_source.SelectedIndex] : null;
 
-		public bool IsBlank => _target.SelectedIndex < 0 && Value == 0;
+		public bool IsBlank => _target.SelectedIndex < 0 && Value == 0 && string.IsNullOrWhiteSpace(_name.Text) && _subRows.All(s => s.IsBlank);
 
 		public void Fill(PlanLineResponse? l)
 		{
@@ -627,7 +667,7 @@ public sealed class PlanFormPage : ContentPage
 			_ceiling.Text = l.Ceiling is { } c ? Parts.AmountText(c) : null;
 			_rollover.IsToggled = l.Rollover;
 			_wantedSource = l.SourceKey;
-			_label = l.Label;
+			_name.Text = l.Label;
 			_notes = l.Notes;
 			SelectSource();
 		}
@@ -662,7 +702,8 @@ public sealed class PlanFormPage : ContentPage
 
 			return new PlanLineRequest
 			{
-				Name = _label,
+				Key = Key,
+				Name = string.IsNullOrWhiteSpace(_name.Text) ? null : _name.Text.Trim(),
 				CategoryId = target.CategoryId,
 				Group = target.Group,
 				MemberId = _member.SelectedIndex > 0 ? _members[_member.SelectedIndex - 1].Id : null,
@@ -673,6 +714,102 @@ public sealed class PlanFormPage : ContentPage
 				Rollover = _rollover.IsToggled,
 				Ceiling = TryAmount(_ceiling, out var c) && c > 0 ? c : null,
 				Notes = _notes
+			};
+		}
+	}
+	// ---------- One sub-line ----------
+
+	private sealed class SubRow
+	{
+		private const string Person = "A person (by name)";
+
+		private readonly List<(string Text, int? CategoryId, CategoryGroup? Group)> _categories;
+		private readonly Entry _name = new() { Placeholder = "e.g. Church", MaxLength = Plans.MaxName };
+		private readonly Picker _target = new() { Title = "Category or person" };
+		private readonly Entry _payee = new() { Placeholder = "Their name", MaxLength = Counterparties.MaxName };
+		private readonly VerticalStackLayout _payeeField;
+		private readonly Entry _value = new() { Keyboard = Keyboard.Numeric, Placeholder = "0.00" };
+		private int? _counterpartyId;
+		private string? _counterpartyName;
+
+		public SubRow(List<(string Text, int? CategoryId, CategoryGroup? Group)> categories)
+		{
+			_categories = categories;
+			_target.Items.Add(Person);
+
+			foreach (var c in categories)
+				_target.Items.Add(c.Text);
+
+			_payeeField = Parts.Field("Who", _payee);
+			_payeeField.IsVisible = false;
+			_target.SelectedIndexChanged += (_, _) => _payeeField.IsVisible = _target.SelectedIndex == 0;
+
+			View = new Border
+			{
+				Style = Parts.Style("Card"),
+				Padding = new Thickness(10),
+				Margin = new Thickness(12, 0, 0, 0),
+				Content = new VerticalStackLayout
+				{
+					Children =
+					{
+						new Grid
+						{
+							ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+							ColumnSpacing = 8,
+							Children = { Parts.Field("Sub-line", _name), RemoveButton("this sub-line", () => Removed?.Invoke()).Column(1) }
+						},
+						Parts.Field("For", _target),
+						_payeeField,
+						Parts.Field("Its share", _value, "Part of the line's amount. 0 if it has no share of its own.")
+					}
+				}
+			};
+		}
+
+		public event Action? Removed;
+
+		public View View { get; }
+
+		public bool IsBlank => _target.SelectedIndex < 0 || (_target.SelectedIndex == 0 && string.IsNullOrWhiteSpace(_payee.Text));
+
+		public void Fill(PlanLineResponse? l)
+		{
+			if (l == null)
+				return;
+
+			_name.Text = l.Label;
+			_value.Text = Parts.AmountText(l.Value);
+
+			if (l.CounterpartyId != null)
+			{
+				_counterpartyId = l.CounterpartyId;
+				_counterpartyName = l.Counterparty;
+				_payee.Text = l.Counterparty;
+				_target.SelectedIndex = 0;
+			}
+			else
+			{
+				var i = _categories.FindIndex(c => c.CategoryId == l.CategoryId);
+				_target.SelectedIndex = i >= 0 ? i + 1 : -1;
+			}
+		}
+
+		public PlanLineRequest ToRequest(string parentKey)
+		{
+			var person = _target.SelectedIndex == 0;
+			var payee = Counterparties.Clean(_payee.Text);
+			var same = person && _counterpartyId != null && string.Equals(payee, _counterpartyName, StringComparison.OrdinalIgnoreCase);
+
+			return new PlanLineRequest
+			{
+				ParentKey = parentKey,
+				Name = string.IsNullOrWhiteSpace(_name.Text) ? null : _name.Text.Trim(),
+				CategoryId = person ? null : _categories[_target.SelectedIndex - 1].CategoryId,
+				CounterpartyId = same ? _counterpartyId : null,
+				Counterparty = person && !same ? payee : null,
+				Mode = PlanLineMode.Fixed,
+				Value = TryAmount(_value, out var v) ? v : 0
 			};
 		}
 	}

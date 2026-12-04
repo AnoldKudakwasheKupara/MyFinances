@@ -6,14 +6,17 @@
     var l = Model.Line;
     var f = Model.Form;
     string Inv(decimal? v) => v?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    var key = string.IsNullOrWhiteSpace(l.Key) ? i : l.Key;
+    var children = string.IsNullOrWhiteSpace(l.Key) ? [] : f.Lines.Select((x, n) => (Line: x, Index: n)).Where(x => x.Line.ParentKey == l.Key).ToList();
 }
 
 <div class="card-body border-bottom" data-row data-line>
+    <input type="hidden" name="Lines[@i].Key" value="@key" data-line-key />
     <div class="row g-2 align-items-end">
         <div class="col-md-4">
             <label class="form-label small" for="l-what-@i">What it plans for</label>
             <select class="form-select" id="l-what-@i" name="Lines[@i].Target">
-                <option value="" selected="@(string.IsNullOrEmpty(l.Target))">Everything they spend (pick someone)</option>
+                <option value="" selected="@(string.IsNullOrEmpty(l.Target))">Everything someone spends, or only its sub-lines</option>
                 <optgroup label="A category">
                     @foreach (var c in f.Categories)
                     {
@@ -94,6 +97,17 @@
                 <span class="text-muted">@l.Notes</span>
             }
             <input type="hidden" name="Lines[@i].Notes" value="@l.Notes" />
+        </div>
+        <div class="col-md-12">
+            <div class="d-flex flex-column gap-2" data-subs>
+                @foreach (var child in children)
+                {
+                    var sub = (Index: child.Index.ToString(), Line: child.Line, ParentKey: key, Form: f);
+                    <partial name="_PlanSubLineRow" model="sub" />
+                }
+            </div>
+            <button type="button" class="btn btn-sm btn-link px-0" data-add-sub><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a sub-line</button>
+            <span class="small text-muted">For example church and relatives under Giving. They share this line's amount; only this line counts in your saving.</span>
         </div>
     </div>
 </div>

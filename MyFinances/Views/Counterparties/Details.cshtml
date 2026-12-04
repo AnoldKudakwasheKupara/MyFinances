@@ -1,4 +1,5 @@
 @model CounterpartyDetailsViewModel
+@using MyFinances.Contracts
 @using MyFinances.Services
 @{
     var c = Model.Party;
@@ -84,6 +85,87 @@
     </div>
 
     <div class="col-xl-4">
+        <div class="card mb-3" id="arrangement">
+            <div class="card-header">
+                <span class="panel-title">Standing arrangement</span>
+                @if (Model.Arrangement != null)
+                {
+                    <span class="panel-note">@Model.Arrangement.Summary</span>
+                }
+            </div>
+            @if (Model.Arrangement is { } a)
+            {
+                var p = a.ThisPeriod;
+                string A(decimal v) => Money.Format(v, a.Currency);
+                <div class="card-body border-bottom">
+                    <dl class="row mb-0 small">
+                        <dt class="col-7">@(a.Frequency == ArrangementFrequency.CaseByCase ? "Paid this cycle" : $"Paid, {p.Label}")</dt>
+                        <dd class="col-5 text-end num">@A(p.Paid)@(a.Frequency == ArrangementFrequency.CaseByCase ? "" : $" of {A(p.Agreed)}")</dd>
+                        <dt class="col-7">Inside the arrangement</dt>
+                        <dd class="col-5 text-end num">@A(p.Inside)</dd>
+                        <dt class="col-7">Outside it</dt>
+                        <dd class="col-5 text-end num">@A(p.Outside)</dd>
+                        <dt class="col-7">This year: inside</dt>
+                        <dd class="col-5 text-end num">@A(a.InsideThisYear)</dd>
+                        <dt class="col-7">This year: outside</dt>
+                        <dd class="col-5 text-end num">@A(a.OutsideThisYear)</dd>
+                        <dt class="col-7 fw-bold">This year in all</dt>
+                        <dd class="col-5 text-end num fw-bold">@A(a.InsideThisYear + a.OutsideThisYear)</dd>
+                    </dl>
+                    @if (a.Note != null)
+                    {
+                        <p class="small text-muted mt-2 mb-0">@a.Note</p>
+                    }
+                    @if (a.MissingRates > 0)
+                    {
+                        <p class="small text-muted mt-2 mb-0"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @a.MissingRates @(a.MissingRates == 1 ? "payment is" : "payments are") in another currency with no rate for its date, so left out.</p>
+                    }
+                </div>
+            }
+            <div class="card-body">
+                @if (Model.Arrangement == null)
+                {
+                    <p class="small text-muted">An agreed amount you give @c.Name, such as a monthly allowance or school fees each term. Payments beyond it count as outside the arrangement, so the year shows the real total.</p>
+                }
+                <form asp-action="Arrangement" asp-route-id="@c.Id" method="post">
+                    <div class="row g-2">
+                        <div class="col-7">
+                            <label asp-for="ArrangementForm.Amount" class="form-label small"></label>
+                            <input asp-for="ArrangementForm.Amount" class="form-control num" type="number" step="0.01" min="0.01" inputmode="decimal" />
+                            <span asp-validation-for="ArrangementForm.Amount" class="text-danger"></span>
+                        </div>
+                        <div class="col-5">
+                            <label asp-for="ArrangementForm.Currency" class="form-label small">Currency</label>
+                            <select asp-for="ArrangementForm.Currency" class="form-select" asp-items="EnumText.Options<Currency>(Model.ArrangementForm.Currency)"></select>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="ArrangementForm.Frequency" class="form-label small"></label>
+                            <select asp-for="ArrangementForm.Frequency" class="form-select">
+                                @foreach (var f in Arrangements.All)
+                                {
+                                    <option value="@f" selected="@(f == Model.ArrangementForm.Frequency)">@Arrangements.Text(f)</option>
+                                }
+                            </select>
+                            <div class="form-text">Monthly follows your pay cycle. A term is a third of the year. Case by case: the amount is the usual most for one request.</div>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="ArrangementForm.Note" class="form-label small"></label>
+                            <input asp-for="ArrangementForm.Note" class="form-control" maxlength="@Arrangements.MaxNote" placeholder="e.g. school fees, paid at the start of each term" />
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-primary" type="submit">@(Model.Arrangement == null ? "Add arrangement" : "Save arrangement")</button>
+                    </div>
+                </form>
+                @if (Model.Arrangement != null)
+                {
+                    <form asp-action="RemoveArrangement" asp-route-id="@c.Id" method="post" data-confirm="Remove the arrangement with @c.Name? Past payments stay as they are." class="mt-2">
+                        <button class="btn btn-sm btn-light" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Remove arrangement</button>
+                    </form>
+                }
+            </div>
+        </div>
+
         <div class="card mb-3">
             <div class="card-header"><span class="panel-title">Details</span></div>
             <div class="card-body">
