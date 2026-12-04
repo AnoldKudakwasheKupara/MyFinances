@@ -22,8 +22,10 @@ public static class SelfInstaller
 	public static bool HasFailed => Preferences.Get(FailedKey, false);
 
 	/// <summary>
-	/// True when Android will install an update without asking: Android
-	/// 12 or later, and this app installed the version now running.
+	/// True when Android should install an update without asking:
+	/// Android 12 or later, and the person has let MyFinances install
+	/// apps (asked once, the first time an update goes in). Should
+	/// Android want a tap after all, the Install button stays.
 	/// </summary>
 	public static bool CanUpdateQuietly
 	{
@@ -34,8 +36,7 @@ public static class SelfInstaller
 
 			try
 			{
-				var source = Context.PackageManager!.GetInstallSourceInfo(Context.PackageName!);
-				return source.InstallingPackageName == Context.PackageName;
+				return Context.PackageManager!.CanRequestPackageInstalls();
 			}
 			catch (Exception)
 			{
