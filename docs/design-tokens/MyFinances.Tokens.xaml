@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<?xaml-comp compile="true" ?>
+<!--
+    MyFinances design tokens for the MAUI app. Generated from myfinances.tokens.json.
+    Merge in App.xaml:
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Resources/Styles/MyFinances.Tokens.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    Use colours through AppThemeBinding so light and dark switch together.
+    Register fonts in MauiProgram.cs with aliases MfDisplay and MfUi (see README).
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <Color x:Key="MfBackgroundLight">#F7F5F0</Color>
+    <Color x:Key="MfSurfaceLight">#FFFFFF</Color>
+    <Color x:Key="MfSurface2Light">#EEEBE3</Color>
+    <Color x:Key="MfLineLight">#E2DDD0</Color>
+    <Color x:Key="MfInkLight">#1A1C2E</Color>
+    <Color x:Key="MfMutedLight">#5A5D70</Color>
+    <Color x:Key="MfBrandLight">#2F3B8F</Color>
+    <Color x:Key="MfBrandDeepLight">#222C70</Color>
+    <Color x:Key="MfBrandInkLight">#2F3B8F</Color>
+    <Color x:Key="MfBrandSoftLight">#E8EAF7</Color>
+    <Color x:Key="MfOnBrandLight">#FFFFFF</Color>
+    <Color x:Key="MfAccentLight">#E8803F</Color>
+    <Color x:Key="MfAccentInkLight">#9A4515</Color>
+    <Color x:Key="MfAccentSoftLight">#FCEBDD</Color>
+    <Color x:Key="MfInLight">#1B7350</Color>
+    <Color x:Key="MfInBgLight">#E3F3EB</Color>
+    <Color x:Key="MfOverLight">#BF2A2A</Color>
+    <Color x:Key="MfOverBgLight">#FBE7E5</Color>
+    <Color x:Key="MfAmberLight">#8A5200</Color>
+    <Color x:Key="MfAmberBgLight">#FFF0D1</Color>
+    <Color x:Key="MfInfoLight">#0B6E8A</Color>
+    <Color x:Key="MfInfoBgLight">#DFF1F6</Color>
+    <Color x:Key="MfHeroFromLight">#222C70</Color>
+    <Color x:Key="MfHeroToLight">#161C4D</Color>
+    <Color x:Key="MfOnHeroLight">#FFFFFF</Color>
+    <Color x:Key="MfOnHeroDimLight">#B7BEEA</Color>
+    <Color x:Key="MfChart1Light">#4A5FD6</Color>
+    <Color x:Key="MfChart2Light">#E8803F</Color>
+    <Color x:Key="MfChart3Light">#0F9D8A</Color>
+    <Color x:Key="MfChart4Light">#C79A12</Color>
+    <Color x:Key="MfChart5Light">#D9609A</Color>
+    <Color x:Key="MfChartOtherLight">#9AA0B8</Color>
+    <Color x:Key="MfSeq1Light">#A9B3E8</Color>
+    <Color x:Key="MfSeq2Light">#8593DD</Color>
+    <Color x:Key="MfSeq3Light">#6070CB</Color>
+    <Color x:Key="MfSeq4Light">#4553B3</Color>
+    <Color x:Key="MfSeq5Light">#2F3B8F</Color>
+
+    <Color x:Key="MfBackgroundDark">#0E1020</Color>
+    <Color x:Key="MfSurfaceDark">#171A30</Color>
+    <Color x:Key="MfSurface2Dark">#1F2342</Color>
+    <Color x:Key="MfLineDark">#2C3156</Color>
+    <Color x:Key="MfInkDark">#ECEDF5</Color>
+    <Color x:Key="MfMutedDark">#A3A7C2</Color>
+    <Color x:Key="MfBrandDark">#9FADFF</Color>
+    <Color x:Key="MfBrandDeepDark">#B4BFFF</Color>
+    <Color x:Key="MfBrandInkDark">#B4BFFF</Color>
+    <Color x:Key="MfBrandSoftDark">#232A5E</Color>
+    <Color x:Key="MfOnBrandDark">#0E1020</Color>
+    <Color x:Key="MfAccentDark">#F29B63</Color>
+    <Color x:Key="MfAccentInkDark">#F29B63</Color>
+    <Color x:Key="MfAccentSoftDark">#3A2418</Color>
+    <Color x:Key="MfInDark">#5FD1A0</Color>
+    <Color x:Key="MfInBgDark">#15332A</Color>
+    <Color x:Key="MfOverDark">#F39191</Color>
+    <Color x:Key="MfOverBgDark">#3A1D1D</Color>
+    <Color x:Key="MfAmberDark">#F0B860</Color>
+    <Color x:Key="MfAmberBgDark">#2E2414</Color>
+    <Color x:Key="MfInfoDark">#6CC4E0</Color>
+    <Color x:Key="MfInfoBgDark">#14303A</Color>
+    <Color x:Key="MfHeroFromDark">#1B2461</Color>
+    <Color x:Key="MfHeroToDark">#121846</Color>
+    <Color x:Key="MfOnHeroDark">#FFFFFF</Color>
+    <Color x:Key="MfOnHeroDimDark">#B7BEEA</Color>
+    <Color x:Key="MfChart1Dark">#7584F0</Color>
+    <Color x:Key="MfChart2Dark">#E0793A</Color>
+    <Color x:Key="MfChart3Dark">#2FB39E</Color>
+    <Color x:Key="MfChart4Dark">#BF9418</Color>
+    <Color x:Key="MfChart5Dark">#E0679F</Color>
+    <Color x:Key="MfChartOtherDark">#6F7494</Color>
+    <Color x:Key="MfSeq1Dark">#4B58A8</Color>
+    <Color x:Key="MfSeq2Dark">#6573C2</Color>
+    <Color x:Key="MfSeq3Dark">#808ED6</Color>
+    <Color x:Key="MfSeq4Dark">#9EABEA</Color>
+    <Color x:Key="MfSeq5Dark">#C0C9FA</Color>
+
+    <x:Double x:Key="MfRadiusXs">8</x:Double>
+    <x:Double x:Key="MfRadiusSm">12</x:Double>
+    <x:Double x:Key="MfRadiusMd">16</x:Double>
+    <x:Double x:Key="MfRadiusLg">20</x:Double>
+    <x:Double x:Key="MfRadiusXl">28</x:Double>
+    <x:Double x:Key="MfSpace1">4</x:Double>
+    <x:Double x:Key="MfSpace2">8</x:Double>
+    <x:Double x:Key="MfSpace3">12</x:Double>
+    <x:Double x:Key="MfSpace4">16</x:Double>
+    <x:Double x:Key="MfSpace5">24</x:Double>
+    <x:Double x:Key="MfSpace6">32</x:Double>
+    <x:Double x:Key="MfTouchTarget">48</x:Double>
+    <x:Int32 x:Key="MfPressMs">120</x:Int32>
+    <x:Int32 x:Key="MfFillMs">300</x:Int32>
+    <x:Int32 x:Key="MfUndoSeconds">6</x:Int32>
+
+    <Style x:Key="MfPage" TargetType="ContentPage">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource MfBackgroundLight}, Dark={StaticResource MfBackgroundDark}}" />
+    </Style>
+
+    <Style x:Key="MfCard" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource MfSurfaceLight}, Dark={StaticResource MfSurfaceDark}}" />
+        <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource MfLineLight}, Dark={StaticResource MfLineDark}}" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 20" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+
+    <Style x:Key="MfField" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource MfSurfaceLight}, Dark={StaticResource MfSurfaceDark}}" />
+        <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource MfLineLight}, Dark={StaticResource MfLineDark}}" />
+        <Setter Property="StrokeThickness" Value="2" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+        <Setter Property="Padding" Value="14,6" />
+        <Setter Property="MinimumHeightRequest" Value="56" />
+    </Style>
+
+    <Style x:Key="MfHeroCard" TargetType="Border">
+        <Setter Property="Background">
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="{AppThemeBinding Light={StaticResource MfHeroFromLight}, Dark={StaticResource MfHeroFromDark}}" Offset="0" />
+                <GradientStop Color="{AppThemeBinding Light={StaticResource MfHeroToLight}, Dark={StaticResource MfHeroToDark}}" Offset="1" />
+            </LinearGradientBrush>
+        </Setter>
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 28" />
+        <Setter Property="Padding" Value="20" />
+    </Style>
+
+    <Style x:Key="MfTitle" TargetType="Label">
+        <Setter Property="FontFamily" Value="MfDisplay" />
+        <Setter Property="FontSize" Value="24" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MfInkLight}, Dark={StaticResource MfInkDark}}" />
+    </Style>
+
+    <Style x:Key="MfHeroFigure" TargetType="Label">
+        <Setter Property="FontFamily" Value="MfDisplay" />
+        <Setter Property="FontSize" Value="44" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MfOnHeroLight}, Dark={StaticResource MfOnHeroDark}}" />
+    </Style>
+
+    <Style x:Key="MfBody" TargetType="Label">
+        <Setter Property="FontFamily" Value="MfUi" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MfInkLight}, Dark={StaticResource MfInkDark}}" />
+    </Style>
+
+    <Style x:Key="MfSecondary" TargetType="Label">
+        <Setter Property="FontFamily" Value="MfUi" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MfMutedLight}, Dark={StaticResource MfMutedDark}}" />
+    </Style>
+
+    <Style x:Key="MfAmountOut" TargetType="Label" BasedOn="{StaticResource MfBody}">
+        <Setter Property="FontAttributes" Value="Bold" />
+    </Style>
+
+    <Style x:Key="MfAmountIn" TargetType="Label" BasedOn="{StaticResource MfBody}">
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MfInLight}, Dark={StaticResource MfInDark}}" />
+    </Style>
+
+    <Style x:Key="MfButtonPrimary" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource MfBrandLight}, Dark={StaticResource MfBrandDark}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MfOnBrandLight}, Dark={StaticResource MfOnBrandDark}}" />
+        <Setter Property="FontFamily" Value="MfUi" />
+        <Setter Property="FontAttributes" Value="Bold" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="CornerRadius" Value="24" />
+        <Setter Property="HeightRequest" Value="48" />
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Property="Scale" Value="0.97" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="Opacity" Value="0.45" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MfButtonAdd" TargetType="Button" BasedOn="{StaticResource MfButtonPrimary}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource MfAccentLight}, Dark={StaticResource MfAccentDark}}" />
+        <Setter Property="TextColor" Value="#1A1C2E" />
+    </Style>
+
+    <Style x:Key="MfButtonSoft" TargetType="Button" BasedOn="{StaticResource MfButtonPrimary}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource MfBrandSoftLight}, Dark={StaticResource MfBrandSoftDark}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MfBrandInkLight}, Dark={StaticResource MfBrandInkDark}}" />
+    </Style>
+
+    <Style x:Key="MfButtonDanger" TargetType="Button" BasedOn="{StaticResource MfButtonPrimary}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource MfOverBgLight}, Dark={StaticResource MfOverBgDark}}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MfOverLight}, Dark={StaticResource MfOverDark}}" />
+    </Style>
+
+    <Style x:Key="MfBadgeOk" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource MfInBgLight}, Dark={StaticResource MfInBgDark}}" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 999" />
+        <Setter Property="Padding" Value="10,4" />
+    </Style>
+
+    <Style x:Key="MfBadgeStretch" TargetType="Border" BasedOn="{StaticResource MfBadgeOk}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource MfAmberBgLight}, Dark={StaticResource MfAmberBgDark}}" />
+    </Style>
+
+    <Style x:Key="MfBadgeOver" TargetType="Border" BasedOn="{StaticResource MfBadgeOk}">
+        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource MfOverBgLight}, Dark={StaticResource MfOverBgDark}}" />
+    </Style>
+
+</ResourceDictionary>
