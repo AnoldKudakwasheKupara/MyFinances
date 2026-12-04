@@ -2,18 +2,14 @@
 @model LoginModel
 
 @{
-    ViewData["Title"] = "Sign in";
+    ViewData["Title"] = "Sign in or create your account";
+    var email = Model.Input.Email;
 }
-
-<div class="auth-head">
-    <h1>Welcome back</h1>
-    <p>Sign in to see where your money stands.</p>
-</div>
 
 @if (Request.Query["timedOut"] == "1")
 {
     <div class="alert alert-info" role="status">
-        <i class="bi bi-hourglass-bottom" aria-hidden="true"></i>
+        <i class="bi bi-hourglass-split" aria-hidden="true"></i>
         You were signed out after @MyFinances.Services.SessionTimeout.Idle.TotalMinutes minutes without activity. Sign in
         again to carry on where you left off.
     </div>
@@ -27,103 +23,166 @@
     </div>
 }
 
-<form id="account" method="post">
-
-    <div asp-validation-summary="ModelOnly"
-         class="alert alert-danger"
-         role="alert"
-         data-valmsg-summary="true"></div>
-
-    <div class="mb-3">
-
-        <label asp-for="Input.Email" class="form-label">
-            Email
-        </label>
-
-        <span class="field-icon">
-
-            <i class="bi bi-envelope" aria-hidden="true"></i>
-
-            <input asp-for="Input.Email"
-                   class="form-control"
-                   autocomplete="username"
-                   aria-required="true"
-                   placeholder="you@example.com" />
-
-        </span>
-
-        <span asp-validation-for="Input.Email"
-              class="text-danger"></span>
-
-    </div>
-
-    <div class="mb-3">
-
-        <label asp-for="Input.Password" class="form-label">
-            Password
-        </label>
-
-        <span class="field-icon has-toggle">
-
-            <i class="bi bi-lock" aria-hidden="true"></i>
-
-            <input asp-for="Input.Password"
-                   class="form-control"
-                   autocomplete="current-password"
-                   aria-required="true"
-                   placeholder="Enter your password" />
-
-            <button type="button"
-                    class="field-reveal"
-                    data-reveal="Input_Password"
-                    aria-controls="Input_Password"
-                    aria-pressed="false"
-                    aria-label="Show password">
-                <i class="bi bi-eye-slash" aria-hidden="true"></i>
-            </button>
-
-        </span>
-
-        <span asp-validation-for="Input.Password"
-              class="text-danger"></span>
-
-    </div>
-
-    <div class="d-flex align-items-center justify-content-between mb-4">
-
-        <div class="form-check mb-0">
-
-            <input class="form-check-input" asp-for="Input.RememberMe" />
-
-            <label asp-for="Input.RememberMe" class="form-check-label">
-                @Html.DisplayNameFor(m => m.Input.RememberMe)
-            </label>
-
+@switch (Model.Step)
+{
+    case DoorStep.Password:
+        <div class="auth-head">
+            <h1>Welcome back</h1>
+            <p>Enter your password to sign in.</p>
         </div>
 
-        <a id="forgot-password"
-           class="auth-minor"
-           asp-page="./ForgotPassword">
-            Forgot password?
-        </a>
+        <div class="auth-who">
+            <span class="auth-who-mail"><i class="bi bi-envelope" aria-hidden="true"></i> @email</span>
+            <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Not you?</a>
+        </div>
 
-    </div>
+        <form id="account" method="post" asp-route-returnUrl="@Model.ReturnUrl">
 
-    <button id="login-submit"
-            type="submit"
-            class="btn btn-primary w-100 justify-content-center">
-        Sign in securely
-        <i class="bi bi-arrow-right" aria-hidden="true"></i>
-    </button>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" data-valmsg-summary="true"></div>
 
-</form>
+            <input type="hidden" asp-for="Input.Email" />
 
-<partial name="_ExternalLoginButtons" model="(Model.ExternalLogins ?? [], Model.ReturnUrl)" />
+            <div class="mb-3">
+                <label asp-for="Input.Password" class="form-label">Password</label>
+                <span class="field-icon has-toggle">
+                    <i class="bi bi-lock" aria-hidden="true"></i>
+                    <input asp-for="Input.Password"
+                           class="form-control"
+                           autocomplete="current-password"
+                           aria-required="true"
+                           autofocus
+                           placeholder="Enter your password" />
+                    <button type="button"
+                            class="field-reveal"
+                            data-reveal="Input_Password"
+                            aria-controls="Input_Password"
+                            aria-pressed="false"
+                            aria-label="Show password">
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                    </button>
+                </span>
+                <span asp-validation-for="Input.Password" class="text-danger"></span>
+            </div>
 
-<p class="auth-switch">
-    New to MyFinances?
-    <a asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl">Create an account</a>
-</p>
+            <div class="d-flex align-items-center justify-content-between mb-4">
+                <div class="form-check mb-0">
+                    <input class="form-check-input" asp-for="Input.RememberMe" />
+                    <label asp-for="Input.RememberMe" class="form-check-label">
+                        @Html.DisplayNameFor(m => m.Input.RememberMe)
+                    </label>
+                </div>
+                <a id="forgot-password" class="auth-minor" asp-page="./ForgotPassword">Forgot password?</a>
+            </div>
+
+            <button id="login-submit" type="submit" class="btn btn-primary w-100 justify-content-center">
+                Sign in
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+
+        </form>
+        break;
+
+    case DoorStep.Create:
+        <div class="auth-head">
+            <h1>Create your account</h1>
+            <p>A private place for your accounts, spending and plans. It takes a minute.</p>
+        </div>
+
+        <div class="auth-who">
+            <span class="auth-who-mail"><i class="bi bi-envelope" aria-hidden="true"></i> @email</span>
+            <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Use another email</a>
+        </div>
+
+        <form method="post" asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl">
+
+            <input type="hidden" name="Input.Email" value="@email" />
+
+            <div class="mb-3">
+                <label for="Input_FullName" class="form-label">Your name</label>
+                <span class="field-icon">
+                    <i class="bi bi-person" aria-hidden="true"></i>
+                    <input id="Input_FullName" name="Input.FullName" class="form-control" autocomplete="name"
+                           aria-required="true" required maxlength="100" autofocus />
+                </span>
+            </div>
+
+            <div class="mb-3">
+                <label for="Input_ReportingCurrency" class="form-label">Main currency</label>
+                <select id="Input_ReportingCurrency" name="Input.ReportingCurrency" class="form-select">
+                    @foreach (var currency in Enum.GetValues<MyFinances.Entities.Currency>())
+                    {
+                        <option value="@currency" selected="@(currency == MyFinances.Entities.Currency.USD)">@currency: @MyFinances.Services.Money.Name(currency)</option>
+                    }
+                </select>
+                <div class="form-text">Totals and reports are shown in this currency. You can change it later.</div>
+            </div>
+
+            <div class="mb-4">
+                <label for="Input_Password" class="form-label">Password</label>
+                <span class="field-icon has-toggle">
+                    <i class="bi bi-lock" aria-hidden="true"></i>
+                    <input id="Input_Password" name="Input.Password" type="password" class="form-control"
+                           autocomplete="new-password" aria-required="true" required minlength="8" maxlength="100" />
+                    <button type="button"
+                            class="field-reveal"
+                            data-reveal="Input_Password"
+                            aria-controls="Input_Password"
+                            aria-pressed="false"
+                            aria-label="Show password">
+                        <i class="bi bi-eye-slash" aria-hidden="true"></i>
+                    </button>
+                </span>
+                <div class="form-text">At least 8 characters, with an upper-case letter, a lower-case letter and a number.</div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 justify-content-center">
+                Create my account
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+
+        </form>
+        break;
+
+    default:
+        <div class="auth-head">
+            <h1>Sign in or create your account</h1>
+            <p>New or returning, it is the same door.</p>
+        </div>
+
+        <partial name="_ExternalLoginButtons" model="(Model.ExternalLogins ?? [], Model.ReturnUrl)" />
+
+        <form id="account" method="post" asp-page-handler="Continue" asp-route-returnUrl="@Model.ReturnUrl" novalidate>
+
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert" data-valmsg-summary="true"></div>
+
+            <div class="mb-3">
+                <label asp-for="Input.Email" class="form-label">Email</label>
+                <span class="field-icon">
+                    <i class="bi bi-envelope" aria-hidden="true"></i>
+                    <input asp-for="Input.Email"
+                           class="form-control"
+                           type="email"
+                           autocomplete="username"
+                           aria-required="true"
+                           autofocus
+                           placeholder="you@example.com" />
+                </span>
+                <span asp-validation-for="Input.Email" class="text-danger"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100 justify-content-center">
+                Continue
+                <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+
+        </form>
+
+        <p class="auth-fine">
+            By continuing you agree to how we look after your data. Read the
+            <a asp-area="" asp-controller="Home" asp-action="Privacy">privacy notice</a>.
+        </p>
+        break;
+}
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

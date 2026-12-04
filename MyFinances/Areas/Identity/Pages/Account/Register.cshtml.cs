@@ -68,11 +68,6 @@ public class RegisterModel : PageModel
         [StringLength(100, MinimumLength = 8, ErrorMessage = "Use at least 8 characters.")]
         [DataType(DataType.Password)]
         public string Password { get; set; } = string.Empty;
-
-        [DataType(DataType.Password)]
-        [Display(Name = "Confirm password")]
-        [Compare(nameof(Password), ErrorMessage = "The two passwords do not match.")]
-        public string ConfirmPassword { get; set; } = string.Empty;
     }
 
     public async Task<IActionResult> OnGetAsync(string? returnUrl = null)
