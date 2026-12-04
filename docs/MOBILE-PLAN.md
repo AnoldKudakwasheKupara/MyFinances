@@ -94,6 +94,16 @@ page points the app elsewhere.
 - **First-run guide** for someone with no accounts: currency, first account, optional budget.
 - **Accessibility**: 48 dp touch targets, darker grey text, descriptions on icon-only buttons.
 
+## Updates that install themselves (version 1.9)
+
+The app installs its updates through Android's package installer. The
+first time, Android asks once to let MyFinances install apps, and once
+more to confirm. After that, on Android 12 and later (with
+`UPDATE_PACKAGES_WITHOUT_USER_ACTION`), each new version goes in by
+itself when the person leaves the app; the next opening is the new
+version. Releasing is `scripts/release-apk.ps1`, commit and push: Render
+serves the new APK and every phone picks it up.
+
 ## Phases
 
 Each phase ends with something that runs and is tested.
