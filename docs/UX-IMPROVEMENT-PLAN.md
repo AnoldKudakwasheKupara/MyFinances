@@ -12,13 +12,15 @@ Status: in progress on branch `ui-revamp`. The web is being built first; the pho
 | UX-2a Account and sign in (web screens) | Partly done | One door (email first, then password or create), Google first when configured, other providers as outline pills, show/hide eye, no confirm box, left panel as in W1 | Leaked-password check and the 10-character rule, emailed sign-in code, Google linking with a code, email confirmation no longer blocking, devices list, new-device alerts, lockout wording, error banners with an icon, the other Identity pages (forgot, reset, two-step) still use the old forms |
 | UX-2b Security settings | Not started | | |
 | UX-3 Onboarding | Not started | | |
-| UX-2 Shell and navigation (web) | Built, not fully checked | Light sidebar with the copper New entry button, Home, Activity, Plan, People, then Accounts, Bills, Reports, Settings; top line with search and the avatar menu; selector pill for Plan (Month, Save, Invest) and People (Payers and payees, Debts and loans); icon rail under 1024 px; bottom bar with a docked "+" under 600 px; keyboard shortcuts (N, /, G then H, A, P or L, ?) | Wide layout checked in a browser; the icon rail and the phone bar were not seen on a real viewport; cycle selector and hide-amounts eye not built (they need the monthly plan); New entry opens the full form, not a dialog; search covers entries only; Plan and People hold the older pages, not the rebuilt Plan and People screens |
+| UX-2 Shell and navigation (web) | Built, not fully checked | Light sidebar with the copper New entry button, Home, Activity, Plan, People, then Accounts, Bills, Reports, Settings; top line with search and the avatar menu; selector pill for Plan (Month, Save, Invest) and People (Payers and payees, Debts and loans); icon rail under 1024 px; bottom bar with a docked "+" under 600 px; keyboard shortcuts (N, /, G then H, A, P or L, ?) | Wide layout checked in a browser; the icon rail and the phone bar were not seen on a real viewport; cycle selector and hide-amounts eye not built (the monthly plan they need now exists, see the handover); New entry opens the full form, not a dialog; search covers entries only; Plan now opens on Month (the monthly plan, built in feature Phase 2) and People has a Household tab (Phase 1), but those new pages, and the "This cycle" card on Home, were built on master by the app work and have not been checked against the style guide; the Save and Invest tabs and the rest of People still hold the older pages |
 | UX-4 to UX-8 | Not started | | |
 | UX-9 Web | Started | The shell above | Tables with bulk actions, master and detail, dialogs, print and export, web onboarding split view |
 
 ### Handover: where we stopped and how to continue
 
-**Release state.** Everything above for the web was merged to `master` on 4 December 2026 (fast-forward, `6b84616`) so colleagues could see the new UI. Render redeploys on every push to `master`. Work continues on the branch `ui-revamp`, which currently equals `master`. Nothing in this release changed the database, the API or the shared Contracts; the only backend changes are in `Areas/Identity/Pages/Account/Login.cshtml.cs` and `Register.cshtml.cs`.
+**Release state.** Everything above for the web was merged to `master` on 4 December 2026 (fast-forward, `6b84616`) so colleagues could see the new UI. Render redeploys on every push to `master`. Work continues on the branch `ui-revamp`. Nothing in that release changed the database, the API or the shared Contracts; the only backend changes were in `Areas/Identity/Pages/Account/Login.cshtml.cs` and `Register.cshtml.cs`.
+
+**Merged back from master (4 December 2026).** After our release, the app work landed three commits on `master`: App 2.1 (household members and the "spent by" chip, habit categories with limits, reports by member and habit spending), a merge of our web design into it, and App 2.2 (the monthly plan: `Plans`, `PlanIncomes`, `PlanLines` and `PlanAdjustments` tables from the `MonthlyPlan` migration, the Plan > Month screens, the plan editor, a "This cycle" card on Home, `api/v1/plans`, a plan-vs-actual report, and a first plan built from existing budgets). `ui-revamp` now includes all of it (merge `1a018df`, no conflicts, 176 tests pass). Those commits changed the database and the API, so unlike our own release they are not UI-only. Anold had already added Month and Household to the selector pills in `_SectionTabs.cshtml` and the sidebar.
 
 **To check on the live site (not seen in a browser yet):** the create-account step of the one-door page; the PDF report download; the icon rail (600 to 1023 px) and the phone bottom bar (under 600 px); the dark theme across pages; Google sign in (only appears when the keys are set on Render). Report anything off and fix it on `ui-revamp` first.
 
@@ -28,7 +30,7 @@ Status: in progress on branch `ui-revamp`. The web is being built first; the pho
 - No `Co-Authored-By` or "Generated with" lines in commits or pull requests.
 - Every new page, component, chart and icon comes from the style direction and the tokens; add to the style direction first if something is missing.
 - Work on `ui-revamp`; merging to `master` deploys, so merge only when asked.
-- Before merging: run `dotnet test MyFinances.Tests/MyFinances.Tests.csproj` (129 tests passed at the last merge), and search C# files as well as views for anything before deleting a file (the Montserrat TTFs were removed by mistake once and restored).
+- Before merging: run `dotnet test MyFinances.Tests/MyFinances.Tests.csproj` (176 tests passed after merging master on 4 December 2026), and search C# files as well as views for anything before deleting a file (the Montserrat TTFs were removed by mistake once and restored).
 
 **Local setup.** Local PostgreSQL database `myfinances` (user `postgres`); the connection string and a test account (`test.local@example.com`, password under `TestAccount:Password`) are in user secrets: `dotnet user-secrets list --project MyFinances`. Run the site with `dotnet run --project MyFinances --launch-profile http` (http://localhost:5180) or F5 in Visual Studio (open `MyFinances.slnx`). A Razor view only changes after a rebuild.
 
@@ -36,13 +38,13 @@ Status: in progress on branch `ui-revamp`. The web is being built first; the pho
 
 **Suggested next steps, in order**
 1. Fix whatever the live check turns up.
-2. Rebuild Home against the web example in the style guide. The hero card needs the monthly plan, so build an interim version on budgets and goals first (UX-4).
+2. Rebuild Home against the web example in the style guide. The monthly plan now exists, so the hero card can use the real plan (the "This cycle" card on Home is the starting point) instead of an interim version on budgets; also build the cycle selector and the hide-amounts eye (UX-4, UX-2).
 3. The remaining backend side of sign in (UX-2a): leaked-password check and 10-character rule, emailed sign-in code, Google linking with a code, email confirmation not blocking, devices list. This touches the database and production sign in, so it needs its own testing.
-4. Feature plan Phase 2, the monthly plan (new tables and migrations; migrations run on production at startup, so keep every change additive and keep older phone app versions working).
+4. Restyle the monthly plan screens (Plan > Month, the plan editor) and the Household page against the style guide. The feature work is done (feature plan Phase 2, built on `master`); what is left is the look. Migrations run on production at startup, so keep every change additive and keep older phone app versions working.
 5. The phone app: tokens XAML, fonts, `Icon` component, then the docked-"+" tab bar spike (UX-1 phone, UX-2).
 6. Rebuild the other pages one at a time against the guide: Activity, forms and dialogs (UX-6), then tables with bulk actions and master and detail (UX-9).
 
-Differences from this plan that are deliberate for now: Plan opens on Budgets and People on Payers and payees, because the month plan and the people ledger do not exist yet; the avatar menu also holds Notifications and the shortcuts list.
+Differences from this plan that are deliberate for now: Plan opens on Month (the monthly plan) but Budgets remain as "Budget history", and People opens on Payers and payees because the people ledger does not exist yet; the avatar menu also holds Notifications and the shortcuts list.
 Companion documents:
 - The single style reference: [`style-direction/MyFinances-Style-Direction.html`](style-direction/MyFinances-Style-Direction.html). One file with the rules, foundations, components, screens and flows, example screens (including sign in, account creation and optional two-step sign-in), the chart catalogue and report pages. Open it in a browser; the Dark button flips the theme and the Contents button hides the sidebar.
 - Features this UI carries: [`IMPROVEMENT-PLAN.md`](IMPROVEMENT-PLAN.md).
@@ -505,7 +507,7 @@ password.
 - **Plan:** the top four lines by risk, as plan lines with bars.
 - **Recent:** five entries, "See all" to Activity.
 - Removed from Home: the spending doughnut (to Activity > Insights), the goals list (Plan > Save), the bills list (merged into attention and a "Coming up" row).
-- Until the monthly plan exists (it ships in a later phase of the feature plan), Home uses budgets and income to compute an interim "left to spend".
+- The monthly plan now exists (feature Phase 2), so "left to spend" and the hero card come from the plan for the current cycle; the interim budget-based calculation is no longer needed.
 
 ### 8.2 Quick add
 Keep what works (number pad, tiles, offline queue). Change:
@@ -702,7 +704,7 @@ Counts and timings only; never amounts or names.
 |---|---|
 | **Docked centre button** | Not built into Shell tabs; spike first and wrap in one component (6.5). |
 | **Tabular figures** | MAUI may not align digits; fall back to right-aligned, fixed decimals (5.2). |
-| **Feature plan dependency** | Home's "left to spend" and Plan need the monthly plan; ship interim versions from budgets so UX is not blocked. |
+| **Feature plan dependency** | Home's "left to spend" and Plan need the monthly plan. It is now built (feature Phase 2), so no interim version from budgets is needed. |
 | **Existing users** | Changing navigation surprises people; include a one-time "what moved" sheet and keep old page names as menu labels for a few releases. |
 | **Onboarding length** | Resist adding questions; every extra field lowers completion. Move optional items to Home cards. |
 | **Import quality** | Always review before saving; never import automatically. |
