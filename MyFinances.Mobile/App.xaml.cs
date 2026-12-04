@@ -59,6 +59,9 @@ public partial class App : Application
 	{
 		base.OnSleep();
 		AppLock.WentToBackground();
+
+		// Away from the app is the moment to update it, quietly where Android allows.
+		_ = _services.GetRequiredService<Updater>().InstallQuietlyAsync();
 	}
 
 	protected override void OnResume()

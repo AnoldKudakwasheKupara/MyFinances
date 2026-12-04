@@ -6,9 +6,10 @@ namespace MyFinances.Mobile.Services;
 /// The app keeps itself up to date, as Fiscal Star does: when it opens
 /// (and at most every six hours after) it asks the website for a newer
 /// version, downloads it in the background and checks its fingerprint.
-/// Android then needs one tap on Install, since only the Play Store may
-/// install without asking; the dashboard and Settings show that tap as
-/// soon as the download is ready.
+/// The app installs it itself. The first time, Android asks once (the
+/// dashboard and Settings show the Install tap); after that, on Android
+/// 12 and later, it goes in quietly as soon as the person leaves the
+/// app, and the next opening is the new version.
 /// </summary>
 public sealed class Updater(Session session)
 {
@@ -70,13 +71,40 @@ public sealed class Updater(Session session)
 		}
 	}
 
-	/// <summary>Hands the downloaded update to Android's installer, which asks the person to tap Install.</summary>
-	public async Task InstallAsync()
+	/// <summary>Installs the downloaded update now; Android asks first unless it lets the app update quietly.</summary>
+	public Task InstallAsync()
 	{
 		if (Ready is not { } update || !System.IO.File.Exists(File(update)))
-			return;
+			return Task.CompletedTask;
 
-		await Launcher.Default.OpenAsync(new OpenFileRequest("Update MyFinances",
-			new ReadOnlyFile(File(update), "application/vnd.android.package-archive")));
+		var apk = File(update);
+
+		if (SelfInstaller.HasFailed)
+			return OpenInstallScreenAsync(apk);
+
+		return Task.Run(async () =>
+		{
+			try
+			{
+				SelfInstaller.Install(apk);
+			}
+			catch (Exception)
+			{
+				Preferences.Set(SelfInstaller.FailedKey, true);
+				await OpenInstallScreenAsync(apk);
+			}
+		});
 	}
+
+	/// <summary>The safety net: Android's own Install screen, as before 1.5.</summary>
+	private static Task OpenInstallScreenAsync(string apk) =>
+		MainThread.InvokeOnMainThreadAsync(() => Launcher.Default.OpenAsync(new OpenFileRequest("Update MyFinances",
+			new ReadOnlyFile(apk, "application/vnd.android.package-archive"))));
+
+	/// <summary>
+	/// On leaving the app: puts a waiting update in without asking, when
+	/// Android allows it. Otherwise the Install tap stays for later.
+	/// </summary>
+	public Task InstallQuietlyAsync() =>
+		Ready != null && SelfInstaller.CanUpdateQuietly && !SelfInstaller.HasFailed ? InstallAsync() : Task.CompletedTask;
 }
