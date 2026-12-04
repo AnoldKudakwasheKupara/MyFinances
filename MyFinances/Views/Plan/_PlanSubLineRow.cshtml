@@ -1,0 +1,39 @@
+@model (string Index, PlanLineForm Line, string ParentKey, PlanFormViewModel Form)
+@using MyFinances.Contracts
+@{
+    var i = Model.Index;
+    var l = Model.Line;
+    var f = Model.Form;
+    string Inv(decimal? v) => v?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+}
+
+<div class="row g-2 align-items-end ps-3 border-start" data-row data-subline>
+    <input type="hidden" name="Lines[@i].ParentKey" value="@Model.ParentKey" data-parent-key />
+    <input type="hidden" name="Lines[@i].Mode" value="@PlanLineMode.Fixed" />
+    <div class="col-md-3">
+        <label class="form-label small" for="s-name-@i">Sub-line</label>
+        <input class="form-control" id="s-name-@i" name="Lines[@i].Name" value="@l.Name" maxlength="@Plans.MaxName" placeholder="e.g. Church" />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label small" for="s-what-@i">Category</label>
+        <select class="form-select" id="s-what-@i" name="Lines[@i].Target">
+            <option value="" selected="@(string.IsNullOrEmpty(l.Target))">None: use the payee</option>
+            @foreach (var c in f.Categories)
+            {
+                var v = $"c:{c.Id}";
+                <option value="@v" selected="@(l.Target == v)">@c.Name@(c.IsActive ? "" : " (inactive)")</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label small" for="s-payee-@i">Or a payee</label>
+        <input class="form-control" id="s-payee-@i" name="Lines[@i].Counterparty" value="@l.Counterparty" list="plan-payers" placeholder="e.g. a relative" />
+    </div>
+    <div class="col-8 col-md-2">
+        <label class="form-label small" for="s-value-@i">Share (optional)</label>
+        <input class="form-control num" id="s-value-@i" name="Lines[@i].Value" type="number" step="0.01" min="0" value="@Inv(l.Value)" />
+    </div>
+    <div class="col-4 col-md-1 d-flex justify-content-end">
+        <button type="button" class="btn btn-sm btn-light mb-1" data-remove aria-label="Remove this sub-line"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+    </div>
+</div>

@@ -350,6 +350,54 @@ namespace MyFinances.Migrations
                     b.ToTable("ApiRequests");
                 });
 
+            modelBuilder.Entity("MyFinances.Entities.Arrangement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CounterpartyId");
+
+                    b.HasIndex("UserId", "CounterpartyId")
+                        .IsUnique();
+
+                    b.ToTable("Arrangements");
+                });
+
             modelBuilder.Entity("MyFinances.Entities.Bill", b =>
                 {
                     b.Property<int>("Id")
@@ -1127,6 +1175,9 @@ namespace MyFinances.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<int?>("CounterpartyId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1149,6 +1200,9 @@ namespace MyFinances.Migrations
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("integer");
 
                     b.Property<int>("PlanId")
                         .HasColumnType("integer");
@@ -1176,7 +1230,11 @@ namespace MyFinances.Migrations
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("CounterpartyId");
+
                     b.HasIndex("MemberId");
+
+                    b.HasIndex("ParentId");
 
                     b.HasIndex("PlanId");
 
@@ -1302,6 +1360,9 @@ namespace MyFinances.Migrations
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<bool?>("OutsideArrangement")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("ReceiptContentType")
                         .HasMaxLength(100)
@@ -1517,6 +1578,23 @@ namespace MyFinances.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.Arrangement", b =>
+                {
+                    b.HasOne("MyFinances.Entities.Counterparty", "Counterparty")
+                        .WithMany()
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MyFinances.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Counterparty");
                 });
 
             modelBuilder.Entity("MyFinances.Entities.Bill", b =>
@@ -1764,10 +1842,20 @@ namespace MyFinances.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("MyFinances.Entities.Counterparty", "Counterparty")
+                        .WithMany()
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("MyFinances.Entities.HouseholdMember", "Member")
                         .WithMany()
                         .HasForeignKey("MemberId")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("MyFinances.Entities.PlanLine", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("MyFinances.Entities.Plan", "Plan")
                         .WithMany("Lines")
@@ -1788,7 +1876,11 @@ namespace MyFinances.Migrations
 
                     b.Navigation("Category");
 
+                    b.Navigation("Counterparty");
+
                     b.Navigation("Member");
+
+                    b.Navigation("Parent");
 
                     b.Navigation("Plan");
 

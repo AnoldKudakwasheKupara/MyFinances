@@ -120,6 +120,20 @@ namespace MyFinances.Entities
         /// <summary>The "may stretch to" limit: above the plan but within this is a stretch, not over.</summary>
         public decimal? Ceiling { get; set; }
 
+        /// <summary>
+        /// For a sub-line: the line it sits under (one level only). Its
+        /// spending counts on the parent too, and only the parent's amount
+        /// counts in the planned saving.
+        /// </summary>
+        public int? ParentId { get; set; }
+
+        public PlanLine? Parent { get; set; }
+
+        /// <summary>For a sub-line: the payee whose spending it takes, whatever the category.</summary>
+        public int? CounterpartyId { get; set; }
+
+        public Counterparty? Counterparty { get; set; }
+
         public string? Notes { get; set; }
 
         public int SortOrder { get; set; }
@@ -131,8 +145,9 @@ namespace MyFinances.Entities
 
     /// <summary>
     /// A move between lines for one cycle only, with the plan itself left
-    /// as it was (rebalancing). The table is made now and filled from
-    /// the rebalancing step that comes later.
+    /// as it was (rebalancing). An empty FromLineId takes the money from
+    /// saving; an empty ToLineId puts it back into saving. Saving the plan
+    /// again from the same cycle carries the move to the same lines.
     /// </summary>
     public class PlanAdjustment : IUserOwned
     {

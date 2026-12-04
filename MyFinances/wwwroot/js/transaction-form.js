@@ -89,6 +89,52 @@
         });
     }
 
+    // A payee with a standing arrangement: offer "Outside the usual
+    // arrangement" when this payment goes beyond what is left of it (or
+    // when it is in another currency, which the form cannot compare).
+    var arrangement = form.querySelector("[data-arrangement]");
+    var arrangements = {};
+    if (arrangement) {
+        try { arrangements = JSON.parse(arrangement.getAttribute("data-arrangements") || "{}"); } catch (e) { arrangements = {}; }
+    }
+
+    function normalise(name) {
+        return (name || "").replace(/\s+/g, " ").trim().toUpperCase();
+    }
+
+    function money(value, currency) {
+        return currency + " " + Number(value).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function checkArrangement() {
+        if (!arrangement) {
+            return;
+        }
+
+        var box = arrangement.querySelector("input[type=checkbox]");
+        var note = arrangement.querySelector("[data-arrangement-note]");
+        var payee = form.querySelector("#Counterparty");
+        var amount = parseFloat((form.querySelector("#Amount") || {}).value);
+        var hint = arrangements[normalise(payee && payee.value)];
+        var currency = currencyOf(from);
+        var show = false;
+
+        if (currentType() === "Expense" && hint) {
+            var beyond = !isNaN(amount) && currency === hint.Currency && amount > hint.Left;
+            show = beyond || currency !== hint.Currency || arrangement.getAttribute("data-editing") === "true" || (box && box.checked);
+            note.textContent = hint.Name + ": " + hint.Summary + ". " +
+                (hint.Currency === currency || !currency
+                    ? money(hint.Left, hint.Currency) + " left inside it for " + hint.Period + "."
+                    : "") +
+                " Tick if this is a request beyond the usual; the year then shows the real total.";
+        }
+
+        arrangement.hidden = !show;
+    }
+
     form.addEventListener("change", update);
+    form.addEventListener("change", checkArrangement);
+    form.addEventListener("input", checkArrangement);
     update();
+    checkArrangement();
 })();

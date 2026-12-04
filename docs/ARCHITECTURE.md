@@ -73,14 +73,15 @@ Enums are stored as text so the database stays readable.
 | `Accounts` | `Name`, `Type`, `Currency`, `OpeningBalance`, `OpeningDate`, `Description`, `IsArchived` | balance is never stored |
 | `Categories` | `Name`, `Kind` (Income/Expense), `Icon`, `IsActive`, `Group` (expense only; empty = guessed from the name), `IsHabit`, `MonthlyLimit` (expense only; reporting currency) | defaults seeded per user at sign-up; unique (`UserId`, `Kind`, `Name`) |
 | `ExchangeRates` | `FromCurrency`, `ToCurrency`, `Rate`, `EffectiveDate` | entered by hand; unique per pair and day |
-| `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `CounterpartyId`, `SpenderId` (expenses only), `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
+| `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `CounterpartyId`, `SpenderId` (expenses only), `OutsideArrangement` (expenses to someone with a standing arrangement; empty = worked out), `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
 | `Counterparties` | `Name`, `NormalizedName`, `Kind` (Person/Employer/Organisation/Merchant), `Relationship`, `Notes`, `IsActive` | payers and payees; unique (`UserId`, `NormalizedName`) — spacing and case ignored |
 | `HouseholdMembers` | `Name`, `Role` (AccountHolder/Partner/Child/Other), `IsActive`, `CreatedAt`, `UpdatedAt` | who spent it; one account holder per user (unique filtered index), made on sign-up, on first use, or by the migration for existing users |
 | `Budgets` | `Name`, `CategoryId`, `Period`, `Amount`, `Currency`, `StartDate`, `EndDate` | kept as "Budget history"; the plan replaces them |
 | `Plans` | `Name`, `EffectiveFrom`, `PayDay` (1–28, default 1), `Currency`, `Notes`, `CreatedAt`, `UpdatedAt` | one row per version; unique (`UserId`, `EffectiveFrom`); a version runs until the next one starts |
 | `PlanIncomes` | `PlanId`, `CounterpartyId` (the payer), `ExpectedAmount`, `Currency`, `Frequency`, `IsGuaranteed`, `SortOrder` | cascades from the plan; a payer used here cannot be deleted, and a merge moves it |
-| `PlanLines` | `PlanId`, `Name`, `CategoryId` or `Group`, `MemberId`, `Mode` (Fixed/PercentOfIncome), `Value`, `PlanIncomeId` (the income a percent is of; empty = all income counted on), `Behaviour` (Fixed/Variable/Lumpy), `Rollover`, `Ceiling`, `Notes`, `SortOrder` | cascades from the plan; a category or member used here cannot be deleted |
-| `PlanAdjustments` | `PlanId`, `CycleStart`, `FromLineId`, `ToLineId`, `Amount`, `Notes`, `CreatedAt` | made now and left empty, for moving money between lines (improvement plan, Phase 3) |
+| `PlanLines` | `PlanId`, `ParentId` (a sub-line's line; one level deep), `CounterpartyId` (sub-lines only), `Name`, `CategoryId` or `Group`, `MemberId`, `Mode` (Fixed/PercentOfIncome), `Value`, `PlanIncomeId` (the income a percent is of; empty = all income counted on), `Behaviour` (Fixed/Variable/Lumpy), `Rollover`, `Ceiling`, `Notes`, `SortOrder` | cascades from the plan, sub-lines from their line; a category, member or payee used here cannot be deleted |
+| `PlanAdjustments` | `PlanId`, `CycleStart`, `FromLineId`, `ToLineId`, `Amount`, `Notes`, `CreatedAt` | a move of money between lines for one cycle; an empty line is saving. The plan itself never changes |
+| `Arrangements` | `CounterpartyId`, `Amount`, `Currency`, `Frequency` (Monthly/PerTerm/Yearly/CaseByCase), `Note`, `CreatedAt`, `UpdatedAt` | a standing arrangement with a payee; unique (`UserId`, `CounterpartyId`), cascades from the payee; a merge moves it |
 | `SavingsGoals` | `Name`, `Description`, `TargetAmount`, `Currency`, `TargetDate`, `AccountId`, `Status` | |
 | `GoalContributions` | `GoalId`, `Date`, `Amount` (negative = withdrawal), `TransactionId` | |
 | `Debts` | `Direction` (IOwe/OwedToMe), `Description`, `Counterparty`, `CounterpartyId`, `Type`, `OriginalAmount`, `Currency`, `StartDate`, `DueDate`, `InterestRate`, `RepaymentFrequency`, `RepaymentAmount`, `Notes`, `Status` | outstanding balance is calculated |
@@ -231,6 +232,48 @@ and the plan-vs-actual report.
   ÷ 3 and yearly ones ÷ 12 with a note, all "varies", converted to the
   main currency at today's rate. The plan screen offers the same for
   anyone whose plan the migration did not make.
+- *Allowances and their cost.* A line with a ceiling is an allowance: it
+  "may stretch to" the ceiling, and spending up to it is a stretch, never
+  "over". A stretch or an over line shows what it costs: how much it
+  lowers this cycle's saving (the larger of the projection and spending,
+  less the line's amount). From a projection it is labelled an estimate.
+- *Sub-lines.* A line can have up to twelve sub-lines, one level deep,
+  each for one category or one payee and a fixed share (0 = none of its
+  own); their shares may not add up to more than a fixed line's amount.
+  A line of sub-lines only may have just a name. Sub-lines match before
+  every other line (a payee first, then a category); their spending
+  counts on their line, and saving counts the line only.
+- *Moves.* "Move X from A to B" writes a `PlanAdjustment` for the
+  running cycle only: the plan is unchanged and the month shows both
+  ("300 (+50 moved from Transport)"). A line can give at most what it has
+  left; sub-lines cannot move money. A move from saving is refused until
+  confirmed, with the saving before and after; a move to saving is
+  allowed. A move can be undone until its cycle ends. Saving short of the
+  target is measured against planned saving plus moves. Saving a plan
+  from this cycle keeps the cycle's moves on the same lines (matched by
+  line key); a move whose line is gone is dropped. The month view
+  suggests up to three moves from lines heading under to lines heading
+  over, or from saving when nothing else covers it.
+
+**Standing arrangements.** `ArrangementService` with the rules in
+`ArrangementMath`. A payee can have one: an amount, a currency, how often
+and a short note. Periods: monthly follows the plan's pay cycle (the
+calendar month with no plan), a term is a third of the year (January to
+April, May to August, September to December), yearly is the calendar
+year. Payments to them count inside the arrangement in date order until
+the period's agreed amount is used; the rest is "outside the
+arrangement". Case by case has no period total: each payment counts
+inside up to the agreed amount. An expense marked "Outside the usual
+arrangement" counts outside in full; the mark only applies while the
+payee has an arrangement (it is cleared otherwise), and an edit that
+leaves it out keeps it. Payments in another currency are converted at
+their own date's rate; those with no rate are counted and left out.
+Arrangements are not dated, so a change applies to the past figures too.
+The payer's page and the month view (under the line their payments count
+on) show paid so far against agreed. The "Family support and giving"
+report lists, per person and calendar month, what went inside and
+outside: everyone with an arrangement, plus spending in the Family
+support and Giving groups (with no arrangement, all of it is outside).
 
 **Savings goals.** Saved = sum of contributions minus withdrawals. A
 contribution is never income. If the money moves between accounts (from

@@ -22,6 +22,7 @@ namespace MyFinances.Services.Reporting
             new("income-by-source", "Income by source", "person-down", "Who your money came from: employers, clients, family."),
             new("spending-by-recipient", "Spending by recipient", "shop", "Who your money went to: shops, family, church, landlords."),
             new("spending-by-member", "Spending by member", "people", "What each person in the household spent, the account holder included, by group."),
+            new("family-support-and-giving", "Family support and giving", "gift", "Per person and month: what went inside their standing arrangement, outside it, and in all."),
             new("habit-spending", "Habit spending", "cup-hot", "Each habit category month by month, against its limit."),
             new("account-balances", "Account balances", "bank", "What each account held on a day, in its own currency and yours.", UsesRange: false),
             new("cash-flow", "Monthly cash flow", "water", "Everything that moved in and out of your accounts, including debt principal."),
@@ -43,6 +44,7 @@ namespace MyFinances.Services.Reporting
         private readonly UserPreferences _preferences;
         private readonly HabitService _habits;
         private readonly PlanService _plans;
+        private readonly ArrangementService _arrangements;
 
         public ReportService(
             ApplicationDbContext context,
@@ -55,9 +57,11 @@ namespace MyFinances.Services.Reporting
             NetWorthService netWorth,
             UserPreferences preferences,
             HabitService habits,
-            PlanService plans)
+            PlanService plans,
+            ArrangementService arrangements)
         {
             _plans = plans;
+            _arrangements = arrangements;
             _habits = habits;
             _context = context;
             _analytics = analytics;
@@ -131,6 +135,7 @@ namespace MyFinances.Services.Reporting
                 case "income-by-source": await ByPartyAsync(report, TransactionType.Income); break;
                 case "spending-by-recipient": await ByPartyAsync(report, TransactionType.Expense); break;
                 case "spending-by-member": await ByMemberAsync(report); break;
+                case "family-support-and-giving": await GivingAsync(report); break;
                 case "habit-spending": await HabitsAsync(report); break;
                 case "account-balances": await BalancesAsync(report); break;
                 case "cash-flow": await CashFlowAsync(report); break;
@@ -378,6 +383,55 @@ namespace MyFinances.Services.Reporting
                 report.Notes.Add("Money lent or repaid on a debt is not spending; see the debt summary.");
 
             NoteUnconverted(report, flows.Unconverted);
+        }
+
+        /// <summary>
+        /// Family support and giving: per person and month, what went
+        /// inside their standing arrangement and outside it. Everyone with
+        /// an arrangement is here, and anyone paid from the Giving or Family
+        /// support groups; the total matches those entries in the ledger.
+        /// </summary>
+        private async Task GivingAsync(Report report)
+        {
+            var (rows, unconverted) = await _arrangements.GivingAsync(report.Range);
+            var c = report.Currency;
+
+            report.Columns.AddRange([new("Person"), new("Month"), new("Arrangement"), new($"Inside it ({c})", true), new($"Outside it ({c})", true), new($"Total ({c})", true)]);
+
+            foreach (var r in rows)
+            {
+                report.Add(
+                    r.Person,
+                    r.Month.ToString("MMM yyyy"),
+                    r.Arrangement ?? "None",
+                    ReportCell.Money(r.Inside, c),
+                    ReportCell.Money(r.Outside, c),
+                    ReportCell.Money(r.Total, c));
+            }
+
+            report.Totals =
+            [
+                "Total",
+                "",
+                "",
+                ReportCell.Money(rows.Sum(r => r.Inside), c),
+                ReportCell.Money(rows.Sum(r => r.Outside), c),
+                ReportCell.Money(rows.Sum(r => r.Total), c)
+            ];
+
+            var people = rows
+                .GroupBy(r => r.Person)
+                .Select(g => new CategoryTotal(null, g.Key, "person", g.Sum(r => r.Total), 0))
+                .OrderByDescending(t => t.Amount)
+                .ToList();
+
+            if (people.Any(p => p.Amount > 0))
+                report.Chart = new ReportChart("share", Share(report, people));
+
+            report.Notes.Add("Payments beyond an arrangement in its period, and those marked \"outside the usual arrangement\", count outside it. " +
+                "With no arrangement, all of it counts outside one.");
+            report.Notes.Add("Amounts in another currency are counted against the arrangement at the rate of their own date.");
+            NoteUnconverted(report, unconverted);
         }
 
         /// <summary>

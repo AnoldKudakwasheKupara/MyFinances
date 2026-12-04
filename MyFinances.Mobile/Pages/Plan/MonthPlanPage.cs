@@ -242,20 +242,37 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 			? $"Heading for {M(projected)} (an estimate)"
 			: "Add income you can count on to see this";
 
+		if (saving.Moved != 0 && saving.Planned is { } plannedNow)
+			savingNote = $"{M(plannedNow + saving.Moved)} for this cycle after moves · " + savingNote;
+
 		_body.Children.Add(PlanParts.Pair(
 			PlanParts.Stat("Planned saving", saving.Planned is { } planned ? M(planned) : "Not known yet", savingNote,
 				saving.Planned < 0 ? Palette.Expense : null),
 			PlanParts.Stat("Income", M(m.Income.Received), $"{M(m.Income.StillExpected)} still expected")));
 
-		// The lines.
-		var rows = m.Lines.Select(l => (View)LineRow(l, c)).ToList();
+		// The lines, each with its sub-lines and the arrangements it holds.
+		var placed = (m.Arrangements ?? []).ToLookup(a => a.LineId);
+		var rows = m.Lines.Select(l => (View)LineRow(l, c, placed[l.LineId])).ToList();
 
 		if (m.NotInPlan is { } notIn && notIn.Spent > 0)
-			rows.Add(LineRow(notIn, c));
+			rows.Add(LineRow(notIn, c, []));
 
 		var lines = new VerticalStackLayout();
 		HoldingsParts.AddRows(lines, rows);
 		_body.Children.Add(HoldingsParts.Panel(Icons.ListCheck, "Lines", $"{M(m.Spent)} spent", lines));
+
+		// Moving money between lines, this cycle only.
+		if (m.IsCurrent || m.Moves is { Count: > 0 })
+			_body.Children.Add(MovesPanel(m));
+
+		var unplaced = placed[null].ToList();
+		if (unplaced.Count > 0)
+		{
+			var list = new VerticalStackLayout();
+			HoldingsParts.AddRows(list, unplaced.Select(a => (View)HoldingsParts.Row(
+				Parts.IconTile(Icons.Handshake, Palette.Bright, 34), a.Name, a.Text, null)));
+			_body.Children.Add(HoldingsParts.Panel(Icons.Handshake, "Standing arrangements", "On no line yet", list));
+		}
 
 		// Income by source, and extra.
 		var incomes = new VerticalStackLayout();
@@ -292,7 +309,7 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 		}
 	}
 
-	private static VerticalStackLayout LineRow(PlanMonthLine l, Currency c)
+	private static VerticalStackLayout LineRow(PlanMonthLine l, Currency c, IEnumerable<PlanMonthArrangement> arrangements)
 	{
 		string M(decimal v) => PlanParts.Format(v, c);
 
@@ -318,7 +335,9 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 				}.Column(1),
 				new Label
 				{
-					Text = isNotIn ? M(l.Spent) : l.Over > 0 ? $"{M(l.Over)} over" : $"{M(l.Left)} left",
+					Text = isNotIn ? M(l.Spent)
+						: l.Status == PlanLineStatus.Stretch ? $"{M(l.Over)} stretch"
+						: l.Over > 0 ? $"{M(l.Over)} over" : $"{M(l.Left)} left",
 					FontFamily = "MontserratBold",
 					FontSize = 14,
 					TextColor = l.Over > 0 && !isNotIn ? MonthPlanParts.Ink(tone) : Palette.Head,
@@ -347,9 +366,174 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 		if (l.Carried != 0)
 			stack.Children.Add(PlanParts.Muted($"Includes {M(l.Carried)} carried from last cycle"));
 
+		if (l.MovedNote != null)
+			stack.Children.Add(PlanParts.Muted($"{M(l.Planned)} planned ({l.MovedNote})"));
+
+		if (l.Ceiling is { } ceiling && ceiling > l.Amount)
+			stack.Children.Add(PlanParts.Muted($"Allowance: may stretch to {M(ceiling)}"));
+
+		if (l.Cost is { } cost)
+			stack.Children.Add(PlanParts.Muted(cost.Text));
+
+		foreach (var sub in l.SubLines ?? [])
+		{
+			var share = (sub.Planned > 0 ? $"{M(sub.Spent)} of {M(sub.Planned)}" : M(sub.Spent))
+				+ (sub.Over > 0 ? $" · {M(sub.Over)} above its share" : "");
+
+			stack.Children.Add(new Grid
+			{
+				Padding = new Thickness(12, 0, 0, 0),
+				ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+				ColumnSpacing = 8,
+				Children = { PlanParts.Muted(sub.Name), PlanParts.Muted(share).Column(1) }
+			});
+		}
+
+		foreach (var a in arrangements)
+			stack.Children.Add(PlanParts.Muted($"{a.Name}: {a.Text}"));
+
 		SemanticProperties.SetDescription(stack, $"{l.Name}: {M(l.Spent)} of {M(l.Amount)}. {Plans.Badge(l.Status, l.ProjectedStatus)}. {l.Hint}");
 
 		return stack;
+	}
+
+	/// <summary>Suggested moves, this cycle's moves with undo, and a move of the person's own.</summary>
+	private Border MovesPanel(PlanMonthResponse m)
+	{
+		string M(decimal v) => PlanParts.Format(v, m.Currency);
+		var body = new VerticalStackLayout();
+		var rows = new List<View>();
+
+		foreach (var s in m.Suggestions ?? [])
+		{
+			var move = new PlanMoveRequest { FromLineId = s.FromLineId, ToLineId = s.ToLineId, Amount = s.Amount };
+			rows.Add(HoldingsParts.Row(Parts.IconTile(Icons.ArrowsLeftRight, Palette.Bright, 34), $"Move {M(s.Amount)}", s.Text,
+				Parts.SmallButton("Move", () => MoveAsync(move, s.LowersSaving ? s.Text : null))));
+		}
+
+		foreach (var mv in m.Moves ?? [])
+		{
+			rows.Add(HoldingsParts.Row(Parts.IconTile(Icons.ArrowsLeftRight, Palette.Muted, 34), M(mv.Amount),
+				$"From {mv.From} to {mv.To}" + (mv.Notes != null ? " · " + mv.Notes : ""),
+				mv.CanUndo ? Parts.SmallButton("Undo", () => UndoAsync(mv, M)) : null));
+		}
+
+		if (m.IsCurrent && m.Lines.Any(l => l.LineId != null))
+		{
+			rows.Add(new VerticalStackLayout
+			{
+				Padding = new Thickness(16, 12),
+				Children = { Parts.SmallButton("Move money between lines", () => ChooseMoveAsync(m)) }
+			});
+		}
+
+		if (rows.Count == 0)
+			rows.Add(new VerticalStackLayout { Padding = new Thickness(16, 12), Children = { PlanParts.Muted("Nothing to move this cycle.") } });
+
+		HoldingsParts.AddRows(body, rows);
+		return HoldingsParts.Panel(Icons.ArrowsLeftRight, "Move between lines", "This cycle only", body);
+	}
+
+	/// <summary>From, to and how much, asked in turn; the plan itself stays as it is.</summary>
+	private async Task ChooseMoveAsync(PlanMonthResponse m)
+	{
+		string M(decimal v) => PlanParts.Format(v, m.Currency);
+		const string saving = Plans.Saving;
+
+		var donors = m.Lines.Where(l => l.LineId != null && l.Left > 0).ToList();
+		var from = await DisplayActionSheetAsync("Move from", "Cancel", null,
+			donors.Select(l => $"{l.Name} ({M(l.Left)} left)").Append(saving).ToArray());
+
+		if (from == null || from == "Cancel")
+			return;
+
+		var fromLine = from == saving ? null : donors.FirstOrDefault(l => from.StartsWith(l.Name + " ("));
+		var targets = m.Lines.Where(l => l.LineId != null && l.LineId != fromLine?.LineId).OrderByDescending(l => l.Over)
+			.Select(l => l.Name).ToList();
+
+		if (fromLine != null)
+			targets.Add(saving);
+
+		var to = await DisplayActionSheetAsync("Move to", "Cancel", null, targets.ToArray());
+
+		if (to == null || to == "Cancel")
+			return;
+
+		var toLine = to == saving ? null : m.Lines.FirstOrDefault(l => l.LineId != null && l.Name == to);
+		var typed = await DisplayPromptAsync("How much?", $"From {from} to {to}.", "Next", "Cancel", keyboard: Keyboard.Numeric);
+
+		if (typed == null)
+			return;
+
+		if (!Parts.TryAmount(typed, out var amount) || amount <= 0)
+		{
+			_notice.Show("Enter an amount above zero.", Icons.Warning);
+			return;
+		}
+
+		string? impact = null;
+
+		if (fromLine == null)
+		{
+			var planned = m.Saving.Planned is { } p ? p + m.Saving.Moved : (decimal?)null;
+			impact = planned is { } now
+				? $"Move {M(amount)} from saving to {to}? This cycle's planned saving would go from {M(now)} to {M(now - amount)}."
+				: $"Move {M(amount)} from saving to {to}? This lowers this cycle's planned saving.";
+		}
+
+		await MoveAsync(new PlanMoveRequest { FromLineId = fromLine?.LineId, ToLineId = toLine?.LineId, Amount = amount }, impact);
+	}
+
+	/// <summary>Sends a move. A move from saving is confirmed first, with what it does to saving.</summary>
+	private async Task MoveAsync(PlanMoveRequest move, string? savingImpact)
+	{
+		if (savingImpact != null)
+		{
+			if (!await DisplayAlertAsync("Lower this cycle's saving?", savingImpact, "Move it", "Keep saving"))
+				return;
+
+			move.ConfirmLowerSaving = true;
+		}
+
+		try
+		{
+			var result = await _changes.SendAsync<PlanMonthResponse>(HttpMethod.Post, "plans/moves", move,
+				$"Move {Parts.AmountText(move.Amount)} in the plan", MonthPlanParts.Group);
+
+			PlanParts.Saved(result.Queued, "Moved for this cycle. Your plan itself is unchanged.");
+
+			if (result.Value != null)
+				Draw(result.Value);
+			else
+				await _changes.ShowWaitingAsync(_waiting, MonthPlanParts.Group);
+		}
+		catch (ApiException ex)
+		{
+			_notice.Show(ex.Message, Icons.Warning);
+		}
+	}
+
+	private async Task UndoAsync(PlanMonthMove move, Func<decimal, string> money)
+	{
+		if (!await DisplayAlertAsync("Undo this move?", $"{money(move.Amount)} goes back from {move.To} to {move.From}.", "Undo", "Keep"))
+			return;
+
+		try
+		{
+			var queued = await _changes.SendAsync(HttpMethod.Delete, $"plans/moves/{move.Id}", null,
+				$"Undo a move of {money(move.Amount)}", MonthPlanParts.Group);
+
+			PlanParts.Saved(queued, "Move undone");
+
+			if (queued)
+				await _changes.ShowWaitingAsync(_waiting, MonthPlanParts.Group);
+			else
+				await LoadAsync();
+		}
+		catch (ApiException ex)
+		{
+			_notice.Show(ex.Message, Icons.Warning);
+		}
 	}
 
 	private Border Welcome()

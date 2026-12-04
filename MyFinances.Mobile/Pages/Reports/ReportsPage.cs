@@ -161,6 +161,7 @@ public static class ReportIcons
 		"income-by-source" => Icons.HandCoins,
 		"spending-by-recipient" => Icons.Cart,
 		"spending-by-member" => Icons.Users,
+		"family-support-and-giving" => Icons.Gift,
 		"habit-spending" => Icons.MugHot,
 		"account-balances" => Icons.Bank,
 		"cash-flow" => Water,

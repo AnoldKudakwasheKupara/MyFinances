@@ -8,6 +8,10 @@
     string M(decimal v) => Money.Format(v, c);
     string Window(DateOnly from, DateOnly to) => from.Year == to.Year ? $"{from:d MMM} – {to:d MMM yyyy}" : $"{from:d MMM yyyy} – {to:d MMM yyyy}";
     string Width(decimal percent) => Math.Clamp(percent, 0, 100).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var arrangements = (m.Arrangements ?? []).ToLookup(a => a.LineId);
+    var moves = m.Moves ?? [];
+    var suggestions = m.Suggestions ?? [];
+    var savingForCycle = m.Saving.Planned is { } sp0 ? sp0 + m.Saving.Moved : (decimal?)null;
 }
 
 @if (!m.AnyPlan)
@@ -167,16 +171,40 @@
                                         <span style="width:@Width(line.Percent)%"></span>
                                     </div>
                                     <div class="small text-muted mt-1">@line.Hint</div>
+                                    @if (line.Cost is { } cost)
+                                    {
+                                        <div class="small mt-1"><i class="bi bi-piggy-bank text-muted" aria-hidden="true"></i> @cost.Text</div>
+                                    }
+                                    @if (line.SubLines is { Count: > 0 } subs)
+                                    {
+                                        <ul class="list-unstyled small mt-2 mb-0 ps-3 border-start">
+                                            @foreach (var sub in subs)
+                                            {
+                                                <li class="d-flex justify-content-between gap-2">
+                                                    <span><i class="bi bi-@sub.Icon text-muted" aria-hidden="true"></i> @sub.Name</span>
+                                                    <span class="num">@M(sub.Spent)@(sub.Planned > 0 ? $" of {M(sub.Planned)}" : "")@(sub.Over > 0 ? $" · {M(sub.Over)} above its share" : "")</span>
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                    @foreach (var a in arrangements[line.LineId])
+                                    {
+                                        <div class="small mt-1"><i class="bi bi-people text-muted" aria-hidden="true"></i> <a asp-controller="Counterparties" asp-action="Details" asp-route-id="@a.CounterpartyId">@a.Name</a>: @a.Text</div>
+                                    }
                                 </td>
                                 <td data-label="Planned" class="text-end num">
                                     @M(line.Amount)
+                                    @if (line.MovedNote != null)
+                                    {
+                                        <div class="small text-muted">(@line.MovedNote)</div>
+                                    }
                                     @if (line.Carried > 0)
                                     {
                                         <div class="small text-muted">incl. @M(line.Carried) carried over</div>
                                     }
                                     @if (line.Ceiling is { } ceiling && ceiling > line.Amount)
                                     {
-                                        <div class="small text-muted">may stretch to @M(ceiling)</div>
+                                        <div class="small text-muted">allowance: may stretch to @M(ceiling)</div>
                                     }
                                 </td>
                                 <td data-label="Spent" class="text-end num">@M(line.Spent)</td>
@@ -222,6 +250,122 @@
     </div>
 
     <div class="col-xl-4">
+        @if (m.IsCurrent || moves.Any())
+        {
+            <div class="card mb-3" id="moves">
+                <div class="card-header">
+                    <span class="panel-title">Move between lines</span>
+                    <span class="panel-note">This cycle only</span>
+                </div>
+                @if (suggestions.Any())
+                {
+                    <ul class="list-rows">
+                        @foreach (var sgn in suggestions)
+                        {
+                            <li class="list-row">
+                                <div class="list-row-main">
+                                    <span class="list-row-sub">@sgn.Text</span>
+                                </div>
+                                <form asp-action="Move" method="post" data-confirm="@(sgn.LowersSaving ? sgn.Text : null)">
+                                    <input type="hidden" name="FromLineId" value="@sgn.FromLineId" />
+                                    <input type="hidden" name="ToLineId" value="@sgn.ToLineId" />
+                                    <input type="hidden" name="Amount" value="@sgn.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                                    <input type="hidden" name="ConfirmLowerSaving" value="@(sgn.LowersSaving ? "true" : "false")" />
+                                    <button class="btn btn-sm btn-light" type="submit">Move @M(sgn.Amount)</button>
+                                </form>
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (moves.Any())
+                {
+                    <ul class="list-rows">
+                        @foreach (var mv in moves)
+                        {
+                            <li class="list-row">
+                                <div class="list-row-main">
+                                    <span class="list-row-title num">@M(mv.Amount)</span>
+                                    <span class="list-row-sub">from @mv.From to @mv.To@(mv.Notes != null ? " · " + mv.Notes : "")</span>
+                                </div>
+                                @if (mv.CanUndo)
+                                {
+                                    <form asp-action="UndoMove" method="post">
+                                        <input type="hidden" name="id" value="@mv.Id" />
+                                        <button class="btn btn-sm btn-light" type="submit" aria-label="Undo the move of @M(mv.Amount) from @mv.From to @mv.To"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo</button>
+                                    </form>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (m.IsCurrent && m.Lines.Any(l => l.LineId != null))
+                {
+                    <div class="card-body">
+                        <form asp-action="Move" method="post" data-plan-move data-saving="@(savingForCycle?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")" data-currency="@c">
+                            <div class="row g-2">
+                                <div class="col-6">
+                                    <label class="form-label small" for="move-from">From</label>
+                                    <select class="form-select" id="move-from" name="FromLineId" data-move-from>
+                                        @foreach (var l in m.Lines.Where(l => l.LineId != null && l.Left > 0))
+                                        {
+                                            <option value="@l.LineId">@l.Name (@M(l.Left) left)</option>
+                                        }
+                                        <option value="">Saving</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small" for="move-to">To</label>
+                                    <select class="form-select" id="move-to" name="ToLineId">
+                                        @foreach (var l in m.Lines.Where(l => l.LineId != null).OrderByDescending(l => l.Over))
+                                        {
+                                            <option value="@l.LineId">@l.Name</option>
+                                        }
+                                        <option value="">Saving</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small" for="move-amount">Amount</label>
+                                    <input class="form-control num" id="move-amount" name="Amount" type="number" step="0.01" min="0.01" inputmode="decimal" required data-move-amount />
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small" for="move-note">Note (optional)</label>
+                                    <input class="form-control" id="move-note" name="Notes" maxlength="500" />
+                                </div>
+                                <div class="col-12" data-move-confirm hidden>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="move-confirm" name="ConfirmLowerSaving" value="true" />
+                                        <label class="form-check-label small" for="move-confirm" data-move-impact>This lowers this cycle's planned saving.</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button class="btn btn-light" type="submit"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Move</button>
+                            </div>
+                            <p class="small text-muted mb-0">The plan itself stays as it is; the month shows both. You can undo a move until the cycle ends.</p>
+                        </form>
+                    </div>
+                }
+            </div>
+        }
+
+        @if (arrangements[null].Any())
+        {
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">Standing arrangements</span><span class="panel-note">on no line yet</span></div>
+                <ul class="list-rows">
+                    @foreach (var a in arrangements[null])
+                    {
+                        <li class="list-row">
+                            <div class="list-row-main">
+                                <a class="list-row-title" asp-controller="Counterparties" asp-action="Details" asp-route-id="@a.CounterpartyId">@a.Name</a>
+                                <span class="list-row-sub">@a.Text</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+
         <div class="card mb-3">
             <div class="card-header"><span class="panel-title">Money coming in</span></div>
             <ul class="list-rows">
@@ -270,12 +414,19 @@
                 <dl class="row mb-0 small">
                     <dt class="col-7">Planned</dt>
                     <dd class="col-5 text-end num">@(m.Saving.Planned is { } sp ? M(sp) : "—")</dd>
+                    @if (m.Saving.Moved != 0)
+                    {
+                        <dt class="col-7">@(m.Saving.Moved < 0 ? "Moved to lines this cycle" : "Moved back from lines")</dt>
+                        <dd class="col-5 text-end num">@Money.Signed(m.Saving.Moved, c)</dd>
+                        <dt class="col-7">Planned for this cycle</dt>
+                        <dd class="col-5 text-end num">@(savingForCycle is { } sc ? M(sc) : "—")</dd>
+                    }
                     <dt class="col-7">@(m.IsCurrent ? "Heading for (an estimate)" : "Came to")</dt>
                     <dd class="col-5 text-end num">@(m.Saving.Projected is { } pr ? M(pr) : "—")</dd>
                     <dt class="col-7">So far: income less spending</dt>
                     <dd class="col-5 text-end num">@M(m.Saving.SoFar)</dd>
                 </dl>
-                <p class="small text-muted mt-2 mb-0">Planned saving is the income you can count on less the plan's lines. It is worked out, never typed.</p>
+                <p class="small text-muted mt-2 mb-0">Planned saving is the income you can count on less the plan's lines. It is worked out, never typed. Sub-lines share their line's amount, so only the line counts.</p>
             </div>
         </div>
 
@@ -301,3 +452,7 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/plan-month.js" asp-append-version="true"></script>
+}

@@ -38,6 +38,7 @@ namespace MyFinances.Data
         public DbSet<PlanIncome> PlanIncomes => Set<PlanIncome>();
         public DbSet<PlanLine> PlanLines => Set<PlanLine>();
         public DbSet<PlanAdjustment> PlanAdjustments => Set<PlanAdjustment>();
+        public DbSet<Arrangement> Arrangements => Set<Arrangement>();
         public DbSet<SavingsGoal> SavingsGoals => Set<SavingsGoal>();
         public DbSet<GoalContribution> GoalContributions => Set<GoalContribution>();
         public DbSet<Debt> Debts => Set<Debt>();
@@ -265,6 +266,16 @@ namespace MyFinances.Data
                     .WithMany()
                     .HasForeignKey(l => l.PlanIncomeId)
                     .OnDelete(DeleteBehavior.NoAction);
+                // Sub-lines go with their parent line.
+                e.HasOne(l => l.Parent)
+                    .WithMany()
+                    .HasForeignKey(l => l.ParentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                // A payee named by a sub-line is kept: it can be merged, not deleted.
+                e.HasOne(l => l.Counterparty)
+                    .WithMany()
+                    .HasForeignKey(l => l.CounterpartyId)
+                    .OnDelete(DeleteBehavior.NoAction);
                 Owned(e);
             });
 
@@ -284,6 +295,19 @@ namespace MyFinances.Data
                     .HasForeignKey(a => a.ToLineId)
                     .OnDelete(DeleteBehavior.SetNull);
                 e.HasIndex(a => new { a.UserId, a.CycleStart });
+                Owned(e);
+            });
+
+            builder.Entity<Arrangement>(e =>
+            {
+                e.Property(a => a.Note).HasMaxLength(200);
+                e.Property(a => a.Frequency).HasConversion<string>().HasMaxLength(20);
+                e.HasOne(a => a.Counterparty)
+                    .WithMany()
+                    .HasForeignKey(a => a.CounterpartyId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                // One arrangement per payee.
+                e.HasIndex(a => new { a.UserId, a.CounterpartyId }).IsUnique();
                 Owned(e);
             });
 

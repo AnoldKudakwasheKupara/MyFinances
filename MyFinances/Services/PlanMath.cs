@@ -147,8 +147,47 @@ namespace MyFinances.Services
                 .ThenBy(l => l.SortOrder)
                 .FirstOrDefault();
 
-        /// <summary>The same line from one version to the next, for rollover: what it plans for.</summary>
-        public static string Key(PlanLine line) => $"{line.MemberId}|{line.CategoryId}|{line.Group}";
+        /// <summary>
+        /// The same line from one version to the next, for rollover and for
+        /// moves: what it plans for. A sub-line for a payee is that payee; a
+        /// line with only a name (a parent of sub-lines) is that name.
+        /// </summary>
+        public static string Key(PlanLine line) =>
+            line.CounterpartyId != null ? $"p:{line.CounterpartyId}"
+            : line.Counterparty != null ? $"p:{Counterparties.Normalize(line.Counterparty.Name)}"
+            : Specificity(line) == 0 ? $"n:{Counterparties.Normalize(line.Name)}"
+            : $"{line.MemberId}|{line.CategoryId}|{line.Group}";
+
+        /// <summary>The main line of a plan an expense counts on (a sub-line's parent), or null for none.</summary>
+        public static int? LineFor(Plan plan, int? categoryId, CategoryGroup? group, int? spenderId, int? counterpartyId)
+        {
+            var lines = plan.Lines.Where(l => !IsSubLine(l)).ToList();
+            var subs = plan.Lines.Where(IsSubLine).ToList();
+
+            if (MatchSub(subs, categoryId, counterpartyId) is { } sub)
+                return ParentOf(sub, lines)?.Id;
+
+            return Match(lines, categoryId, group, spenderId)?.Id;
+        }
+
+        public static bool IsSubLine(PlanLine line) => line.ParentId != null || line.Parent != null;
+
+        /// <summary>The line a sub-line sits under, by reference before it is saved and by id after.</summary>
+        public static PlanLine? ParentOf(PlanLine child, IEnumerable<PlanLine> lines) =>
+            child.Parent ?? lines.FirstOrDefault(l => l.Id != 0 && l.Id == child.ParentId);
+
+        /// <summary>
+        /// The sub-line an expense counts on: one for its payee first, then
+        /// one for its category. Sub-lines come before every other line,
+        /// because they name a person or a category exactly.
+        /// </summary>
+        public static PlanLine? MatchSub(IEnumerable<PlanLine> subLines, int? categoryId, int? counterpartyId)
+        {
+            var list = subLines.OrderBy(l => l.SortOrder).ToList();
+
+            return (counterpartyId == null ? null : list.FirstOrDefault(l => l.CounterpartyId == counterpartyId))
+                ?? (categoryId == null ? null : list.FirstOrDefault(l => l.CounterpartyId == null && l.CategoryId == categoryId));
+        }
 
         public static PlanLineStatus Status(decimal value, decimal amount, decimal? ceiling) =>
             value <= amount ? PlanLineStatus.OnTrack
@@ -191,6 +230,9 @@ namespace MyFinances.Services
             if (!string.IsNullOrWhiteSpace(line.Name))
                 return line.Name;
 
+            if (line.Counterparty != null)
+                return line.Counterparty.Name;
+
             var what = line.Category?.Name ?? (line.Group is { } g ? CategoryGroups.Text(g) : null);
 
             if (line.MemberId != null)
@@ -203,7 +245,9 @@ namespace MyFinances.Services
         }
 
         public static string Icon(PlanLine line) =>
-            line.Category?.Icon
+            line.CounterpartyId != null || line.Counterparty != null ? "person"
+            : Specificity(line) == 0 && line.Category == null ? "diagram-3"
+            : line.Category?.Icon
             ?? (line.Group is { } g ? GroupIcon(g) : line.MemberId != null ? "person" : "tag");
 
         public static string GroupIcon(CategoryGroup group) => group switch
@@ -230,7 +274,8 @@ namespace MyFinances.Services
             RateBook rates,
             IReadOnlyDictionary<string, decimal> carried,
             Currency fallbackCurrency,
-            DateOnly? next)
+            DateOnly? next,
+            IReadOnlyList<PlanAdjustment>? adjustments = null)
         {
             var plan = cycle.Plan;
             var currency = plan?.Currency ?? fallbackCurrency;
@@ -310,13 +355,26 @@ namespace MyFinances.Services
             var stillExpected = isPast ? 0 : sources.Sum(s => s.StillExpected);
             var incomeBlock = new PlanMonthIncomeBlock(guaranteed, receivedTotal, stillExpected, noSource, extra, sources);
 
-            // Lines and the spending each takes.
-            var lines = plan.Lines.OrderBy(l => l.SortOrder).ToList();
+            // Lines and the spending each takes. Sub-lines take theirs first
+            // and pass it up to their parent; only the parents are lines of
+            // the plan in their own right.
+            var all = plan.Lines.OrderBy(l => l.SortOrder).ToList();
+            var lines = all.Where(l => !IsSubLine(l)).ToList();
+            var subs = all.Where(IsSubLine).ToList();
+            var parentOf = subs.ToDictionary(c => c, c => ParentOf(c, lines));
             var spentBy = lines.ToDictionary(l => l, _ => 0m);
+            var subSpent = subs.ToDictionary(l => l, _ => 0m);
             var unplanned = 0m;
 
             foreach (var (entry, amount) in expenses)
             {
+                if (MatchSub(subs.Where(c => parentOf[c] != null), entry.CategoryId, entry.CounterpartyId) is { } sub)
+                {
+                    subSpent[sub] += amount;
+                    spentBy[parentOf[sub]!] += amount;
+                    continue;
+                }
+
                 var line = Match(lines, entry.CategoryId, entry.Group, entry.SpenderId);
 
                 if (line == null)
@@ -324,6 +382,17 @@ namespace MyFinances.Services
                 else
                     spentBy[line] += amount;
             }
+
+            // Moves between lines for this cycle: the plan stays as it is.
+            var names = lines.Where(l => l.Id != 0).ToDictionary(l => l.Id, Name);
+            var moves = (adjustments ?? [])
+                .Where(a => a.PlanId == plan.Id && a.CycleStart == cycle.Start)
+                .Where(a => (a.FromLineId == null || names.ContainsKey(a.FromLineId.Value)) && (a.ToLineId == null || names.ContainsKey(a.ToLineId.Value)))
+                .Where(a => a.FromLineId != null || a.ToLineId != null)
+                .OrderBy(a => a.CreatedAt)
+                .ThenBy(a => a.Id)
+                .ToList();
+            var savingMoved = moves.Where(a => a.ToLineId == null).Sum(a => a.Amount) - moves.Where(a => a.FromLineId == null).Sum(a => a.Amount);
 
             var rows = new List<PlanMonthLine>();
             var keyed = new Dictionary<string, (decimal Amount, decimal Spent)>();
@@ -333,7 +402,9 @@ namespace MyFinances.Services
             {
                 var planned = Amount(line, plan, perIncome, guaranteed);
                 var carry = line.Rollover ? carried.GetValueOrDefault(Key(line)) : 0;
-                var amount = planned + carry;
+                var moved = line.Id == 0 ? 0
+                    : moves.Where(a => a.ToLineId == line.Id).Sum(a => a.Amount) - moves.Where(a => a.FromLineId == line.Id).Sum(a => a.Amount);
+                var amount = planned + carry + moved;
                 var spent = spentBy[line];
                 var projected = Project(line.Behaviour, amount, spent, elapsed);
                 var status = Status(spent, amount, line.Ceiling);
@@ -342,6 +413,16 @@ namespace MyFinances.Services
 
                 plannedLines += planned;
                 keyed[Key(line)] = (amount, spent);
+
+                var children = subs
+                    .Where(c => parentOf[c] == line)
+                    .Select(c =>
+                    {
+                        var share = Money.Round(c.Value);
+                        var cs = subSpent[c];
+                        return new PlanMonthSubLine(c.Id, Name(c), Icon(c), c.CategoryId, c.CounterpartyId, share, cs, share > 0 ? Math.Max(0, cs - share) : 0);
+                    })
+                    .ToList();
 
                 rows.Add(new PlanMonthLine(
                     line.Id,
@@ -362,7 +443,11 @@ namespace MyFinances.Services
                     status,
                     projectedStatus,
                     amount > 0 ? Math.Round(spent / amount * 100, 1) : spent > 0 ? 100 : 0,
-                    Hint(status, projectedStatus, amount, spent, line.Ceiling, projected, currency, isCurrent ? daysLeft : null)));
+                    Hint(status, projectedStatus, amount, spent, line.Ceiling, projected, currency, isCurrent ? daysLeft : null),
+                    moved,
+                    MovedNote(line.Id, moves, names, currency),
+                    Cost(amount, spent, projected, isPast, currency),
+                    children.Count == 0 ? null : children));
             }
 
             var carriedTotal = rows.Sum(r => r.Carried);
@@ -374,13 +459,26 @@ namespace MyFinances.Services
             // lines that are not projected) and spending outside the plan.
             var projectedSpending = rows.Sum(r => r.Projected ?? Math.Max(r.Spent, r.Amount)) + unplanned;
             var projectedSaving = receivedTotal + stillExpected + carriedTotal - projectedSpending;
-            var saving = new PlanMonthSaving(plannedSaving, projectedSaving, receivedTotal - spentTotal);
+            var saving = new PlanMonthSaving(plannedSaving, projectedSaving, receivedTotal - spentTotal, savingMoved);
 
             var unallocated = Math.Max(0, extra - unplanned);
             var leftToSpend = rows.Sum(r => r.Left) + unallocated;
             decimal? perDay = isCurrent && daysLeft > 0 ? Money.Round(leftToSpend / daysLeft) : null;
 
-            var (verdict, reasons) = Verdict(rows, plannedSaving, saving.Projected!.Value, unplanned, missing.Count, currency, isPast, receivedTotal + stillExpected > 0);
+            var (verdict, reasons) = Verdict(rows, plannedSaving, saving.Projected!.Value, unplanned, missing.Count, currency, isPast, receivedTotal + stillExpected > 0, savingMoved);
+
+            var moveRows = moves
+                .Select(a => new PlanMonthMove(
+                    a.Id,
+                    a.FromLineId,
+                    a.FromLineId is { } f ? names[f] : Plans.Saving,
+                    a.ToLineId,
+                    a.ToLineId is { } t ? names[t] : Plans.Saving,
+                    a.Amount,
+                    a.Notes,
+                    a.CreatedAt,
+                    isCurrent))
+                .ToList();
 
             var month = new PlanMonthResponse(
                 anyPlan,
@@ -404,7 +502,10 @@ namespace MyFinances.Services
                 rows,
                 unplanned > 0 ? Unplanned(unplanned) : null,
                 spentTotal,
-                missing);
+                missing,
+                moveRows,
+                isCurrent ? Suggest(rows, plannedSaving is { } ps ? ps + savingMoved : null, currency) : [],
+                null);
 
             return new PlanEvaluation(month, keyed);
         }
@@ -413,6 +514,105 @@ namespace MyFinances.Services
             null, Plans.NotInPlan, "dash-circle", null, null, null, PlanLineBehaviour.Lumpy,
             0, 0, 0, null, spent, 0, spent, null, PlanLineStatus.OnTrack, null, 0,
             "Spending no line of the plan takes.");
+
+        /// <summary>"+$50.00 moved from Transport", for each move into or out of a line this cycle.</summary>
+        public static string? MovedNote(int lineId, IReadOnlyList<PlanAdjustment> moves, IReadOnlyDictionary<int, string> names, Currency currency)
+        {
+            if (lineId == 0)
+                return null;
+
+            var notes = new List<string>();
+
+            foreach (var a in moves)
+            {
+                if (a.ToLineId == lineId)
+                    notes.Add($"+{Money.Format(a.Amount, currency)} moved from {(a.FromLineId is { } f ? names[f] : "saving")}");
+                else if (a.FromLineId == lineId)
+                    notes.Add($"−{Money.Format(a.Amount, currency)} moved to {(a.ToLineId is { } t ? names[t] : "saving")}");
+            }
+
+            return notes.Count == 0 ? null : string.Join("; ", notes);
+        }
+
+        /// <summary>
+        /// What a line beyond its plan does to this cycle's saving: the
+        /// amount its projection (or, unprojected, what was spent) is above
+        /// its amount, which is exactly how much lower the projected saving
+        /// is for it. Null when it costs nothing.
+        /// </summary>
+        public static PlanSavingCost? Cost(decimal amount, decimal spent, decimal? projected, bool isPast, Currency currency)
+        {
+            var heading = projected ?? Math.Max(spent, amount);
+            var cost = Math.Max(0, heading - amount);
+
+            if (cost <= 0)
+                return null;
+
+            var estimate = !isPast && heading > spent;
+            var text = estimate
+                ? $"At this pace this lowers this cycle's saving by about {Money.Format(cost, currency)} (an estimate)."
+                : isPast
+                    ? $"This lowered the cycle's saving by {Money.Format(cost, currency)}."
+                    : $"This lowers this cycle's saving by {Money.Format(cost, currency)}.";
+
+            return new PlanSavingCost(cost, estimate, text);
+        }
+
+        /// <summary>
+        /// Offers to move money while a cycle runs: for each line heading
+        /// beyond its amount (most first), from the line with the most room
+        /// left at its pace (a variable line heading under). When no line
+        /// has room and the line is already beyond its plan, from saving,
+        /// which lowers it and needs a confirmation. At most three.
+        /// </summary>
+        public static List<PlanMoveSuggestion> Suggest(IReadOnlyList<PlanMonthLine> rows, decimal? savingForCycle, Currency currency)
+        {
+            string M(decimal v) => Money.Format(v, currency);
+
+            var room = rows
+                .Where(r => r.LineId != null && r.Behaviour == PlanLineBehaviour.Variable && r.Projected != null)
+                .ToDictionary(r => r, r => Math.Min(r.Left, r.Amount - Math.Max(r.Spent, r.Projected!.Value)));
+
+            var needing = rows
+                .Where(r => r.LineId != null)
+                .Select(r => (Row: r, Need: (r.Projected ?? r.Spent) - r.Amount))
+                .Where(x => x.Need > 0)
+                .OrderByDescending(x => x.Need)
+                .ToList();
+
+            var saving = savingForCycle ?? 0;
+            var list = new List<PlanMoveSuggestion>();
+
+            foreach (var (to, need) in needing)
+            {
+                if (list.Count == 3)
+                    break;
+
+                var donor = room.Where(x => x.Key != to && Math.Floor(x.Value) >= 1).OrderByDescending(x => x.Value).Select(x => x.Key).FirstOrDefault();
+
+                if (donor != null)
+                {
+                    var amount = Math.Min(Math.Ceiling(need), Math.Floor(room[donor]));
+                    room[donor] -= amount;
+
+                    list.Add(new PlanMoveSuggestion(donor.LineId, donor.Name, to.LineId!.Value, to.Name, amount, false, null,
+                        $"Want to move {M(amount)} of the unused {donor.Name} to {to.Name}?"));
+                    continue;
+                }
+
+                // Saving pays only for spending that has already gone beyond the plan.
+                if (to.Status == PlanLineStatus.OnTrack || savingForCycle == null || Math.Floor(saving) < 1)
+                    continue;
+
+                var fromSaving = Math.Min(Math.Ceiling(need), Math.Floor(saving));
+                saving -= fromSaving;
+
+                list.Add(new PlanMoveSuggestion(null, Plans.Saving, to.LineId!.Value, to.Name, fromSaving, true, saving,
+                    $"Move {M(fromSaving)} from saving to {to.Name}? This cycle's planned saving would go to {M(saving)}."));
+            }
+
+            return list;
+        }
 
         /// <summary>The words under a line, in the wording guide's way: the number, and what it means.</summary>
         public static string Hint(PlanLineStatus status, PlanLineStatus? projected, decimal amount, decimal spent, decimal? ceiling, decimal? projection, Currency currency, int? daysLeft)
@@ -447,7 +647,8 @@ namespace MyFinances.Services
             int missingRates,
             Currency currency,
             bool isPast,
-            bool hasIncome)
+            bool hasIncome,
+            decimal moved = 0)
         {
             string M(decimal v) => Money.Format(v, currency);
 
@@ -458,7 +659,9 @@ namespace MyFinances.Services
                 .Where(l => l.Status == PlanLineStatus.OnTrack && l.ProjectedStatus is PlanLineStatus.Over or PlanLineStatus.Stretch)
                 .OrderByDescending(l => l.Projected!.Value - l.Amount)
                 .ToList();
-            var shortfall = plannedSaving is { } p && projectedSaving < p - 0.005m;
+            // Moves this cycle change what this cycle plans to save; the plan itself stays.
+            decimal? target = plannedSaving is { } p ? p + moved : null;
+            var shortfall = target is { } t && projectedSaving < t - 0.005m;
 
             if (plannedSaving < 0)
                 reasons.Add($"The plan is {M(-plannedSaving.Value)} short each month: its lines come to more than the income it counts on. Remove something or lower an amount.");
@@ -471,7 +674,7 @@ namespace MyFinances.Services
             }
 
             foreach (var l in stretch.Take(1))
-                reasons.Add($"{l.Name} is {M(l.Over)} above plan, within its ceiling.");
+                reasons.Add($"{l.Name} is {M(l.Over)} above plan, within its ceiling.{(l.Cost is { } cost ? " " + cost.Text : "")}");
 
             if (!isPast)
             {
@@ -491,8 +694,8 @@ namespace MyFinances.Services
                 reasons.Add(projectedSaving < 0
                     ? $"Spending is heading {M(-projectedSaving)} above income this cycle."
                     : isPast
-                        ? $"Saving came to {M(projectedSaving)}, not the planned {M(plannedSaving!.Value)}."
-                        : $"Saving is heading for {M(projectedSaving)}, not the planned {M(plannedSaving!.Value)}.");
+                        ? $"Saving came to {M(projectedSaving)}, not the planned {M(target!.Value)}."
+                        : $"Saving is heading for {M(projectedSaving)}, not the planned {M(target!.Value)}.");
             }
 
             if (plannedSaving == null)

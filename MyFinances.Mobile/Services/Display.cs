@@ -152,6 +152,10 @@ public static class Icons
 	public const string Layers = "\uf5fd";
 	public const string HandCoins = "\uf4c0";
 	public const string Cart = "\uf07a";
+	public const string Gift = "\uf06b";
+	public const string Handshake = "\uf2b5";
+	public const string ArrowsLeftRight = "\uf07e";
+	public const string Undo = "\uf0e2";
 	public const string Bolt = "\uf0e7";
 	public const string Fingerprint = "\uf577";
 	public const string Bell = "";

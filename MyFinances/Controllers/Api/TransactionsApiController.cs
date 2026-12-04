@@ -193,6 +193,7 @@ namespace MyFinances.Controllers.Api
             Counterparty = r.Type == TransactionType.Transfer ? null : r.Counterparty,
             SpenderId = r.Type == TransactionType.Expense ? r.SpenderId : null,
             Spender = r.Type == TransactionType.Expense ? r.Spender : null,
+            OutsideArrangement = r.Type == TransactionType.Expense ? r.OutsideArrangement : null,
             Notes = r.Notes
         };
 

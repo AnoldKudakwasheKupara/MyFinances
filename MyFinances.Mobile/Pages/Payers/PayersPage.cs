@@ -153,7 +153,8 @@ public sealed class PayersPage : ContentPage
 	private Grid Row(CounterpartyResponse c)
 	{
 		var uses = c.UseCount == 0 ? "not used yet" : c.UseCount == 1 ? "1 entry" : $"{c.UseCount} entries";
-		var sub = $"{PayerParts.Text(c.Kind)}{(c.Relationship != null ? " · " + c.Relationship : "")} · {uses}";
+		var sub = $"{PayerParts.Text(c.Kind)}{(c.Relationship != null ? " · " + c.Relationship : "")} · {uses}"
+			+ (c.Arrangement is { } a ? " · " + a.Summary : "");
 
 		var end = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
 
@@ -250,6 +251,18 @@ public sealed class PayerFormPage : ContentPage, IQueryAttributable
 	private readonly Notice _notice = new();
 	private readonly Button _save = new() { Text = "Add" };
 
+	// The standing arrangement, for someone already saved.
+	private readonly Border _arrangementCard = new() { IsVisible = false };
+	private readonly Label _arrangementStatus = new() { Style = Parts.Style("Secondary") };
+	private readonly Entry _arrangementAmount = new() { Placeholder = "0.00", Keyboard = Keyboard.Numeric };
+	private readonly Picker _arrangementCurrency = PlanParts.CurrencyPicker();
+	private readonly Picker _arrangementFrequency = new() { Title = "How often" };
+	private readonly Entry _arrangementNote = new() { Placeholder = "e.g. groceries money, school fees", MaxLength = Arrangements.MaxNote };
+	private readonly Label _arrangementError = Parts.ErrorLabel();
+	private readonly Button _arrangementSave = new() { Text = "Save arrangement", Style = Parts.Style("LightButton") };
+	private readonly Button _arrangementRemove = new() { Text = "Remove", Style = Parts.Style("LightButton"), IsVisible = false };
+	private string _payerName = "";
+
 	private IDictionary<string, object> _query = new Dictionary<string, object>();
 	private bool _started;
 	private int? _id;
@@ -271,6 +284,44 @@ public sealed class PayerFormPage : ContentPage, IQueryAttributable
 
 		var cancel = new Button { Text = "Cancel", Style = Parts.Style("LightButton") };
 		cancel.Clicked += async (_, _) => await Shell.Current.GoToAsync("..");
+
+		foreach (var f in Arrangements.All)
+			_arrangementFrequency.Items.Add(Arrangements.Text(f));
+
+		_arrangementFrequency.SelectedIndex = 0;
+		_arrangementSave.Clicked += async (_, _) => await SaveArrangementAsync();
+		_arrangementRemove.Clicked += async (_, _) => await RemoveArrangementAsync();
+
+		_arrangementCard.Style = Parts.Style("Card");
+		_arrangementCard.Content = new VerticalStackLayout
+		{
+			Spacing = 4,
+			Children =
+			{
+				new HorizontalStackLayout
+				{
+					Spacing = 8,
+					Children =
+					{
+						new Label { Text = Icons.Handshake, FontFamily = "FA", FontSize = 15, TextColor = Palette.Bright, VerticalOptions = LayoutOptions.Center },
+						new Label { Text = "Standing arrangement", Style = Parts.Style("RowTitle"), VerticalOptions = LayoutOptions.Center }
+					}
+				},
+				new Label { Text = "What you usually send them and how often. Anything beyond it counts as outside the arrangement.", Style = Parts.Style("Secondary") },
+				_arrangementStatus,
+				Parts.Field("Amount", _arrangementAmount, error: _arrangementError),
+				Parts.Field("Currency", _arrangementCurrency),
+				Parts.Field("How often", _arrangementFrequency, "Case by case: the usual most for one request, from the buffer."),
+				Parts.Field("Note (optional)", _arrangementNote),
+				new Grid
+				{
+					Margin = new Thickness(0, 8, 0, 0),
+					ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) },
+					ColumnSpacing = 10,
+					Children = { _arrangementRemove, _arrangementSave.Column(1) }
+				}
+			}
+		};
 
 		Content = new ScrollView
 		{
@@ -310,7 +361,8 @@ public sealed class PayerFormPage : ContentPage, IQueryAttributable
 						ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) },
 						ColumnSpacing = 10,
 						Children = { cancel, _save.Column(1) }
-					}
+					},
+					_arrangementCard
 				}
 			}
 		};
@@ -357,6 +409,100 @@ public sealed class PayerFormPage : ContentPage, IQueryAttributable
 		_relationship.Text = c.Relationship;
 		_notes.Text = c.Notes;
 		_active.IsToggled = c.IsActive;
+		_payerName = c.Name;
+
+		ShowArrangement(c.Arrangement);
+	}
+
+	private void ShowArrangement(ArrangementResponse? a)
+	{
+		_arrangementCard.IsVisible = true;
+		_arrangementRemove.IsVisible = a != null;
+		_arrangementSave.Text = a == null ? "Add arrangement" : "Save arrangement";
+
+		if (a == null)
+		{
+			_arrangementStatus.Text = "None yet.";
+			return;
+		}
+
+		var p = a.ThisPeriod;
+		string M(decimal v) => Amounts.Format(v, a.Currency);
+
+		_arrangementStatus.Text = $"{a.Summary}. {p.Label}: {M(p.Paid)} paid, {M(p.Inside)} inside"
+			+ (p.Outside > 0 ? $", {M(p.Outside)} outside the arrangement" : "")
+			+ $". This year: {M(a.InsideThisYear)} inside, {M(a.OutsideThisYear)} outside."
+			+ (a.MissingRates > 0 ? $" {a.MissingRates} left out until there's a rate for their date." : "");
+
+		_arrangementAmount.Text = Parts.AmountText(a.Amount);
+		_arrangementCurrency.SelectedIndex = Array.IndexOf(PlanParts.Currencies, a.Currency);
+		_arrangementFrequency.SelectedIndex = Math.Max(0, Arrangements.All.ToList().IndexOf(a.Frequency));
+		_arrangementNote.Text = a.Note;
+	}
+
+	private async Task SaveArrangementAsync()
+	{
+		if (_id is not { } id)
+			return;
+
+		_arrangementError.Show(!Parts.TryAmount(_arrangementAmount.Text, out var amount) || amount <= 0 ? "Enter an amount above zero." : null);
+
+		if (_arrangementError.IsVisible)
+			return;
+
+		var request = new ArrangementRequest
+		{
+			Amount = amount,
+			Currency = PlanParts.PickedCurrency(_arrangementCurrency),
+			Frequency = Arrangements.All[Math.Max(0, _arrangementFrequency.SelectedIndex)],
+			Note = _arrangementNote.Text
+		};
+
+		_arrangementSave.IsEnabled = false;
+		_notice.Hide();
+
+		try
+		{
+			var result = await _changes.SendAsync<ArrangementResponse>(HttpMethod.Put, $"counterparties/{id}/arrangement", request,
+				$"Arrangement with {_payerName}", PayerParts.Group);
+
+			PlanParts.Saved(result.Queued, "Arrangement saved");
+
+			if (result.Value != null)
+				ShowArrangement(result.Value);
+		}
+		catch (ApiException ex)
+		{
+			_notice.Show(ex.Message, Icons.Warning);
+		}
+		finally
+		{
+			_arrangementSave.IsEnabled = true;
+		}
+	}
+
+	private async Task RemoveArrangementAsync()
+	{
+		if (_id is not { } id)
+			return;
+
+		if (!await DisplayAlertAsync("Remove the arrangement?", $"Payments to {_payerName} stay as they are; they just won't be counted against an arrangement.", "Remove", "Keep"))
+			return;
+
+		try
+		{
+			var queued = await _changes.SendAsync(HttpMethod.Delete, $"counterparties/{id}/arrangement", null,
+				$"Remove the arrangement with {_payerName}", PayerParts.Group);
+
+			PlanParts.Saved(queued, "Arrangement removed");
+
+			if (!queued)
+				ShowArrangement(null);
+		}
+		catch (ApiException ex)
+		{
+			_notice.Show(ex.Message, Icons.Warning);
+		}
 	}
 
 	private async Task SaveAsync()

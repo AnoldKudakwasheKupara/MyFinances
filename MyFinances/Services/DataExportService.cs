@@ -49,12 +49,13 @@ namespace MyFinances.Services
             var data = new
             {
                 ExportedAt = DateTime.UtcNow,
-                Format = "MyFinances export, version 4",
+                Format = "MyFinances export, version 5",
                 User = user,
                 Settings = await _context.UserSettings.AsNoTracking().FirstOrDefaultAsync(),
                 Accounts = await _context.Accounts.AsNoTracking().OrderBy(a => a.Id).ToListAsync(),
                 Categories = await _context.Categories.AsNoTracking().OrderBy(c => c.Id).ToListAsync(),
                 PayersAndPayees = await _context.Counterparties.AsNoTracking().OrderBy(c => c.Id).ToListAsync(),
+                StandingArrangements = await _context.Arrangements.AsNoTracking().OrderBy(a => a.Id).ToListAsync(),
                 HouseholdMembers = await _context.HouseholdMembers.AsNoTracking().OrderBy(m => m.Id).ToListAsync(),
                 ExchangeRates = await _context.ExchangeRates.AsNoTracking().OrderBy(r => r.Id).ToListAsync(),
                 Transactions = await _context.Transactions.AsNoTracking().OrderBy(t => t.Id).ToListAsync(),

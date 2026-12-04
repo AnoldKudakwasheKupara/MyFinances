@@ -66,6 +66,14 @@ namespace MyFinances.Entities
 
         public HouseholdMember? Spender { get; set; }
 
+        /// <summary>
+        /// For an expense to someone with a standing arrangement: true when
+        /// the person marked it as a request outside the usual arrangement,
+        /// so all of it counts outside. Empty or false: worked out from the
+        /// agreed amount.
+        /// </summary>
+        public bool? OutsideArrangement { get; set; }
+
         public string? Notes { get; set; }
 
         /// <summary>The stored file's name under the receipts folder.</summary>

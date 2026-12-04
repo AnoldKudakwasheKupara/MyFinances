@@ -219,6 +219,18 @@ namespace MyFinances.Services
                     .Where(i => i.CounterpartyId == fromId)
                     .ExecuteUpdateAsync(u => u.SetProperty(i => i.CounterpartyId, intoId));
 
+                await _context.PlanLines
+                    .Where(l => l.CounterpartyId == fromId)
+                    .ExecuteUpdateAsync(u => u.SetProperty(l => l.CounterpartyId, intoId));
+
+                // An arrangement moves across unless the other already has one, which is kept.
+                if (!await _context.Arrangements.AnyAsync(a => a.CounterpartyId == intoId))
+                {
+                    await _context.Arrangements
+                        .Where(a => a.CounterpartyId == fromId)
+                        .ExecuteUpdateAsync(u => u.SetProperty(a => a.CounterpartyId, intoId));
+                }
+
                 await _context.Debts
                     .Where(d => d.CounterpartyId == fromId)
                     .ExecuteUpdateAsync(u => u
@@ -260,6 +272,12 @@ namespace MyFinances.Services
             {
                 return ServiceResult.Refused(
                     $"{party.Name} is an income in your plan. Hide them from the pickers instead, or merge them into another.");
+            }
+
+            if (await _context.PlanLines.AnyAsync(l => l.CounterpartyId == id))
+            {
+                return ServiceResult.Refused(
+                    $"{party.Name} is a sub-line in your plan. Hide them from the pickers instead, or merge them into another.");
             }
 
             _context.Counterparties.Remove(party);
