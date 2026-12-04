@@ -95,6 +95,8 @@ public sealed class BudgetsPage : ContentPage
 			Spacing = 14,
 			Children =
 			{
+				HoldingsParts.Alert("Your monthly plan now shows what's left to spend and what you can save. Budgets keep working here as your budget history.",
+					warning: false, action: () => Shell.Current.GoToAsync(MonthPlanRoutes.Month), actionText: "Open my plan"),
 				_notice,
 				_waiting,
 				_controls,

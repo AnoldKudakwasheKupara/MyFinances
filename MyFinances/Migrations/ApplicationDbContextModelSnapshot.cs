@@ -543,10 +543,17 @@ namespace MyFinances.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsHabit")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
+
+                    b.Property<decimal?>("MonthlyLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -913,6 +920,273 @@ namespace MyFinances.Migrations
                     b.ToTable("HoldingValuations");
                 });
 
+            modelBuilder.Entity("MyFinances.Entities.HouseholdMember", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Role")
+                        .IsUnique()
+                        .HasFilter("\"Role\" = 'AccountHolder'");
+
+                    b.ToTable("HouseholdMembers");
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.Plan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("PayDay")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "EffectiveFrom")
+                        .IsUnique();
+
+                    b.ToTable("Plans");
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.PlanAdjustment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("CycleStart")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("FromLineId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("PlanId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ToLineId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromLineId");
+
+                    b.HasIndex("PlanId");
+
+                    b.HasIndex("ToLineId");
+
+                    b.HasIndex("UserId", "CycleStart");
+
+                    b.ToTable("PlanAdjustments");
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.PlanIncome", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CounterpartyId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<decimal>("ExpectedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<bool>("IsGuaranteed")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PlanId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CounterpartyId");
+
+                    b.HasIndex("PlanId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PlanIncomes");
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.PlanLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Behaviour")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("Ceiling")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Group")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("MemberId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("PlanId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PlanIncomeId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Rollover")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("MemberId");
+
+                    b.HasIndex("PlanId");
+
+                    b.HasIndex("PlanIncomeId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PlanLines");
+                });
+
             modelBuilder.Entity("MyFinances.Entities.SavingsGoal", b =>
                 {
                     b.Property<int>("Id")
@@ -1056,6 +1330,9 @@ namespace MyFinances.Migrations
                     b.Property<DateOnly?>("ReportingRateDate")
                         .HasColumnType("date");
 
+                    b.Property<int?>("SpenderId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("ToAccountId")
                         .HasColumnType("integer");
 
@@ -1094,6 +1371,8 @@ namespace MyFinances.Migrations
 
                     b.HasIndex("GoalContributionId");
 
+                    b.HasIndex("SpenderId");
+
                     b.HasIndex("ToAccountId");
 
                     b.HasIndex("UserId", "AccountId");
@@ -1106,6 +1385,8 @@ namespace MyFinances.Migrations
                     b.HasIndex("UserId", "CounterpartyId");
 
                     b.HasIndex("UserId", "Date");
+
+                    b.HasIndex("UserId", "SpenderId");
 
                     b.ToTable("Transactions");
                 });
@@ -1406,6 +1687,114 @@ namespace MyFinances.Migrations
                     b.Navigation("Holding");
                 });
 
+            modelBuilder.Entity("MyFinances.Entities.HouseholdMember", b =>
+                {
+                    b.HasOne("MyFinances.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.Plan", b =>
+                {
+                    b.HasOne("MyFinances.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.PlanAdjustment", b =>
+                {
+                    b.HasOne("MyFinances.Entities.PlanLine", null)
+                        .WithMany()
+                        .HasForeignKey("FromLineId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("MyFinances.Entities.Plan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MyFinances.Entities.PlanLine", null)
+                        .WithMany()
+                        .HasForeignKey("ToLineId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("MyFinances.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.PlanIncome", b =>
+                {
+                    b.HasOne("MyFinances.Entities.Counterparty", "Source")
+                        .WithMany()
+                        .HasForeignKey("CounterpartyId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MyFinances.Entities.Plan", "Plan")
+                        .WithMany("Incomes")
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MyFinances.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Plan");
+
+                    b.Navigation("Source");
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.PlanLine", b =>
+                {
+                    b.HasOne("MyFinances.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("MyFinances.Entities.HouseholdMember", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("MyFinances.Entities.Plan", "Plan")
+                        .WithMany("Lines")
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MyFinances.Entities.PlanIncome", "PlanIncome")
+                        .WithMany()
+                        .HasForeignKey("PlanIncomeId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("MyFinances.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("Member");
+
+                    b.Navigation("Plan");
+
+                    b.Navigation("PlanIncome");
+                });
+
             modelBuilder.Entity("MyFinances.Entities.SavingsGoal", b =>
                 {
                     b.HasOne("MyFinances.Entities.Account", "Account")
@@ -1460,6 +1849,11 @@ namespace MyFinances.Migrations
                         .HasForeignKey("GoalContributionId")
                         .OnDelete(DeleteBehavior.ClientCascade);
 
+                    b.HasOne("MyFinances.Entities.HouseholdMember", "Spender")
+                        .WithMany()
+                        .HasForeignKey("SpenderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("MyFinances.Entities.Account", "ToAccount")
                         .WithMany()
                         .HasForeignKey("ToAccountId")
@@ -1484,6 +1878,8 @@ namespace MyFinances.Migrations
                     b.Navigation("GoalContribution");
 
                     b.Navigation("Party");
+
+                    b.Navigation("Spender");
 
                     b.Navigation("ToAccount");
                 });
@@ -1529,6 +1925,13 @@ namespace MyFinances.Migrations
             modelBuilder.Entity("MyFinances.Entities.Holding", b =>
                 {
                     b.Navigation("Valuations");
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.Plan", b =>
+                {
+                    b.Navigation("Incomes");
+
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("MyFinances.Entities.SavingsGoal", b =>

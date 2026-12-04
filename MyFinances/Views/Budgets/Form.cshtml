@@ -3,7 +3,7 @@
 @{
     var editing = Model.Id != null;
     ViewData["Title"] = editing ? "Edit budget" : "New budget";
-    ViewData["Crumbs"] = new List<(string, string)> { ("Budgets", Url.Action("Index")!) };
+    ViewData["Crumbs"] = new List<(string, string)> { ("Budget history", Url.Action("Index")!) };
 }
 
 <div class="page-head">

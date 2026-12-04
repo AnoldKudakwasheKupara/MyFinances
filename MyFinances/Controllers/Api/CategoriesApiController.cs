@@ -27,7 +27,7 @@ namespace MyFinances.Controllers.Api
                 .OrderBy(c => c.Kind)
                 .ThenBy(c => c.Name)
                 .ToListAsync())
-                .Select(c => new CategoryResponse(c.Id, c.Name, c.Kind, c.Icon, c.IsActive, CategoryGroups.Of(c.Kind, c.Group, c.Name)))
+                .Select(c => new CategoryResponse(c.Id, c.Name, c.Kind, c.Icon, c.IsActive, CategoryGroups.Of(c.Kind, c.Group, c.Name), c.IsHabit, c.MonthlyLimit))
                 .ToList();
 
         /// <summary>The website's Categories page: each with how many transactions use it.</summary>
@@ -36,7 +36,7 @@ namespace MyFinances.Controllers.Api
             (await _categories.ListAsync())
                 .Select(r => new CategoryRowResponse(
                     r.Category.Id, r.Category.Name, r.Category.Kind, r.Category.Icon, r.Category.IsActive, r.TransactionCount,
-                    r.Group, r.GroupChosen))
+                    r.Group, r.GroupChosen, r.Category.IsHabit, r.Category.MonthlyLimit))
                 .ToList();
 
         /// <summary>The one-time check: the groups guessed from names become the chosen ones.</summary>
@@ -53,7 +53,7 @@ namespace MyFinances.Controllers.Api
         {
             var c = await _context.Categories.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
 
-            return c == null ? NotFound() : new CategoryResponse(c.Id, c.Name, c.Kind, c.Icon, c.IsActive, CategoryGroups.Of(c.Kind, c.Group, c.Name));
+            return c == null ? NotFound() : new CategoryResponse(c.Id, c.Name, c.Kind, c.Icon, c.IsActive, CategoryGroups.Of(c.Kind, c.Group, c.Name), c.IsHabit, c.MonthlyLimit);
         }
 
         [HttpPost]
@@ -104,7 +104,10 @@ namespace MyFinances.Controllers.Api
             Name = r.Name ?? string.Empty,
             Kind = r.Kind,
             Icon = string.IsNullOrWhiteSpace(r.Icon) ? null : r.Icon.Trim(),
-            Group = r.Group
+            Group = r.Group,
+            IsHabit = r.IsHabit ?? false,
+            MonthlyLimit = r.MonthlyLimit,
+            HabitGiven = r.IsHabit != null
         };
 
         /// <summary>The form's own rules, and an icon from the website's list.</summary>

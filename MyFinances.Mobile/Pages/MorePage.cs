@@ -58,6 +58,7 @@ public sealed class MorePage : ContentPage
 				{
 					person,
 					Group("Your money",
+						Row(Icons.ListCheck, "Monthly plan", "Left to spend, saving and this cycle's lines", MonthPlanRoutes.Month),
 						Row(Icons.Bank, "Accounts", "Banks, cash and mobile money", AppShell.Routes.Accounts),
 						Row(Icons.PiggyBank, "Savings goals", "What you're putting money aside for", AppShell.Routes.Goals),
 						Row(Icons.Debts, "Debts & loans", "What you owe and what's owed to you", AppShell.Routes.Debts),
@@ -65,7 +66,8 @@ public sealed class MorePage : ContentPage
 						Row(Icons.Vault, "Assets & liabilities", "Your net worth", AppShell.Routes.Holdings)),
 					Group("Organise",
 						Row(Icons.Users, "Payers & payees", "Who your money comes from and goes to", PayerRoutes.Payers),
-						Row(Icons.Tags, "Categories", "Income and expense categories, in groups", AppShell.Routes.Categories),
+						Row(Icons.HouseUser, "Household", "Who spent it: you and the people you record for", HouseholdRoutes.Household),
+						Row(Icons.Tags, "Categories", "Income and expense categories, groups and habits", AppShell.Routes.Categories),
 						Row(Icons.Exchange, "Exchange rates", "Rates between your currencies", AppShell.Routes.ExchangeRates),
 						Row(Icons.Bell, "Reminders", "Bills due, budgets over, debts late", AppShell.Routes.Reminders)),
 					Group("App",

@@ -40,6 +40,9 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 	private readonly Label _payerLabel = new() { Text = "Paid to", Style = Parts.Style("FieldLabel") };
 	private readonly VerticalStackLayout _payerField;
 	private List<CounterpartyResponse> _payers = [];
+	private readonly Picker _spender = new() { Title = "Who spent it" };
+	private readonly VerticalStackLayout _spenderField;
+	private List<MemberResponse> _members = [];
 	private readonly Editor _notes = new() { Placeholder = "Optional", AutoSize = EditorAutoSizeOption.TextChanges, MinimumHeightRequest = 70 };
 
 	private readonly Label _amountError = Parts.ErrorLabel();
@@ -168,6 +171,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 				}
 			}
 		};
+		_spenderField = Parts.Field("Spent by", _spender, "Who in the household spent it. Manage the list under More, Household.");
 		_toAccountField = Parts.Field("To account", _toAccount, error: _toAccountError);
 		_receivedField = Parts.Field("Amount received", _received,
 			"The two accounts are in different currencies: enter what arrived.", _receivedError);
@@ -209,6 +213,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 								accountField,
 								_categoryField,
 								_payerField,
+								_spenderField,
 								_toAccountField,
 								_receivedField,
 								Parts.Field("Notes", _notes),
@@ -319,6 +324,11 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			if (_query.TryGetValue("counterparty", out var counterparty))
 				_payer.Text = counterparty?.ToString();
 
+			// A new expense is the account holder's, unless quick add said otherwise (empty: not recorded).
+			FillSpenders(_query.TryGetValue("spender", out var spender)
+				? Counterparties.Clean(spender?.ToString()) is { Length: > 0 } name ? name : null
+				: _members.FirstOrDefault(m => m.IsAccountHolder)?.Name);
+
 			if (_query.TryGetValue("date", out var date) && DateOnly.TryParse(date?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d))
 				_date.Date = d.ToDateTime(TimeOnly.MinValue);
 		}
@@ -331,6 +341,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_accounts = (await _data.LoadAsync("accounts", _api.AccountsAsync)).Value ?? _accounts;
 		_categories = (await _data.LoadAsync("categories", _api.CategoriesAsync)).Value ?? _categories;
 		_payers = (await _data.LoadAsync(PayerParts.CacheKey, () => _api.GetAsync<List<CounterpartyResponse>>("counterparties"))).Value ?? _payers;
+		_members = (await _data.LoadAsync(HouseholdParts.CacheKey, () => _api.GetAsync<List<MemberResponse>>("members"))).Value ?? _members;
 
 		if (_accounts.Count == 0)
 		{
@@ -390,6 +401,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			ToAmount = t.ToAmount,
 			CategoryId = t.CategoryId,
 			Counterparty = t.CounterpartyName,
+			Spender = t.SpenderName,
 			Notes = t.Notes
 		});
 	}
@@ -428,6 +440,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_notes.Text = r.Notes;
 		_payer.Text = r.Counterparty ?? _payers.FirstOrDefault(p => p.Id == r.CounterpartyId)?.Name;
 		_received.Text = r.ToAmount == null ? null : Parts.AmountText(r.ToAmount.Value);
+		FillSpenders(r.Spender ?? _members.FirstOrDefault(m => m.Id == r.SpenderId)?.Name);
 
 		FillAccounts(r.AccountId, r.ToAccountId);
 		FillCategories(r.CategoryId);
@@ -507,6 +520,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_categoryField.IsVisible = kind != TransactionType.Transfer;
 		_payerField.IsVisible = kind != TransactionType.Transfer;
 		_payerLabel.Text = kind == TransactionType.Income ? "Received from" : "Paid to";
+		_spenderField.IsVisible = kind == TransactionType.Expense;
 		_toAccountField.IsVisible = kind == TransactionType.Transfer;
 
 		FillCategories(keep);
@@ -602,8 +616,31 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			ToAmount = _receivedField.IsVisible ? received : null,
 			CategoryId = _kind == TransactionType.Transfer ? null : categoryId,
 			Counterparty = _kind == TransactionType.Transfer || Counterparties.Clean(_payer.Text).Length == 0 ? null : Counterparties.Clean(_payer.Text),
+			Spender = _kind == TransactionType.Expense && _spender.SelectedIndex > 0 ? _spender.Items[_spender.SelectedIndex] : null,
 			Notes = string.IsNullOrWhiteSpace(_notes.Text) ? null : _notes.Text.Trim()
 		};
+	}
+
+	/// <summary>
+	/// "Not recorded" first, then the household (the account holder
+	/// first) and whoever this entry already names, even if hidden or new.
+	/// </summary>
+	private void FillSpenders(string? keep)
+	{
+		var names = _members.Where(m => m.IsActive).Select(m => m.Name).ToList();
+
+		if (keep != null && !names.Any(n => Counterparties.Normalize(n) == Counterparties.Normalize(keep)))
+			names.Add(keep);
+
+		_spender.Items.Clear();
+		_spender.Items.Add(Household.NotRecorded);
+
+		foreach (var name in names)
+			_spender.Items.Add(name);
+
+		_spender.SelectedIndex = keep == null
+			? 0
+			: names.FindIndex(n => Counterparties.Normalize(n) == Counterparties.Normalize(keep)) + 1;
 	}
 
 	/// <summary>The names in use, most used for this kind of entry first.</summary>

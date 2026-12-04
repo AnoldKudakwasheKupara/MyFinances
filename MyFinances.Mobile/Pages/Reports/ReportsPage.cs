@@ -152,6 +152,7 @@ public static class ReportIcons
 
 	public static string For(string key) => key switch
 	{
+		"plan-vs-actual" => Icons.ListCheck,
 		"income" => Icons.ArrowDown,
 		"expenses" => Icons.ArrowUp,
 		"income-vs-expenses" => ChartColumn,
@@ -159,6 +160,8 @@ public static class ReportIcons
 		"spending-by-group" => Icons.Layers,
 		"income-by-source" => Icons.HandCoins,
 		"spending-by-recipient" => Icons.Cart,
+		"spending-by-member" => Icons.Users,
+		"habit-spending" => Icons.MugHot,
 		"account-balances" => Icons.Bank,
 		"cash-flow" => Water,
 		"budget-performance" => Gauge,

@@ -87,6 +87,20 @@ namespace MyFinances.Services
             AddMissing(CategoryKind.Income, IncomeCategories);
             AddMissing(CategoryKind.Expense, ExpenseCategories);
 
+            // Everyone is in their own household: the account holder.
+            if (!await _context.HouseholdMembers.AnyAsync(m => m.Role == HouseholdRole.AccountHolder))
+            {
+                var fullName = Contracts.Counterparties.Clean(
+                    await _context.Users.Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync());
+
+                _context.HouseholdMembers.Add(new HouseholdMember
+                {
+                    UserId = userId,
+                    Name = fullName.Length == 0 ? "Me" : fullName.Length > Contracts.Household.MaxName ? fullName[..Contracts.Household.MaxName] : fullName,
+                    Role = HouseholdRole.AccountHolder
+                });
+            }
+
             await _context.SaveChangesAsync();
         }
 

@@ -55,6 +55,9 @@ public partial class DashboardPage : ContentPage
 		await _model.LoadAsync(fromCache: true);
 	}
 
+	private async void OnPlanTapped(object? sender, TappedEventArgs e) =>
+		await Shell.Current.GoToAsync(MonthPlanRoutes.Month);
+
 	private async void OnTileTapped(object? sender, TappedEventArgs e)
 	{
 		if ((sender as BindableObject)?.BindingContext is Tile tile)

@@ -1,0 +1,99 @@
+@model (string Index, PlanLineForm Line, PlanFormViewModel Form)
+@using MyFinances.Contracts
+@using MyFinances.Services
+@{
+    var i = Model.Index;
+    var l = Model.Line;
+    var f = Model.Form;
+    string Inv(decimal? v) => v?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+}
+
+<div class="card-body border-bottom" data-row data-line>
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small" for="l-what-@i">What it plans for</label>
+            <select class="form-select" id="l-what-@i" name="Lines[@i].Target">
+                <option value="" selected="@(string.IsNullOrEmpty(l.Target))">Everything they spend (pick someone)</option>
+                <optgroup label="A category">
+                    @foreach (var c in f.Categories)
+                    {
+                        var v = $"c:{c.Id}";
+                        <option value="@v" selected="@(l.Target == v)">@c.Name@(c.IsActive ? "" : " (inactive)")</option>
+                    }
+                </optgroup>
+                <optgroup label="A whole group (categories no other line takes)">
+                    @foreach (var g in CategoryGroups.All)
+                    {
+                        var v = $"g:{g}";
+                        <option value="@v" selected="@(l.Target == v)">@CategoryGroups.Text(g)</option>
+                    }
+                </optgroup>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small" for="l-who-@i">Whose spending</label>
+            <select class="form-select" id="l-who-@i" name="Lines[@i].MemberId">
+                <option value="" selected="@(l.MemberId == null)">Everyone</option>
+                @foreach (var m in f.Members.Where(m => m.IsActive || m.Id == l.MemberId))
+                {
+                    <option value="@m.Id" selected="@(l.MemberId == m.Id)">@m.Name (own allowance)</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small" for="l-mode-@i">Set as</label>
+            <select class="form-select" id="l-mode-@i" name="Lines[@i].Mode" data-mode>
+                <option value="@PlanLineMode.Fixed" selected="@(l.Mode == PlanLineMode.Fixed)">Amount</option>
+                <option value="@PlanLineMode.PercentOfIncome" selected="@(l.Mode == PlanLineMode.PercentOfIncome)">% of income</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small" for="l-value-@i">Amount or %</label>
+            <input class="form-control num" id="l-value-@i" name="Lines[@i].Value" type="number" step="0.01" min="0" value="@Inv(l.Value)" data-value />
+        </div>
+        <div class="col-md-1 d-flex justify-content-end">
+            <button type="button" class="btn btn-sm btn-light mb-1" data-remove aria-label="Remove this line"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+        </div>
+
+        <div class="col-md-4" data-source-field hidden="@(l.Mode == PlanLineMode.PercentOfIncome ? null : "hidden")">
+            <label class="form-label small" for="l-source-@i">A share of</label>
+            <select class="form-select" id="l-source-@i" name="Lines[@i].SourceKey" data-source data-selected="@l.SourceKey">
+                <option value="">All income counted on</option>
+                @foreach (var x in f.Incomes.Where(x => !string.IsNullOrWhiteSpace(x.Key)))
+                {
+                    <option value="@x.Key" selected="@(l.SourceKey == x.Key)">@(string.IsNullOrWhiteSpace(x.Source) ? "This income" : x.Source)</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small" for="l-kind-@i">How it is spent</label>
+            <select class="form-select" id="l-kind-@i" name="Lines[@i].Behaviour">
+                @foreach (var b in Enum.GetValues<PlanLineBehaviour>())
+                {
+                    <option value="@b" selected="@(l.Behaviour == b)">@Plans.Text(b)</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small" for="l-ceiling-@i">May stretch to</label>
+            <input class="form-control num" id="l-ceiling-@i" name="Lines[@i].Ceiling" type="number" step="0.01" min="0" value="@Inv(l.Ceiling)" placeholder="No stretch" />
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small" for="l-name-@i">Own name (optional)</label>
+            <input class="form-control" id="l-name-@i" name="Lines[@i].Name" value="@l.Name" maxlength="@Plans.MaxName" />
+        </div>
+        <div class="col-md-12 d-flex flex-wrap gap-3 align-items-center small">
+            <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" name="Lines[@i].Rollover" value="true" id="l-roll-@i" checked="@l.Rollover" />
+                <input type="hidden" name="Lines[@i].Rollover" value="false" />
+                <label class="form-check-label" for="l-roll-@i">Carry what is left to the next cycle</label>
+            </div>
+            <span class="text-muted">Planned each cycle: <strong class="num" data-amount>—</strong></span>
+            @if (!string.IsNullOrWhiteSpace(l.Notes))
+            {
+                <span class="text-muted">@l.Notes</span>
+            }
+            <input type="hidden" name="Lines[@i].Notes" value="@l.Notes" />
+        </div>
+    </div>
+</div>

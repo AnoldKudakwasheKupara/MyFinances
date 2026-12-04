@@ -59,7 +59,7 @@
                     @foreach (var c in Model.Rows)
                     {
                         <li class="list-row">
-                            <span class="cat-icon tone-teal"><i class="bi bi-@(c.Kind switch { CounterpartyKind.Employer => "briefcase", CounterpartyKind.Organisation => "building", CounterpartyKind.Merchant => "shop", _ => "person" })" aria-hidden="true"></i></span>
+                            <span class="cat-icon tone-teal"><i class="bi bi-@(c.Kind switch { CounterpartyKind.Employer => "briefcase", CounterpartyKind.Organisation => "bank", CounterpartyKind.Merchant => "shop", _ => "person" })" aria-hidden="true"></i></span>
                             <div class="list-row-main">
                                 <a class="list-row-title" asp-action="Details" asp-route-id="@c.Id">@c.Name</a>
                                 <span class="list-row-sub">

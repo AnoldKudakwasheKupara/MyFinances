@@ -25,7 +25,12 @@ namespace MyFinances.Contracts
 
     public record BillSummary(int Id, string Name, DateOnly NextDueDate, decimal Amount, Currency Currency, BillState State);
 
-    /// <summary>Everything the website's dashboard shows, worked out the same way.</summary>
+    /// <summary>
+    /// Everything the website's dashboard shows, worked out the same way.
+    /// Habits are this calendar month's, whatever the period chosen.
+    /// Cycle is the plan's cycle running today (left to spend and the
+    /// verdict), null with no plan.
+    /// </summary>
     public record DashboardResponse(
         DashboardPeriod Period,
         DateOnly From,
@@ -54,5 +59,7 @@ namespace MyFinances.Contracts
         string? LargestExpenseDescription,
         decimal DebtIn,
         decimal DebtOut,
-        int TransactionCount);
+        int TransactionCount,
+        IReadOnlyList<HabitResponse>? Habits = null,
+        PlanCycleSummary? Cycle = null);
 }

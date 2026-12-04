@@ -59,6 +59,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private readonly Label _payerCaption = Caption("Paid to (optional)");
 	private readonly HorizontalStackLayout _payerRow = new() { Spacing = 8 };
 
+	private readonly VerticalStackLayout _spenderSection = new() { Spacing = 8 };
+	private readonly HorizontalStackLayout _spenderRow = new() { Spacing = 8 };
+
 	private readonly VerticalStackLayout _categorySection = new() { Spacing = 8 };
 	private readonly Grid _categoryGrid = new() { ColumnSpacing = 8, RowSpacing = 8 };
 	private readonly Label _noCategories = new() { Style = Parts.Style("Muted"), IsVisible = false };
@@ -97,6 +100,14 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private string? _payer;
 
 	private const int FirstPayers = 6;
+
+	private List<MemberResponse> _members = [];
+
+	/// <summary>Who in the household spent it, by name; null is not recorded. Expenses only.</summary>
+	private string? _spender;
+
+	/// <summary>Set once someone is picked or cleared, so the account holder is not put back.</summary>
+	private bool _spenderChosen;
 	private TransactionType _kind = TransactionType.Expense;
 	private int? _accountId;
 	private int? _toAccountId;
@@ -202,6 +213,11 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		_payerSection.Children.Add(_payerCaption);
 		_payerSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _payerRow });
+
+		// ----- Who spent it: expenses only -----
+
+		_spenderSection.Children.Add(Caption("Spent by"));
+		_spenderSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _spenderRow });
 
 		// ----- Category, or where a transfer goes -----
 
@@ -339,6 +355,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_body.Children.Add(repeatScroll);
 		_body.Children.Add(accountSection);
 		_body.Children.Add(_payerSection);
+		_body.Children.Add(_spenderSection);
 		_body.Children.Add(_categorySection);
 		_body.Children.Add(_toSection);
 		_body.Children.Add(dateSection);
@@ -447,6 +464,18 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		{
 			_payers = payers;
 			ShowPayers();
+		}
+
+		if (await _data.CachedAsync<List<MemberResponse>>(HouseholdParts.CacheKey) is { } cachedMembers)
+		{
+			_members = cachedMembers;
+			ShowSpenders();
+		}
+
+		if ((await _data.LoadAsync(HouseholdParts.CacheKey, () => _api.GetAsync<List<MemberResponse>>("members"))).Value is { } members)
+		{
+			_members = members;
+			ShowSpenders();
 		}
 	}
 
@@ -574,6 +603,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_categorySection.IsVisible = kind != TransactionType.Transfer;
 		_payerSection.IsVisible = kind != TransactionType.Transfer;
 		_payerCaption.Text = kind == TransactionType.Income ? "Received from (optional)" : "Paid to (optional)";
+		_spenderSection.IsVisible = kind == TransactionType.Expense;
 		_toSection.IsVisible = kind == TransactionType.Transfer;
 
 		if (kind == TransactionType.Transfer && _toAccountId == null)
@@ -587,6 +617,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		ShowAccounts();
 		ShowPayers();
+		ShowSpenders();
 		ShowCategories();
 		ShowRepeat();
 		ShowAmounts();
@@ -666,6 +697,55 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		if (ranked.Count > FirstPayers)
 			_payerRow.Children.Add(Chip("More…", false, () => _ = MorePayersAsync(ranked), description: "Choose from everyone"));
+	}
+
+	/// <summary>
+	/// The household as chips, the account holder first and chosen until
+	/// someone else is picked; tap the chosen one again to leave it not
+	/// recorded. "New…" types a name, added when the entry is saved.
+	/// </summary>
+	private void ShowSpenders()
+	{
+		_spenderRow.Children.Clear();
+
+		if (_kind != TransactionType.Expense)
+			return;
+
+		if (!_spenderChosen && _spender == null && _members.FirstOrDefault(m => m.IsAccountHolder) is { } holder)
+			_spender = holder.Name;
+
+		var shown = _members.Where(m => m.IsActive).Select(m => m.Name).ToList();
+
+		if (_spender != null && !shown.Any(n => SameName(n, _spender)))
+			shown.Add(_spender);
+
+		foreach (var name in shown)
+		{
+			var chosen = _spender != null && SameName(name, _spender);
+			var it = name;
+
+			_spenderRow.Children.Add(Chip(name, chosen, () =>
+			{
+				_spender = chosen ? null : it;
+				_spenderChosen = true;
+				ShowSpenders();
+			}, description: chosen ? $"Spent by {name}, chosen. Tap to leave it not recorded." : $"Spent by {name}"));
+		}
+
+		_spenderRow.Children.Add(Chip("New…", false, () => _ = NewSpenderAsync(), Icons.Plus, description: "Add someone to the household"));
+	}
+
+	private async Task NewSpenderAsync()
+	{
+		var typed = await DisplayPromptAsync("Spent by", "Someone in your household: a partner, a child…", "OK", "Cancel", maxLength: Household.MaxName);
+		var name = Counterparties.Clean(typed);
+
+		if (name.Length == 0)
+			return;
+
+		_spender = _members.FirstOrDefault(m => SameName(m.Name, name))?.Name ?? name;
+		_spenderChosen = true;
+		ShowSpenders();
 	}
 
 	private static bool SameName(string a, string b) => Counterparties.Normalize(a) == Counterparties.Normalize(b);
@@ -904,6 +984,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_toAccountId = Account(last.ToAccountId) is { IsArchived: false } ? last.ToAccountId : null;
 		_categoryId = last.CategoryId;
 		_payer = last.Counterparty;
+		// An expense repeats its spender (or its "not recorded"); anything else leaves the default.
+		_spender = last.Type == TransactionType.Expense ? last.Spender : null;
+		_spenderChosen = last.Type == TransactionType.Expense;
 		_allCategories = false;
 
 		if (_categoryId != null && !Choosable().Any(c => c.Id == _categoryId))
@@ -977,6 +1060,10 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		if (_kind != TransactionType.Transfer && _payer != null)
 			query["counterparty"] = _payer;
 
+		// Empty says "not recorded", so the form does not pick the account holder again.
+		if (_kind == TransactionType.Expense)
+			query["spender"] = _spender ?? string.Empty;
+
 		query["date"] = _date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
 		_closing = true;
@@ -1047,7 +1134,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			ToAccountId = _kind == TransactionType.Transfer ? to!.Id : null,
 			ToAmount = _receivedSection.IsVisible ? received : null,
 			CategoryId = category?.Id,
-			Counterparty = _kind == TransactionType.Transfer ? null : _payer
+			Counterparty = _kind == TransactionType.Transfer ? null : _payer,
+			Spender = _kind == TransactionType.Expense ? _spender : null
 		};
 	}
 
@@ -1113,7 +1201,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 				request.ToAccountId,
 				request.ToAmount,
 				string.IsNullOrWhiteSpace(_description.Text) ? null : request.Description,
-				request.Counterparty));
+				request.Counterparty,
+				request.Spender));
 
 			// The entry went in; only its receipt was turned down.
 			if (refused.Count > 0)

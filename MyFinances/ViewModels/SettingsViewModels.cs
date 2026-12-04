@@ -27,6 +27,18 @@ namespace MyFinances.ViewModels
 
         /// <summary>For spending. Empty: worked out from the name.</summary>
         public CategoryGroup? Group { get; set; }
+
+        /// <summary>For spending: kept in view in its own card, with a monthly limit.</summary>
+        [Display(Name = "Habit")]
+        public bool IsHabit { get; set; }
+
+        /// <summary>In the reporting currency; empty for no limit.</summary>
+        [Display(Name = "Monthly limit")]
+        [Range(typeof(decimal), "0", "9999999999999", ErrorMessage = "Enter a limit of zero or more.")]
+        public decimal? MonthlyLimit { get; set; }
+
+        /// <summary>False when an older app left the habit out: it then stays as it was.</summary>
+        public bool HabitGiven { get; set; } = true;
     }
 
     public class CategoriesViewModel

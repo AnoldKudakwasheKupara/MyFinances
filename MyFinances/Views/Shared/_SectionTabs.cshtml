@@ -1,21 +1,22 @@
 @* Plan and People each hold several of the older pages. The selector pill switches
-   between them (Month, Save, Invest; Payers and payees, Debts), as the style
+   between them (Month, Save, Invest; Payers and payees, Debts, Household), as the style
    direction asks, instead of giving every page its own sidebar item. *@
 @{
     var current = ViewContext.RouteData.Values["controller"] as string;
 
     (string Label, string Controller)[]? tabs = current switch
     {
-        "Budgets" or "Goals" or "Holdings" =>
+        "Plan" or "Budgets" or "Goals" or "Holdings" =>
         [
-            ("Month", "Budgets"),
+            ("Month", "Plan"),
             ("Save", "Goals"),
             ("Invest", "Holdings")
         ],
-        "Counterparties" or "Debts" =>
+        "Counterparties" or "Debts" or "Household" =>
         [
             ("Payers and payees", "Counterparties"),
-            ("Debts and loans", "Debts")
+            ("Debts and loans", "Debts"),
+            ("Household", "Household")
         ],
         _ => null
     };
@@ -23,10 +24,12 @@
 
 @if (tabs is not null)
 {
-    <nav class="section-tabs" aria-label="@(current is "Budgets" or "Goals" or "Holdings" ? "Plan" : "People") views">
+    <nav class="section-tabs" aria-label="@(current is "Plan" or "Budgets" or "Goals" or "Holdings" ? "Plan" : "People") views">
         @foreach (var tab in tabs)
         {
-            var on = string.Equals(current, tab.Controller, StringComparison.OrdinalIgnoreCase);
+            // Budget history belongs to the month view.
+            var on = string.Equals(current, tab.Controller, StringComparison.OrdinalIgnoreCase)
+                || (current == "Budgets" && tab.Controller == "Plan");
 
             <a class="section-tab @(on ? "is-on" : "")"
                asp-controller="@tab.Controller"

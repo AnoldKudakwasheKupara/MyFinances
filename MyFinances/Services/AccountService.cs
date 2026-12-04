@@ -90,6 +90,7 @@ namespace MyFinances.Services
                     .AsNoTracking()
                     .Include(t => t.Category)
                     .Include(t => t.Party)
+                    .Include(t => t.Spender)
                     .Include(t => t.Account)
                     .Include(t => t.ToAccount)
                     .OrderByDescending(t => t.Date)

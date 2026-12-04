@@ -16,6 +16,7 @@ namespace MyFinances.Controllers
         private readonly UserPreferences _preferences;
         private readonly ReceiptStorage _receipts;
         private readonly CurrentUser _currentUser;
+        private readonly HouseholdService _household;
 
         public TransactionsController(
             ApplicationDbContext context,
@@ -24,8 +25,10 @@ namespace MyFinances.Controllers
             CategoryService categories,
             UserPreferences preferences,
             ReceiptStorage receipts,
-            CurrentUser currentUser)
+            CurrentUser currentUser,
+            HouseholdService household)
         {
+            _household = household;
             _context = context;
             _ledger = ledger;
             _search = search;
@@ -55,7 +58,8 @@ namespace MyFinances.Controllers
                 Unconverted = totals.Unconverted,
                 HasAccounts = await _context.Accounts.AnyAsync(),
                 CounterpartyName = filter.CounterpartyId == null ? null
-                    : await _context.Counterparties.Where(c => c.Id == filter.CounterpartyId).Select(c => c.Name).FirstOrDefaultAsync()
+                    : await _context.Counterparties.Where(c => c.Id == filter.CounterpartyId).Select(c => c.Name).FirstOrDefaultAsync(),
+                Members = await _household.ListAsync()
             });
         }
 
@@ -74,6 +78,7 @@ namespace MyFinances.Controllers
                 .Include(t => t.ToAccount)
                 .Include(t => t.Category)
                 .Include(t => t.Party)
+                .Include(t => t.Spender)
                 .FirstOrDefaultAsync(t => t.Id == id);
 
             return transaction == null ? NotFound() : View(transaction);
@@ -89,7 +94,9 @@ namespace MyFinances.Controllers
             var form = new TransactionFormViewModel
             {
                 Type = type,
-                AccountId = accountId ?? settings.DefaultAccountId ?? 0
+                AccountId = accountId ?? settings.DefaultAccountId ?? 0,
+                // A new expense is the account holder's until someone else is picked.
+                SpenderId = (await _household.AccountHolderAsync(save: true)).Id
             };
 
             await FillAsync(form);
@@ -130,7 +137,7 @@ namespace MyFinances.Controllers
 
         public async Task<IActionResult> Edit(int id)
         {
-            var t = await _context.Transactions.AsNoTracking().Include(x => x.Party).FirstOrDefaultAsync(x => x.Id == id);
+            var t = await _context.Transactions.AsNoTracking().Include(x => x.Party).Include(x => x.Spender).FirstOrDefaultAsync(x => x.Id == id);
 
             if (t == null)
                 return NotFound();
@@ -154,6 +161,7 @@ namespace MyFinances.Controllers
                 IncomeCategoryId = t.Type == TransactionType.Income ? t.CategoryId : null,
                 ExpenseCategoryId = t.Type == TransactionType.Expense ? t.CategoryId : null,
                 Counterparty = t.Party?.Name,
+                SpenderId = t.Type == TransactionType.Expense ? t.SpenderId : null,
                 Notes = t.Notes,
                 ExistingReceiptName = t.ReceiptFileName
             };
@@ -272,6 +280,10 @@ namespace MyFinances.Controllers
                 .Select(c => c.Name)
                 .Take(500)
                 .ToListAsync();
+
+            form.Members = (await _household.ListAsync())
+                .Where(m => m.IsActive || m.Id == existing?.SpenderId || m.Id == form.SpenderId)
+                .ToList();
 
             return form;
         }

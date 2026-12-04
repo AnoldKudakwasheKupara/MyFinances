@@ -1,0 +1,303 @@
+@model PlanMonthViewModel
+@using MyFinances.Contracts
+@using MyFinances.Services
+@{
+    ViewData["Title"] = "Plan";
+    var m = Model.Month;
+    var c = m.Currency;
+    string M(decimal v) => Money.Format(v, c);
+    string Window(DateOnly from, DateOnly to) => from.Year == to.Year ? $"{from:d MMM} – {to:d MMM yyyy}" : $"{from:d MMM yyyy} – {to:d MMM yyyy}";
+    string Width(decimal percent) => Math.Clamp(percent, 0, 100).ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+
+@if (!m.AnyPlan)
+{
+    <div class="page-head">
+        <div>
+            <h1 class="page-heading">Your monthly plan</h1>
+            <p class="page-lede">The income you can count on, what you plan to spend it on, and what that leaves to save.</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-bullseye" aria-hidden="true"></i></div>
+            <div class="empty-title">Start your monthly plan</div>
+            <p class="empty-text">
+                @if (Model.HasBudgets)
+                {
+                    <text>Your budgets can be its first lines: monthly ones as they are, quarterly and yearly ones as a monthly share. Your budgets stay as they are.</text>
+                }
+                else
+                {
+                    <text>Add the income you can count on and what you plan to spend, and the plan works out what you can save each month.</text>
+                }
+            </p>
+            @if (Model.HasBudgets)
+            {
+                <form asp-action="FromBudgets" method="post" class="d-inline">
+                    <button class="btn btn-primary" type="submit">Start from my budgets</button>
+                </form>
+                <p class="small text-muted mt-2 mb-0">Or <a asp-action="Edit">start from scratch</a>.</p>
+            }
+            else
+            {
+                <a class="btn btn-primary" asp-action="Edit">Start my plan</a>
+            }
+        </div>
+    </div>
+    return;
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">@(m.PlanName ?? "Plan")</h1>
+        <p class="page-lede">Your plan for the cycle, against what has actually come in and gone out. Projections are estimates at this pace.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-light" asp-controller="Budgets" asp-action="Index"><i class="bi bi-pie-chart" aria-hidden="true"></i> Budget history</a>
+        <a class="btn btn-primary" asp-action="Edit"><i class="bi bi-pencil" aria-hidden="true"></i> Edit plan</a>
+    </div>
+</div>
+
+<nav class="d-flex align-items-center gap-2 flex-wrap mb-3" aria-label="Cycle">
+    <a class="btn btn-sm btn-light" asp-route-date="@m.Previous.ToString("yyyy-MM-dd")" aria-label="Previous cycle"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+    <h2 class="h6 fw-bold mb-0 px-2">@Window(m.CycleStart, m.CycleEnd)</h2>
+    @if (m.Next is { } next)
+    {
+        <a class="btn btn-sm btn-light" asp-route-date="@next.ToString("yyyy-MM-dd")" aria-label="Next cycle"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    }
+    @if (!m.IsCurrent)
+    {
+        <a class="btn btn-sm btn-link" asp-action="Index">This cycle</a>
+    }
+    else
+    {
+        <span class="small text-muted">@m.DaysLeft @(m.DaysLeft == 1 ? "day" : "days") to go</span>
+    }
+</nav>
+
+@if (!m.HasPlan)
+{
+    <div class="card"><div class="empty-state is-compact">
+        <div class="empty-title">No plan ran in this cycle</div>
+        <p class="empty-text">Your plan starts later. @(m.Spent > 0 ? $"Spending in this cycle came to {M(m.Spent)}." : "")</p>
+        <a class="btn btn-light" asp-action="Index">Back to this cycle</a>
+    </div></div>
+    return;
+}
+
+<div class="card mb-3">
+    <div class="card-body d-flex gap-3 align-items-start flex-wrap">
+        <span class="status-pill @PlanLook.Tone(m.Verdict)"><i class="bi bi-@PlanLook.Icon(m.Verdict)" aria-hidden="true"></i> @Plans.Text(m.Verdict)</span>
+        <ul class="mb-0 ps-3 flex-grow-1">
+            @foreach (var reason in m.Reasons)
+            {
+                <li>@reason</li>
+            }
+        </ul>
+    </div>
+</div>
+
+<div class="stat-grid">
+    <div class="stat-card is-hero">
+        <div class="stat-top"><span class="stat-label">@(m.IsCurrent ? "Left to spend" : "Left at the end")</span><span class="stat-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@M(m.LeftToSpend)</div>
+        <div class="stat-note">@(m.PerDay is { } perDay ? $"About {M(perDay)} a day for {m.DaysLeft} {(m.DaysLeft == 1 ? "day" : "days")}" : "What the lines had left, never below zero")</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Saving</span><span class="stat-icon"><i class="bi bi-piggy-bank" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@(m.Saving.Planned is { } planned ? M(planned) : "Not known yet")</div>
+        <div class="stat-note">
+            @(m.Saving.Planned == null ? "Add income you can count on" : "planned")
+            @if (m.Saving.Projected is { } projected)
+            {
+                <text> · @(m.IsCurrent ? "heading for" : "came to") @M(projected)</text>
+            }
+            · so far @M(m.Saving.SoFar)
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Income</span><span class="stat-icon tone-green"><i class="bi bi-arrow-down-left" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@M(m.Income.Received)</div>
+        <div class="stat-note">received of @M(m.Income.Expected) expected@(m.Income.StillExpected > 0 ? $" · {M(m.Income.StillExpected)} still expected" : "")</div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-header">
+                <span class="panel-title">Plan lines</span>
+                <span class="panel-note">in @c</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-stack mb-0">
+                    <thead>
+                        <tr>
+                            <th>Line</th>
+                            <th class="text-end">Planned</th>
+                            <th class="text-end">Spent</th>
+                            <th class="text-end">Left</th>
+                            <th class="text-end">Projected</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in m.Lines)
+                        {
+                            <tr>
+                                <td data-label="Line">
+                                    <div class="d-flex align-items-center gap-2 fw-semibold">
+                                        <i class="bi bi-@line.Icon text-muted" aria-hidden="true"></i>
+                                        @if (line.CategoryId != null && line.MemberId == null)
+                                        {
+                                            <a asp-controller="Transactions" asp-action="Index" asp-route-categoryId="@line.CategoryId" asp-route-type="Expense" asp-route-from="@m.CycleStart.ToString("yyyy-MM-dd")" asp-route-to="@m.CycleEnd.ToString("yyyy-MM-dd")">@line.Name</a>
+                                        }
+                                        else if (line.MemberId != null && line.CategoryId == null && line.Group == null)
+                                        {
+                                            <a asp-controller="Transactions" asp-action="Index" asp-route-spenderId="@line.MemberId" asp-route-type="Expense" asp-route-from="@m.CycleStart.ToString("yyyy-MM-dd")" asp-route-to="@m.CycleEnd.ToString("yyyy-MM-dd")">@line.Name</a>
+                                        }
+                                        else
+                                        {
+                                            <span>@line.Name</span>
+                                        }
+                                    </div>
+                                    <div class="meter mt-2 @PlanLook.Meter(line.Status)" role="progressbar" aria-valuenow="@((int)line.Percent)" aria-valuemin="0" aria-valuemax="100" aria-label="@line.Name: @line.Percent.ToString("0")% of the plan used">
+                                        <span style="width:@Width(line.Percent)%"></span>
+                                    </div>
+                                    <div class="small text-muted mt-1">@line.Hint</div>
+                                </td>
+                                <td data-label="Planned" class="text-end num">
+                                    @M(line.Amount)
+                                    @if (line.Carried > 0)
+                                    {
+                                        <div class="small text-muted">incl. @M(line.Carried) carried over</div>
+                                    }
+                                    @if (line.Ceiling is { } ceiling && ceiling > line.Amount)
+                                    {
+                                        <div class="small text-muted">may stretch to @M(ceiling)</div>
+                                    }
+                                </td>
+                                <td data-label="Spent" class="text-end num">@M(line.Spent)</td>
+                                <td data-label="Left" class="text-end num">@M(line.Left)</td>
+                                <td data-label="Projected" class="text-end num">@(line.Projected is { } p ? M(p) : "—")</td>
+                                <td data-label="Status">
+                                    <span class="status-pill @PlanLook.Tone(line.Status, line.ProjectedStatus)"><i class="bi bi-@PlanLook.Icon(line.Status, line.ProjectedStatus)" aria-hidden="true"></i> @Plans.Badge(line.Status, line.ProjectedStatus)</span>
+                                </td>
+                            </tr>
+                        }
+                        @if (m.NotInPlan is { } outside)
+                        {
+                            <tr>
+                                <td data-label="Line">
+                                    <div class="d-flex align-items-center gap-2 fw-semibold"><i class="bi bi-dash-circle text-muted" aria-hidden="true"></i> @Plans.NotInPlan</div>
+                                    <div class="small text-muted mt-1">Spending that no line of the plan takes. Add a line for it, or a group line to catch it.</div>
+                                </td>
+                                <td data-label="Planned" class="text-end num">—</td>
+                                <td data-label="Spent" class="text-end num">@M(outside.Spent)</td>
+                                <td data-label="Left" class="text-end num">—</td>
+                                <td data-label="Projected" class="text-end num">—</td>
+                                <td data-label="Status"><span class="status-pill tone-slate"><i class="bi bi-info-circle" aria-hidden="true"></i> Not planned</span></td>
+                            </tr>
+                        }
+                        @if (!m.Lines.Any() && m.NotInPlan == null)
+                        {
+                            <tr><td colspan="6" class="text-muted">The plan has no lines yet. <a asp-action="Edit">Add some</a>.</td></tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <td data-label="Line">All spending</td>
+                            <td data-label="Planned" class="text-end num">@M(m.Lines.Sum(l => l.Amount))</td>
+                            <td data-label="Spent" class="text-end num">@M(m.Spent)</td>
+                            <td data-label="Left" class="text-end num">@M(m.Lines.Sum(l => l.Left))</td>
+                            <td></td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Money coming in</span></div>
+            <ul class="list-rows">
+                @foreach (var s in m.Income.Sources)
+                {
+                    <li class="list-row">
+                        <div class="list-row-main">
+                            <span class="list-row-title">@s.Source</span>
+                            <span class="list-row-sub">
+                                @(s.IsGuaranteed ? "Counted" : "Extra") · @M(s.Received) of @M(s.Expected)
+                                @if (s.StillExpected > 0)
+                                {
+                                    <text> · @M(s.StillExpected) @(m.CycleEnd < UserPreferences.Today ? "did not come" : "still expected")</text>
+                                }
+                            </span>
+                        </div>
+                        <span class="status-pill @(s.IsGuaranteed ? "tone-green" : "tone-slate")">@(s.IsGuaranteed ? "Counted" : "Extra")</span>
+                    </li>
+                }
+                @if (m.Income.NoSource > 0)
+                {
+                    <li class="list-row">
+                        <div class="list-row-main">
+                            <span class="list-row-title">Income with no source in the plan</span>
+                            <span class="list-row-sub">@M(m.Income.NoSource) received</span>
+                        </div>
+                    </li>
+                }
+                @if (!m.Income.Sources.Any() && m.Income.NoSource == 0)
+                {
+                    <li class="list-row"><div class="list-row-main"><span class="list-row-sub">No income in the plan yet. <a asp-action="Edit">Add what you can count on</a>.</span></div></li>
+                }
+            </ul>
+            @if (m.Income.Extra > 0)
+            {
+                <div class="card-footer small">
+                    <strong>Extra income received: @M(m.Income.Extra).</strong>
+                    It is not counted in the planned saving. Until it is set aside for a goal, it is part of what is left to spend.
+                </div>
+            }
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Saving</span></div>
+            <div class="card-body">
+                <dl class="row mb-0 small">
+                    <dt class="col-7">Planned</dt>
+                    <dd class="col-5 text-end num">@(m.Saving.Planned is { } sp ? M(sp) : "—")</dd>
+                    <dt class="col-7">@(m.IsCurrent ? "Heading for (an estimate)" : "Came to")</dt>
+                    <dd class="col-5 text-end num">@(m.Saving.Projected is { } pr ? M(pr) : "—")</dd>
+                    <dt class="col-7">So far: income less spending</dt>
+                    <dd class="col-5 text-end num">@M(m.Saving.SoFar)</dd>
+                </dl>
+                <p class="small text-muted mt-2 mb-0">Planned saving is the income you can count on less the plan's lines. It is worked out, never typed.</p>
+            </div>
+        </div>
+
+        @if (m.MissingRates.Any())
+        {
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> No exchange rate</span></div>
+                <ul class="list-rows">
+                    @foreach (var r in m.MissingRates.Take(10))
+                    {
+                        <li class="list-row">
+                            <div class="list-row-main">
+                                <span class="list-row-title">@r.Description</span>
+                                <span class="list-row-sub">@r.Date.ToString("d MMM yyyy") · @Money.Format(r.Amount, r.Currency)</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+                <div class="card-footer small">
+                    These are left out of the figures rather than guessed. <a asp-controller="ExchangeRates" asp-action="Index">Record a rate to @c</a>.
+                </div>
+            </div>
+        }
+    </div>
+</div>

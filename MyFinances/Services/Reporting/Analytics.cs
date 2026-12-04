@@ -16,7 +16,9 @@ namespace MyFinances.Services.Reporting
         int AccountId,
         int? CounterpartyId = null,
         string? Counterparty = null,
-        CategoryGroup? Group = null);
+        CategoryGroup? Group = null,
+        int? SpenderId = null,
+        string? Spender = null);
 
     public class FlowSet
     {
@@ -85,7 +87,9 @@ namespace MyFinances.Services.Reporting
                     t.CounterpartyId,
                     Counterparty = t.Party != null ? t.Party.Name : null,
                     CategoryKind = t.Category != null ? (CategoryKind?)t.Category.Kind : null,
-                    CategoryGroup = t.Category != null ? t.Category.Group : null
+                    CategoryGroup = t.Category != null ? t.Category.Group : null,
+                    t.SpenderId,
+                    Spender = t.Spender != null ? t.Spender.Name : null
                 })
                 .ToListAsync();
 
@@ -97,7 +101,8 @@ namespace MyFinances.Services.Reporting
                     .Select(r => new Flow(
                         r.Date, r.Type, r.CategoryId, r.Category ?? "Uncategorised", r.Icon ?? "tag", r.ReportingAmount!.Value, r.Description, r.AccountId,
                         r.CounterpartyId, r.Counterparty,
-                        r.CategoryKind == null ? null : Contracts.CategoryGroups.Of(r.CategoryKind.Value, r.CategoryGroup, r.Category)))
+                        r.CategoryKind == null ? null : Contracts.CategoryGroups.Of(r.CategoryKind.Value, r.CategoryGroup, r.Category),
+                        r.SpenderId, r.Spender))
                     .ToList(),
                 Unconverted = rows.Count - usable.Count
             };
@@ -136,6 +141,28 @@ namespace MyFinances.Services.Reporting
                 .Select(g => new CategoryTotal(
                     g.Key,
                     g.Key == null ? NoParty : g.First().Counterparty ?? NoParty,
+                    "person",
+                    g.Sum(r => r.Amount),
+                    total == 0 ? 0 : Math.Round(g.Sum(r => r.Amount) / total * 100, 1)))
+                .OrderBy(c => c.CategoryId == null)
+                .ThenByDescending(c => c.Amount)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Spending per household member, largest first, with spending no
+        /// one was recorded for last. CategoryId carries the member's id.
+        /// </summary>
+        public static List<CategoryTotal> ByMember(FlowSet flows)
+        {
+            var rows = flows.Of(TransactionType.Expense).ToList();
+            var total = rows.Sum(r => r.Amount);
+
+            return rows
+                .GroupBy(r => r.SpenderId)
+                .Select(g => new CategoryTotal(
+                    g.Key,
+                    g.Key == null ? Contracts.Household.NotRecorded : g.First().Spender ?? Contracts.Household.NotRecorded,
                     "person",
                     g.Sum(r => r.Amount),
                     total == 0 ? 0 : Math.Round(g.Sum(r => r.Amount) / total * 100, 1)))

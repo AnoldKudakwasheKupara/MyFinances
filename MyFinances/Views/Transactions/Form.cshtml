@@ -122,6 +122,19 @@
                     <span asp-validation-for="Counterparty" class="text-danger"></span>
                 </div>
 
+                <div class="col-md-6" data-show-for="Expense">
+                    <label asp-for="SpenderId" class="form-label"></label>
+                    <select asp-for="SpenderId" class="form-select">
+                        <option value="">Not recorded</option>
+                        @foreach (var m in Model.Members)
+                        {
+                            <option value="@m.Id" selected="@(m.Id == Model.SpenderId)">@m.Name@(m.IsActive ? "" : " — hidden")</option>
+                        }
+                    </select>
+                    <div class="form-text">Who in the household spent it. Manage the list under <a asp-controller="Household" asp-action="Index">Household</a>.</div>
+                    <span asp-validation-for="SpenderId" class="text-danger"></span>
+                </div>
+
                 <div class="col-md-6" data-show-for="Transfer">
                     <label asp-for="ToAccountId" class="form-label"></label>
                     <select asp-for="ToAccountId" class="form-select" data-account-select>

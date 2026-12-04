@@ -241,6 +241,26 @@
                         </VerticalStackLayout>
                     </Border>
 
+                    <!-- This cycle: the monthly plan in short -->
+                    <Border Style="{StaticResource Card}" IsVisible="{Binding HasCycle}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPlanTapped" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="6">
+                            <Grid Style="{StaticResource PanelHead}">
+                                <Label Text="&#xf0ae;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="This cycle" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <Label Text="LEFT TO SPEND" Style="{StaticResource Eyebrow}" FontSize="10" />
+                            <Label Text="{Binding CycleLeft}" FontFamily="MontserratBold" FontSize="22" />
+                            <HorizontalStackLayout Spacing="6">
+                                <Label Text="{Binding CycleGlyph}" FontFamily="FA" FontSize="13" TextColor="{Binding CycleInk}" VerticalOptions="Center" />
+                                <Label Text="{Binding CycleVerdict}" FontFamily="MontserratSemiBold" FontSize="13" TextColor="{Binding CycleInk}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <Label Text="{Binding CycleNote}" Style="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                    </Border>
+
                     <!-- Budgets -->
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout>
@@ -259,6 +279,31 @@
                                             </Grid>
                                             <ProgressBar Progress="{Binding Progress}" ProgressColor="{Binding Bar}" />
                                             <Label Text="{Binding Detail}" Style="{StaticResource Muted}" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Habits this month -->
+                    <Border Style="{StaticResource Card}" IsVisible="{Binding HasHabits}">
+                        <VerticalStackLayout>
+                            <Grid Style="{StaticResource PanelHead}">
+                                <Label Text="&#xf7b6;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="Habits this month" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Habits}" Spacing="14">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:HabitRow">
+                                        <VerticalStackLayout Spacing="6">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <Label Text="{Binding Title}" Style="{StaticResource RowTitle}" FontSize="13" />
+                                                <Label Grid.Column="1" Text="{Binding Amount}" FontFamily="MontserratSemiBold" FontSize="13" />
+                                            </Grid>
+                                            <ProgressBar Progress="{Binding Progress}" ProgressColor="{Binding Bar}" IsVisible="{Binding HasLimit}" />
+                                            <Label Text="{Binding Sentence}" Style="{StaticResource Muted}" IsVisible="{Binding HasSentence}" />
+                                            <Label Text="{Binding ByMember}" Style="{StaticResource Muted}" IsVisible="{Binding HasByMember}" />
                                         </VerticalStackLayout>
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>

@@ -150,6 +150,7 @@ namespace MyFinances.Controllers
                     .Include(t => t.ToAccount)
                     .Include(t => t.Category)
                     .Include(t => t.Party)
+                    .Include(t => t.Spender)
                     .Where(t => t.CounterpartyId == id)
                     .OrderByDescending(t => t.Date)
                     .ThenByDescending(t => t.Id)

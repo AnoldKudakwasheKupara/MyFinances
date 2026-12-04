@@ -1,0 +1,244 @@
+@model PlanFormViewModel
+@using System.Text.Json
+@using MyFinances.Contracts
+@using MyFinances.Services
+@{
+    ViewData["Title"] = "Edit plan";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Plan", Url.Action("Index")!) };
+    var o = Model.Overview!;
+    var hasPlan = o.Current != null;
+    string D(DateOnly d) => d.ToString("d MMM yyyy");
+    var ratesJson = JsonSerializer.Serialize(Model.Rates);
+    var blank = (Index: "__i__", Line: new PlanLineForm(), Form: Model);
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">@(hasPlan ? "Edit your plan" : "Your monthly plan")</h1>
+        <p class="page-lede">
+            The income you can count on, the lines you plan to spend it on, and what that leaves to save. Saving is worked out for you as you type.
+        </p>
+    </div>
+</div>
+
+<form method="post" asp-action="Edit" data-plan-editor data-rates="@ratesJson">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <div class="row g-3">
+        <div class="col-xl-8">
+
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">The plan</span></div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label" for="Name">Name</label>
+                            <input class="form-control" id="Name" name="Name" value="@Model.Name" maxlength="@Plans.MaxName" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="PayDay">Payday</label>
+                            <input class="form-control num" id="PayDay" name="PayDay" type="number" min="1" max="28" value="@Model.PayDay" aria-describedby="payday-help" />
+                            <div class="form-text" id="payday-help">Day 1 to 28. Each cycle runs from payday to the day before the next.</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="Currency">Plan currency</label>
+                            <select class="form-select" id="Currency" name="Currency" asp-items="EnumText.Options<Currency>(Model.Currency)"></select>
+                            <div class="form-text">Other currencies are converted at the rate of each entry's own date.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header">
+                    <span class="panel-title">Money coming in</span>
+                    <span class="panel-note">Only income you can count on sets the planned saving</span>
+                </div>
+                <div data-incomes>
+                    @for (var i = 0; i < Model.Incomes.Count; i++)
+                    {
+                        var x = Model.Incomes[i];
+                        <div class="card-body border-bottom" data-row>
+                            <input type="hidden" name="Incomes[@i].Key" value="@x.Key" data-key />
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-4">
+                                    <label class="form-label small">Who pays it</label>
+                                    <input class="form-control" name="Incomes[@i].Source" value="@x.Source" list="plan-payers" placeholder="e.g. My employer" data-source-name />
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label class="form-label small">Amount</label>
+                                    <input class="form-control num" name="Incomes[@i].ExpectedAmount" type="number" step="0.01" min="0" value="@x.ExpectedAmount?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" data-amount-input />
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label class="form-label small">Currency</label>
+                                    <select class="form-select" name="Incomes[@i].Currency" asp-items="EnumText.Options<Currency>(x.Currency)" data-currency></select>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label class="form-label small">How often</label>
+                                    <select class="form-select" name="Incomes[@i].Frequency" data-frequency>
+                                        @foreach (var f in Enum.GetValues<Frequency>())
+                                        {
+                                            <option value="@f" selected="@(f == x.Frequency)">@Plans.Text(f)</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-2 d-flex gap-2 align-items-center">
+                                    <div class="form-check mb-2">
+                                        <input class="form-check-input" type="checkbox" name="Incomes[@i].IsGuaranteed" value="true" id="g-@i" checked="@x.IsGuaranteed" data-guaranteed />
+                                        <input type="hidden" name="Incomes[@i].IsGuaranteed" value="false" />
+                                        <label class="form-check-label small" for="g-@i">I can count on it</label>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-light ms-auto" data-remove aria-label="Remove this income"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="card-body">
+                    <button type="button" class="btn btn-sm btn-light" data-add="income-template"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another source</button>
+                    <span class="small text-muted ms-2">Money that comes and goes is shown as extra when it arrives, never counted in advance.</span>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header">
+                    <span class="panel-title">Plan lines</span>
+                    <span class="panel-note">A category, a whole group, or someone's own spending</span>
+                </div>
+                <div data-lines>
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        var row = (Index: i.ToString(), Line: Model.Lines[i], Form: Model);
+                        <partial name="_PlanLineRow" model="row" />
+                    }
+                </div>
+                <div class="card-body">
+                    <button type="button" class="btn btn-sm btn-light" data-add="line-template"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a line</button>
+                    <span class="small text-muted ms-2">Each expense counts on the most specific line: someone's line first, then a category, then a group. The rest shows as "Not in the plan".</span>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-body">
+                    <fieldset>
+                        <legend class="form-label fw-semibold">When the changes start</legend>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="From" id="from-this" value="@PlanStart.ThisCycle" checked="@(Model.From == PlanStart.ThisCycle)" />
+                            <label class="form-check-label" for="from-this">From this cycle (@D(o.CycleStart) – @D(o.CycleEnd))</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="From" id="from-next" value="@PlanStart.NextCycle" checked="@(Model.From == PlanStart.NextCycle)" />
+                            <label class="form-check-label" for="from-next">From the next cycle, starting @D(o.NextCycleStart)</label>
+                        </div>
+                        <div class="form-text">Cycles that have already ended keep the plan they had.</div>
+                    </fieldset>
+                    <input type="hidden" name="Notes" value="@Model.Notes" />
+                    <div class="form-actions">
+                        <a class="btn btn-light" asp-action="Index">Cancel</a>
+                        <button class="btn btn-primary" type="submit">Save plan</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="card mb-3 sticky-xl-top" aria-live="polite">
+                <div class="card-header"><span class="panel-title">Your plan so far</span></div>
+                <div class="card-body">
+                    <div class="stat-label">You can save</div>
+                    <div class="stat-value num" data-saving>—</div>
+                    <p class="small text-muted mb-2" data-saving-note></p>
+                    <dl class="row mb-0 small">
+                        <dt class="col-7">Income counted on</dt>
+                        <dd class="col-5 text-end num" data-income-total>—</dd>
+                        <dt class="col-7">Planned lines</dt>
+                        <dd class="col-5 text-end num" data-lines-total>—</dd>
+                    </dl>
+                    <p class="small text-muted mt-2 mb-0" data-rate-note hidden>Some income is in a currency with no rate to the plan currency, so it is left out of this figure.</p>
+                </div>
+            </div>
+
+            @if (o.Versions.Any())
+            {
+                <div class="card mb-3">
+                    <div class="card-header"><span class="panel-title">Versions</span></div>
+                    <ul class="list-rows">
+                        @foreach (var v in o.Versions)
+                        {
+                            <li class="list-row">
+                                <div class="list-row-main">
+                                    <span class="list-row-title">@v.Name @(v.IsCurrent ? "(this cycle)" : "")</span>
+                                    <span class="list-row-sub">From @D(v.EffectiveFrom)@(v.EffectiveTo is { } to ? " to " + D(to) : "")</span>
+                                </div>
+                                @if (v.CanChange && !(v.IsCurrent && o.Versions.Count == 1))
+                                {
+                                    <button class="btn btn-sm btn-light" type="submit" form="delete-@v.Id" aria-label="Remove the version from @D(v.EffectiveFrom)"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <div class="card-footer small text-muted">A version that has planned an earlier cycle stays, so past cycles never change.</div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <datalist id="plan-payers">
+        @foreach (var p in Model.Payers)
+        {
+            <option value="@p"></option>
+        }
+    </datalist>
+</form>
+
+@foreach (var v in o.Versions.Where(v => v.CanChange))
+{
+    <form asp-action="Delete" method="post" id="delete-@v.Id" data-confirm="Remove the plan version from @D(v.EffectiveFrom)?">
+        <input type="hidden" name="id" value="@v.Id" />
+    </form>
+}
+
+<template id="income-template">
+    <div class="card-body border-bottom" data-row>
+        <input type="hidden" name="Incomes[__i__].Key" value="__i__" data-key />
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small">Who pays it</label>
+                <input class="form-control" name="Incomes[__i__].Source" list="plan-payers" placeholder="e.g. My employer" data-source-name />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small">Amount</label>
+                <input class="form-control num" name="Incomes[__i__].ExpectedAmount" type="number" step="0.01" min="0" data-amount-input />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small">Currency</label>
+                <select class="form-select" name="Incomes[__i__].Currency" asp-items="EnumText.Options<Currency>(Model.Currency)" data-currency></select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small">How often</label>
+                <select class="form-select" name="Incomes[__i__].Frequency" data-frequency>
+                    @foreach (var f in Enum.GetValues<Frequency>())
+                    {
+                        <option value="@f" selected="@(f == Frequency.Monthly)">@Plans.Text(f)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-2 d-flex gap-2 align-items-center">
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="Incomes[__i__].IsGuaranteed" value="true" id="g-__i__" checked data-guaranteed />
+                    <input type="hidden" name="Incomes[__i__].IsGuaranteed" value="false" />
+                    <label class="form-check-label small" for="g-__i__">I can count on it</label>
+                </div>
+                <button type="button" class="btn btn-sm btn-light ms-auto" data-remove aria-label="Remove this income"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+            </div>
+        </div>
+    </div>
+</template>
+
+<template id="line-template">
+    <partial name="_PlanLineRow" model="blank" />
+</template>
+
+@section Scripts {
+    <script src="~/js/plan-editor.js" asp-append-version="true"></script>
+}

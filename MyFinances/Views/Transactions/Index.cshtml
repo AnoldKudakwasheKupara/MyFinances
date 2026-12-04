@@ -76,6 +76,19 @@
                     }
                 </select>
             </div>
+            @if (Model.Members.Count > 1 || f.SpenderId != null)
+            {
+                <div>
+                    <label class="form-label" for="spenderId">Spent by</label>
+                    <select class="form-select" id="spenderId" name="spenderId">
+                        <option value="">Everyone</option>
+                        @foreach (var m in Model.Members)
+                        {
+                            <option value="@m.Id" selected="@(m.Id == f.SpenderId)">@m.Name</option>
+                        }
+                    </select>
+                </div>
+            }
             @if (f.CounterpartyId != null)
             {
                 <input type="hidden" name="counterpartyId" value="@f.CounterpartyId" />

@@ -13,6 +13,7 @@
             Income and expense categories are kept apart, so spending can never be filed as income.
             A category in use can be deactivated: its history stays, but new transactions cannot pick it.
             Each spending category sits in a group, such as Needs or Family support, so reports can show the big picture first.
+            Mark a spending category as a habit (alcohol, betting, takeaways) to keep it in view on the dashboard, with a monthly limit if you want one.
         </p>
     </div>
 </div>
@@ -54,6 +55,10 @@
                                     @if (row.Group is { } group)
                                     {
                                         <span class="status-pill tone-teal me-1" title="@(row.GroupChosen ? "Group" : "Suggested from the name")">@CategoryGroups.Text(group)@(row.GroupChosen ? "" : " · suggested")</span>
+                                    }
+                                    @if (c.IsHabit)
+                                    {
+                                        <span class="status-pill tone-amber me-1">Habit@(c.MonthlyLimit is { } limit ? " · limit " + limit.ToString("N2") + " a month" : "")</span>
                                     }
                                     @(row.TransactionCount == 0 ? "Not used yet" : $"{row.TransactionCount} transaction(s)")
                                     @if (!c.IsActive)
@@ -112,6 +117,21 @@
                                 <option value="@g" selected="@(Model.Form.Group == g)">@CategoryGroups.Text(g)</option>
                             }
                         </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input asp-for="Form.IsHabit" class="form-check-input" />
+                            <label asp-for="Form.IsHabit" class="form-check-label">A habit <span class="text-muted fw-normal">(spending only)</span></label>
+                        </div>
+                        <div class="form-text">Kept in view on the dashboard and in the habit spending report.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.MonthlyLimit" class="form-label">Monthly limit <span class="text-muted fw-normal">(optional, for a habit)</span></label>
+                        <input asp-for="Form.MonthlyLimit" class="form-control" type="number" step="0.01" min="0" inputmode="decimal" />
+                        <div class="form-text">In your reporting currency. Leave it empty for no limit.</div>
+                        <span asp-validation-for="Form.MonthlyLimit" class="text-danger"></span>
                     </div>
 
                     <div class="mb-3">

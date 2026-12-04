@@ -1,0 +1,138 @@
+@model HouseholdViewModel
+@using MyFinances.Contracts
+@using MyFinances.Services
+@{
+    ViewData["Title"] = "Household";
+    var editing = Model.Form.Id != null;
+    var shown = Model.Members.Where(m => m.IsActive).ToList();
+    var hidden = Model.Members.Where(m => !m.IsActive).ToList();
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Household</h1>
+        <p class="page-lede">
+            The people whose spending you record, you included. Pick who spent it ("Spent by") on an expense,
+            and spending adds up per person here and in the reports. Everyone is shown the same way, the account holder too.
+        </p>
+    </div>
+</div>
+
+<div class="row g-3">
+
+    <div class="col-xl-8">
+        @foreach (var (title, rows) in new[] { ("In the pickers", shown), ("Hidden from the pickers", hidden) })
+        {
+            if (!rows.Any())
+            {
+                continue;
+            }
+
+            <div class="card mb-3">
+                <div class="card-header">
+                    <span class="panel-title">@title</span>
+                    <span class="panel-note">@rows.Count</span>
+                </div>
+                <ul class="list-rows">
+                    @foreach (var m in rows)
+                    {
+                        <li class="list-row @(m.IsActive ? "" : "opacity-75")">
+                            <span class="cat-icon tone-teal"><i class="bi bi-@(m.IsAccountHolder ? "person-circle" : "person")" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <span class="list-row-title">@m.Name</span>
+                                <span class="list-row-sub">
+                                    @Household.Text(m.Role)
+                                    · @(m.ExpenseCount == 0 ? "no expenses yet" : m.ExpenseCount == 1 ? "1 expense" : $"{m.ExpenseCount} expenses")
+                                    @if (m.ExpenseCount > 0)
+                                    {
+                                        <text>· </text><a asp-controller="Transactions" asp-action="Index" asp-route-spenderId="@m.Id">see them</a>
+                                    }
+                                </span>
+                            </div>
+                            <div class="list-row-end d-flex align-items-center gap-1">
+                                @if (m.Spent > 0)
+                                {
+                                    <span class="amount num me-2">@Money.Format(m.Spent, m.ReportingCurrency)</span>
+                                }
+                                <a class="btn btn-sm btn-light" asp-route-edit="@m.Id" aria-label="Change @m.Name"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                @if (!m.IsAccountHolder)
+                                {
+                                    <form asp-action="Active" method="post">
+                                        <input type="hidden" name="id" value="@m.Id" />
+                                        <input type="hidden" name="active" value="@(!m.IsActive)" />
+                                        <button class="btn btn-sm btn-light" type="submit">@(m.IsActive ? "Hide" : "Show")</button>
+                                    </form>
+                                    @if (m.ExpenseCount == 0)
+                                    {
+                                        <form asp-action="Delete" method="post" data-confirm="Delete @m.Name?">
+                                            <input type="hidden" name="id" value="@m.Id" />
+                                            <button class="btn btn-sm btn-light" type="submit" aria-label="Delete @m.Name"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                                        </form>
+                                    }
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <p class="small text-muted">
+            Spending is shown as facts about the spending, never as judgements about anyone. An expense with nobody picked
+            is shown as "not recorded" and is never counted as anyone's.
+        </p>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header"><span class="panel-title">@(editing ? "Change " + Model.Form.Name : "Add someone")</span></div>
+            <div class="card-body">
+                <form asp-action="Save" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                    <input type="hidden" asp-for="Form.Id" />
+
+                    <div class="mb-3">
+                        <label asp-for="Form.Name" class="form-label">Name</label>
+                        <input asp-for="Form.Name" class="form-control" placeholder="e.g. a partner or a child" />
+                        <span asp-validation-for="Form.Name" class="text-danger"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.Role" class="form-label">Role</label>
+                        @if (Model.Form.IsAccountHolder)
+                        {
+                            <input type="hidden" asp-for="Form.Role" />
+                            <div class="form-control-plaintext">Account holder (you)</div>
+                        }
+                        else
+                        {
+                            <select asp-for="Form.Role" class="form-select">
+                                @foreach (var r in Household.OtherRoles)
+                                {
+                                    <option value="@r" selected="@(Model.Form.Role == r)">@Household.Text(r)</option>
+                                }
+                            </select>
+                        }
+                    </div>
+
+                    <div class="form-actions">
+                        @if (editing)
+                        {
+                            <a class="btn btn-light" asp-action="Index">Cancel</a>
+                        }
+                        <button class="btn btn-primary" type="submit">@(editing ? "Save" : "Add")</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <p class="small text-muted mt-3">
+            <i class="bi bi-shield-lock" aria-hidden="true"></i>
+            Names are private to you. They are included in your data download and removed when you close your account.
+        </p>
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,13 +1,13 @@
 # MyFinances: Improvement Plan
 
-Status: Phase 1 partly built (shipped on master as "App 2.0"); everything else is still a proposal. Last updated 4 December 2026. The look and navigation work is tracked in [`UX-IMPROVEMENT-PLAN.md`](UX-IMPROVEMENT-PLAN.md).
+Status: Phase 1 built (shipped on master as "App 2.0" and "App 2.1"); Phase 2 built on the mobile-app branch; everything else is still a proposal. Last updated 4 December 2026. The look and navigation work is tracked in [`UX-IMPROVEMENT-PLAN.md`](UX-IMPROVEMENT-PLAN.md).
 
 ### Build progress
 
 | Phase | State | Notes |
 |---|---|---|
-| 1 Know the "who" and the groups | Partly built | Built: counterparties (shown as Payers and payees) with `CounterpartyId` on transactions and debts, merge, hide and delete when unused, quick-add chips, category groups with a one-time confirm screen, and the reports for spending by group, income by source and spending by recipient. Not built: household members and the spender chip, habit categories and limits, spending by member |
-| 2 The monthly plan | Not started | Plans, incomes, lines, pay cycle, month view. Needed before the Home hero, the cycle selector and the Plan screens in the UX plan can be finished |
+| 1 Know the "who" and the groups | Built | counterparties (shown as Payers and payees) with `CounterpartyId` on transactions and debts, merge, hide and delete when unused, quick-add chips, category groups with a one-time confirm screen, and the reports for spending by group, income by source and spending by recipient; household members (one account holder each) with the "spent by" chip in quick add, habit categories with monthly limits and a dashboard card, and the reports for spending by member and habit spending. Personal allowances wait for the plan (Phase 2) |
+| 2 The monthly plan | Built | plan versions by pay cycle (`Plans`, `PlanIncomes`, `PlanLines`, and `PlanAdjustments` made empty for Phase 3), saves from this cycle or the next, planned saving worked out on the server, the month view (lines with planned, spent, left, projected, status; income expected, received and still expected; extra income; saving; verdict; cycle selector) on the website and the phone, the editor with the saving worked out as you type, a "This cycle" card on Home and the phone dashboard, the plan-vs-actual report, and a first plan made from budgets by the `MonthlyPlan` migration (budgets stay as "Budget history"). API: `api/v1/plans` and `api/v1/plans/month?date=` |
 | 3 Allowances, giving and rebalancing | Not started | |
 | 4 Savings and goal timelines | Not started | |
 | 5 People ledger | Not started | Debts already point to the same person as transactions, which is the first step |
