@@ -44,6 +44,8 @@ namespace MyFinances.Tests
 
         public Analytics Analytics { get; private init; } = default!;
 
+        public PlanService Plans { get; private init; } = default!;
+
         public static async Task<Person> SignUpAsync(TestDatabase database, Entities.Currency reporting = Entities.Currency.USD)
         {
             int id;
@@ -96,7 +98,8 @@ namespace MyFinances.Tests
                 Household = household,
                 Bills = new BillService(db, ledger),
                 NetWorth = new NetWorthService(db, balances, currency, preferences),
-                Analytics = new Analytics(db, preferences)
+                Analytics = new Analytics(db, preferences),
+                Plans = new PlanService(db, currency, preferences, counterparties)
             };
         }
 

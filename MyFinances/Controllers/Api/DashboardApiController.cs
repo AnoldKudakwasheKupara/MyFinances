@@ -57,7 +57,8 @@ namespace MyFinances.Controllers.Api
                 d.Flows.DebtIn,
                 d.Flows.DebtOut,
                 d.TransactionCount,
-                d.Habits);
+                d.Habits,
+                d.Cycle);
         }
     }
 }

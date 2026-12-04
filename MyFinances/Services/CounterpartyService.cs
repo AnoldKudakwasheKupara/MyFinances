@@ -215,6 +215,10 @@ namespace MyFinances.Services
                     .Where(t => t.CounterpartyId == fromId)
                     .ExecuteUpdateAsync(u => u.SetProperty(t => t.CounterpartyId, intoId));
 
+                await _context.PlanIncomes
+                    .Where(i => i.CounterpartyId == fromId)
+                    .ExecuteUpdateAsync(u => u.SetProperty(i => i.CounterpartyId, intoId));
+
                 await _context.Debts
                     .Where(d => d.CounterpartyId == fromId)
                     .ExecuteUpdateAsync(u => u
@@ -250,6 +254,12 @@ namespace MyFinances.Services
             {
                 return ServiceResult.Refused(
                     $"{party.Name} is used by entries or debts. Hide them from the pickers instead, or merge them into another.");
+            }
+
+            if (await _context.PlanIncomes.AnyAsync(i => i.CounterpartyId == id))
+            {
+                return ServiceResult.Refused(
+                    $"{party.Name} is an income in your plan. Hide them from the pickers instead, or merge them into another.");
             }
 
             _context.Counterparties.Remove(party);

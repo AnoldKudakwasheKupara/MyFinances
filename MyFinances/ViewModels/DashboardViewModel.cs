@@ -53,6 +53,9 @@ namespace MyFinances.ViewModels
         /// <summary>Habit categories this calendar month, whatever the period shown.</summary>
         public List<MyFinances.Contracts.HabitResponse> Habits { get; set; } = new();
 
+        /// <summary>The plan's cycle running today, for the "This cycle" card; null with no plan.</summary>
+        public MyFinances.Contracts.PlanCycleSummary? Cycle { get; set; }
+
         /// <summary>Share of income kept, when there was income.</summary>
         public decimal? SavingsRate =>
             Flows.Income > 0 ? Math.Round(Flows.Net / Flows.Income * 100, 1) : null;

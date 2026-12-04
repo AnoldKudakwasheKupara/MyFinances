@@ -173,6 +173,22 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 
 	public bool NoBudgets => Budgets.Count == 0;
 
+	// ---------- This cycle, from the monthly plan ----------
+
+	public bool HasCycle => _data?.Cycle != null;
+
+	public string CycleLeft => _data?.Cycle is { } c ? Amounts.Format(c.LeftToSpend, c.Currency) : string.Empty;
+
+	public string CycleVerdict => _data?.Cycle is { } c ? MyFinances.Contracts.Plans.Text(c.Verdict) : string.Empty;
+
+	public string CycleGlyph => _data?.Cycle is { } c ? Pages.MonthPlanParts.Glyph(c.Verdict) : string.Empty;
+
+	public Color CycleInk => _data?.Cycle is { } c ? Pages.MonthPlanParts.Ink(c.Verdict) : Palette.Head;
+
+	public string CycleNote => _data?.Cycle is { } c
+		? $"{(c.DaysLeft == 1 ? "1 day" : $"{c.DaysLeft} days")} left in the cycle" + (c.Reason is { } r ? $" · {r}" : "")
+		: string.Empty;
+
 	public bool NoGoals => Goals.Count == 0;
 
 	public bool NoBills => Bills.Count == 0;
@@ -384,7 +400,8 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 		{
 			nameof(Data), nameof(RangeText), nameof(HasAccounts), nameof(NoAccounts), nameof(HasTransactions),
 			nameof(PeriodIndex), nameof(FirstName), nameof(HasName), nameof(NameComma), nameof(Greeting),
-			nameof(NoBudgets), nameof(NoGoals), nameof(NoBills), nameof(NoRecent), nameof(NoSpending), nameof(HasHabits)
+			nameof(NoBudgets), nameof(NoGoals), nameof(NoBills), nameof(NoRecent), nameof(NoSpending), nameof(HasHabits),
+			nameof(HasCycle), nameof(CycleLeft), nameof(CycleVerdict), nameof(CycleGlyph), nameof(CycleInk), nameof(CycleNote)
 		})
 		{
 			OnPropertyChanged(name);

@@ -25,6 +25,7 @@ namespace MyFinances.Services.Reporting
             new("habit-spending", "Habit spending", "cup-hot", "Each habit category month by month, against its limit."),
             new("account-balances", "Account balances", "bank", "What each account held on a day, in its own currency and yours.", UsesRange: false),
             new("cash-flow", "Monthly cash flow", "water", "Everything that moved in and out of your accounts, including debt principal."),
+            new("plan-vs-actual", "Plan vs actual", "list-check", "Each line of your monthly plan against what was spent, cycle by cycle."),
             new("budget-performance", "Budget performance", "speedometer", "Each budget against what was actually spent, period by period."),
             new("savings-goals", "Savings goals", "piggy-bank", "Progress on every goal and what was put aside in the period."),
             new("debt-summary", "Debt summary", "cash-coin", "What is owed each way, repaid, and paid in interest."),
@@ -41,6 +42,7 @@ namespace MyFinances.Services.Reporting
         private readonly NetWorthService _netWorth;
         private readonly UserPreferences _preferences;
         private readonly HabitService _habits;
+        private readonly PlanService _plans;
 
         public ReportService(
             ApplicationDbContext context,
@@ -52,8 +54,10 @@ namespace MyFinances.Services.Reporting
             DebtService debts,
             NetWorthService netWorth,
             UserPreferences preferences,
-            HabitService habits)
+            HabitService habits,
+            PlanService plans)
         {
+            _plans = plans;
             _habits = habits;
             _context = context;
             _analytics = analytics;
@@ -130,6 +134,7 @@ namespace MyFinances.Services.Reporting
                 case "habit-spending": await HabitsAsync(report); break;
                 case "account-balances": await BalancesAsync(report); break;
                 case "cash-flow": await CashFlowAsync(report); break;
+                case "plan-vs-actual": await PlanVsActualAsync(report); break;
                 case "budget-performance": await BudgetsAsync(report); break;
                 case "savings-goals": await GoalsAsync(report); break;
                 case "debt-summary": await DebtsAsync(report); break;
@@ -575,6 +580,64 @@ namespace MyFinances.Services.Reporting
             report.Notes.Add("Transfers between your own accounts are not cash flow and are left out.");
             report.Notes.Add("Debt received and paid is principal only; interest is already in income or expenses.");
             NoteUnconverted(report, flows.Unconverted);
+        }
+
+        /// <summary>
+        /// Every plan cycle that overlaps the dates, each line planned
+        /// against spent, with spending no line takes as "Not in the
+        /// plan", so a cycle's actual is all its spending. Whole cycles are
+        /// counted, in each plan's own currency.
+        /// </summary>
+        private async Task PlanVsActualAsync(Report report)
+        {
+            var cycles = (await _plans.CyclesAsync(report.Range, UserPreferences.Today)).Where(c => c.HasPlan).ToList();
+
+            report.Columns.AddRange([new("Cycle"), new("Line"), new("Planned", true), new("Actual", true), new("Difference", true), new("Status")]);
+
+            if (cycles.Count == 0)
+            {
+                report.Notes.Add("No plan ran in these dates. Set up your monthly plan under Plan.");
+                return;
+            }
+
+            foreach (var cycle in cycles)
+            {
+                var label = cycle.CycleStart.Year == cycle.CycleEnd.Year
+                    ? $"{cycle.CycleStart:d MMM} – {cycle.CycleEnd:d MMM yyyy}"
+                    : $"{cycle.CycleStart:d MMM yyyy} – {cycle.CycleEnd:d MMM yyyy}";
+                var c = cycle.Currency;
+
+                foreach (var line in cycle.Lines)
+                {
+                    report.Add(
+                        label,
+                        line.Name,
+                        ReportCell.Money(line.Amount, c),
+                        ReportCell.Money(line.Spent, c),
+                        ReportCell.Money(line.Amount - line.Spent, c),
+                        Contracts.Plans.Text(line.Status));
+                }
+
+                if (cycle.NotInPlan is { } outside)
+                    report.Add(label, Contracts.Plans.NotInPlan, ReportCell.Money(0, c), ReportCell.Money(outside.Spent, c), ReportCell.Money(-outside.Spent, c), "Not planned");
+
+                if (cycle.MissingRates.Count > 0)
+                    report.Notes.Add($"{label}: {cycle.MissingRates.Count} amount(s) had no rate to {c} and are not counted.");
+            }
+
+            var currencies = cycles.Select(x => x.Currency).Distinct().ToList();
+
+            if (currencies.Count == 1)
+            {
+                var c = currencies[0];
+                var planned = cycles.Sum(x => x.Lines.Sum(l => l.Amount));
+                var actual = cycles.Sum(x => x.Spent);
+
+                report.Totals = ["Total", "", ReportCell.Money(planned, c), ReportCell.Money(actual, c), ReportCell.Money(planned - actual, c), ""];
+            }
+
+            report.Notes.Add("Whole cycles are shown, from payday to the day before the next, so they can start before or end after the dates chosen. " +
+                "Planned includes anything carried over from the cycle before. A positive difference is money left; a negative one is spending above plan.");
         }
 
         private async Task BudgetsAsync(Report report)

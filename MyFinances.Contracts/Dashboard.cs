@@ -28,6 +28,8 @@ namespace MyFinances.Contracts
     /// <summary>
     /// Everything the website's dashboard shows, worked out the same way.
     /// Habits are this calendar month's, whatever the period chosen.
+    /// Cycle is the plan's cycle running today (left to spend and the
+    /// verdict), null with no plan.
     /// </summary>
     public record DashboardResponse(
         DashboardPeriod Period,
@@ -58,5 +60,6 @@ namespace MyFinances.Contracts
         decimal DebtIn,
         decimal DebtOut,
         int TransactionCount,
-        IReadOnlyList<HabitResponse>? Habits = null);
+        IReadOnlyList<HabitResponse>? Habits = null,
+        PlanCycleSummary? Cycle = null);
 }

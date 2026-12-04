@@ -76,7 +76,11 @@ Enums are stored as text so the database stays readable.
 | `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `CounterpartyId`, `SpenderId` (expenses only), `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
 | `Counterparties` | `Name`, `NormalizedName`, `Kind` (Person/Employer/Organisation/Merchant), `Relationship`, `Notes`, `IsActive` | payers and payees; unique (`UserId`, `NormalizedName`) — spacing and case ignored |
 | `HouseholdMembers` | `Name`, `Role` (AccountHolder/Partner/Child/Other), `IsActive`, `CreatedAt`, `UpdatedAt` | who spent it; one account holder per user (unique filtered index), made on sign-up, on first use, or by the migration for existing users |
-| `Budgets` | `Name`, `CategoryId`, `Period`, `Amount`, `Currency`, `StartDate`, `EndDate` | |
+| `Budgets` | `Name`, `CategoryId`, `Period`, `Amount`, `Currency`, `StartDate`, `EndDate` | kept as "Budget history"; the plan replaces them |
+| `Plans` | `Name`, `EffectiveFrom`, `PayDay` (1–28, default 1), `Currency`, `Notes`, `CreatedAt`, `UpdatedAt` | one row per version; unique (`UserId`, `EffectiveFrom`); a version runs until the next one starts |
+| `PlanIncomes` | `PlanId`, `CounterpartyId` (the payer), `ExpectedAmount`, `Currency`, `Frequency`, `IsGuaranteed`, `SortOrder` | cascades from the plan; a payer used here cannot be deleted, and a merge moves it |
+| `PlanLines` | `PlanId`, `Name`, `CategoryId` or `Group`, `MemberId`, `Mode` (Fixed/PercentOfIncome), `Value`, `PlanIncomeId` (the income a percent is of; empty = all income counted on), `Behaviour` (Fixed/Variable/Lumpy), `Rollover`, `Ceiling`, `Notes`, `SortOrder` | cascades from the plan; a category or member used here cannot be deleted |
+| `PlanAdjustments` | `PlanId`, `CycleStart`, `FromLineId`, `ToLineId`, `Amount`, `Notes`, `CreatedAt` | made now and left empty, for moving money between lines (improvement plan, Phase 3) |
 | `SavingsGoals` | `Name`, `Description`, `TargetAmount`, `Currency`, `TargetDate`, `AccountId`, `Status` | |
 | `GoalContributions` | `GoalId`, `Date`, `Amount` (negative = withdrawal), `TransactionId` | |
 | `Debts` | `Direction` (IOwe/OwedToMe), `Description`, `Counterparty`, `CounterpartyId`, `Type`, `OriginalAmount`, `Currency`, `StartDate`, `DueDate`, `InterestRate`, `RepaymentFrequency`, `RepaymentAmount`, `Notes`, `Status` | outstanding balance is calculated |
@@ -176,6 +180,57 @@ period window (month, quarter or year from the start date, until the end
 date). Expenses in another currency are converted with the rate on their
 date; any that cannot be converted are listed. Status: under the warning
 threshold (default 80%), warning, or over the limit (default 100%).
+Budgets keep working (website, API and phone) as "Budget history"; the
+monthly plan takes their place.
+
+**The monthly plan.** `PlanService` with the pure rules in `PlanMath`
+does every sum, once, for the website, the API, the phone, the dashboard
+and the plan-vs-actual report.
+
+- *Cycles.* A cycle runs from payday to the day before the next payday
+  (payday 1 is the calendar month). Plans are versioned by
+  `EffectiveFrom`, always a cycle start: a save starts "from this cycle"
+  or "from the next cycle", and a version that started before the current
+  cycle can no longer be changed or deleted, so past cycles never change.
+  A cycle belongs to the latest version on or before it; it is clamped to
+  that version's start and ends the day before the next version starts.
+- *Income.* Expected income is a monthly figure (weekly × 52 ÷ 12,
+  quarterly ÷ 3, yearly ÷ 12), converted at the rate on the cycle's first
+  day. Received is income from that payer in the cycle; still expected is
+  the rest, never below zero. Income from no planned payer, from payers
+  not counted on, and above what was expected is "Extra income received"
+  and never counts in planned saving.
+- *Lines.* A line is a fixed amount or a percentage of one income (or of
+  all income counted on). **Planned saving = income counted on − lines.**
+  It is worked out, never typed, and is "not known yet" while no income is
+  counted on; below zero it is shown as a shortfall.
+- *Matching.* Each expense goes to the most specific line: a member line
+  with a category, then with a group, then a member line, then a category
+  line, then a group line. Anything left is "Not in the plan".
+- *Status.* Spent up to the line's amount is on track; above it but
+  within a ceiling is a stretch; beyond that is over. Left to spend is
+  each line's amount less its spending (never below zero), plus extra
+  income not already taken by spending outside the plan.
+- *Projection (an estimate).* Past cycles: what was spent. Fixed lines,
+  and any line in the first quarter of a cycle: the larger of spent and
+  planned, so early spending is not multiplied up. Otherwise: spent ÷ the
+  share of the cycle gone. Lumpy lines are not projected.
+- *Rollover.* A rollover line carries what was left (or the overspend)
+  into the next cycle, through up to twelve cycles.
+- *Verdict.* Off plan when planned saving is below zero, when projected
+  saving is below zero, or when a line is over and saving falls short;
+  at risk when any line is over, stretching or heading over, or saving
+  falls short; on track otherwise. The two most important reasons are
+  given in words.
+- *Currencies.* Spending and income in another currency are converted at
+  the rate of each entry's own date; entries with no rate are listed and
+  left out, never guessed.
+- *From budgets.* The `MonthlyPlan` migration gives each person with
+  budgets running today a first plan (only if they have none, so it is
+  safe to run twice): monthly budgets become fixed lines, quarterly ones
+  ÷ 3 and yearly ones ÷ 12 with a note, all "varies", converted to the
+  main currency at today's rate. The plan screen offers the same for
+  anyone whose plan the migration did not make.
 
 **Savings goals.** Saved = sum of contributions minus withdrawals. A
 contribution is never income. If the money moves between accounts (from

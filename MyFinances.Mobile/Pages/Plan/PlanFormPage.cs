@@ -1,0 +1,679 @@
+using MyFinances.Contracts;
+using MyFinances.Entities;
+using MyFinances.Mobile.Services;
+using MyFinances.Mobile.ViewModels;
+
+namespace MyFinances.Mobile.Pages;
+
+/// <summary>
+/// The plan editor, as the website's: income you expect, the lines it
+/// goes to, and the saving worked out as you type. A save starts from
+/// this cycle or the next; past cycles never change. Without a
+/// connection the save waits in the outbox.
+/// </summary>
+public sealed class PlanFormPage : ContentPage
+{
+	private static readonly Frequency[] FrequencyChoices = [Frequency.Monthly, Frequency.Weekly, Frequency.Quarterly, Frequency.Yearly];
+	private static readonly PlanLineBehaviour[] BehaviourChoices = Enum.GetValues<PlanLineBehaviour>();
+	private static readonly CategoryGroup[] GroupChoices = Enum.GetValues<CategoryGroup>();
+
+	private readonly ApiClient _api;
+	private readonly DataStore _data;
+	private readonly Changes _changes;
+	private readonly Session _session;
+
+	private readonly Notice _notice = new();
+	private readonly Entry _name = new() { Placeholder = "My plan", MaxLength = Plans.MaxName };
+	private readonly Picker _payDay = new() { Title = "Payday" };
+	private readonly Picker _currency = PlanParts.CurrencyPicker();
+	private readonly Picker _from = new() { Title = "Starts" };
+	private readonly VerticalStackLayout _incomes = new() { Spacing = 12 };
+	private readonly VerticalStackLayout _lines = new() { Spacing = 12 };
+	private readonly Label _incomeTotal = new() { FontFamily = "MontserratBold", FontSize = 15 };
+	private readonly Label _lineTotal = new() { FontFamily = "MontserratBold", FontSize = 15 };
+	private readonly Label _saving = new() { FontFamily = "MontserratBold", FontSize = 18 };
+	private readonly Label _savingNote = new() { FontSize = 12 };
+	private readonly Button _save = new() { Text = "Save plan" };
+
+	private readonly List<IncomeRow> _incomeRows = [];
+	private readonly List<LineRow> _lineRows = [];
+	private List<(string Text, int? CategoryId, CategoryGroup? Group)> _targets = [];
+	private List<MemberResponse> _members = [];
+	private PlansResponse? _overview;
+	private bool _started;
+	private int _key;
+
+	public PlanFormPage(ApiClient api, DataStore data, Changes changes, Session session)
+	{
+		_api = api;
+		_data = data;
+		_changes = changes;
+		_session = session;
+
+		Title = "Edit plan";
+
+		for (var d = 1; d <= 28; d++)
+			_payDay.Items.Add(d == 1 ? "1st (calendar month)" : Ordinal(d));
+
+		_payDay.SelectedIndex = 0;
+		_currency.SelectedIndexChanged += (_, _) => Recalculate();
+		_save.Clicked += async (_, _) => await SaveAsync();
+
+		var cancel = new Button { Text = "Cancel", Style = Parts.Style("LightButton") };
+		cancel.Clicked += async (_, _) => await Shell.Current.GoToAsync("..");
+
+		_savingNote.Style = Parts.Style("Muted");
+
+		Content = new ScrollView
+		{
+			Content = new VerticalStackLayout
+			{
+				Padding = new Thickness(16, 16, 16, 32),
+				Spacing = 14,
+				Children =
+				{
+					_notice,
+					new Border
+					{
+						Style = Parts.Style("Card"),
+						Content = new VerticalStackLayout
+						{
+							Children =
+							{
+								Parts.Field("Name", _name),
+								Parts.Field("Payday", _payDay, "Each cycle runs from payday to the day before the next."),
+								Parts.Field("Plan currency", _currency, "Income and spending in other currencies are converted.")
+							}
+						}
+					},
+					Section("Income you expect", "Count on regular pay. Leave side income uncounted: it shows as extra when it comes.",
+						_incomes, "Add income", () => { AddIncome(null); Recalculate(); }),
+					Section("Where it goes", "One line per category or group, as an amount or a share of income.",
+						_lines, "Add a line", () => { AddLine(null); Recalculate(); }),
+					new Border
+					{
+						Style = Parts.Style("Card"),
+						Content = new VerticalStackLayout
+						{
+							Spacing = 6,
+							Children =
+							{
+								new Label { Text = "YOUR PLAN SO FAR", Style = Parts.Style("Eyebrow"), FontSize = 10 },
+								Sum("Income counted on", _incomeTotal),
+								Sum("Lines", _lineTotal),
+								new BoxView { Style = Parts.Style("Rule") },
+								Sum("Planned saving", _saving),
+								_savingNote
+							}
+						}
+					},
+					new Border
+					{
+						Style = Parts.Style("Card"),
+						Content = Parts.Field("Starts", _from, "Past cycles never change.")
+					},
+					new Grid
+					{
+						ColumnDefinitions = { new(GridLength.Star), new(GridLength.Star) },
+						ColumnSpacing = 10,
+						Children = { cancel, _save.Column(1) }
+					}
+				}
+			}
+		};
+	}
+
+	protected override async void OnAppearing()
+	{
+		base.OnAppearing();
+
+		if (_started)
+			return;
+
+		_started = true;
+		await LoadAsync();
+	}
+
+	private async Task LoadAsync()
+	{
+		var overview = await _data.LoadAsync(MonthPlanParts.OverviewKey, () => _api.GetAsync<PlansResponse>("plans"));
+		var categories = (await _data.LoadAsync("categories", () => _api.GetAsync<List<CategoryResponse>>("categories"))).Value ?? [];
+		_members = ((await _data.LoadAsync(HouseholdParts.CacheKey, () => _api.GetAsync<List<MemberResponse>>("members"))).Value ?? [])
+			.Where(m => m.IsActive).ToList();
+
+		_overview = overview.Value;
+		_notice.Show(overview.Problem);
+
+		var plan = _overview?.Current;
+		var used = plan?.Lines.Select(l => l.CategoryId).ToHashSet() ?? [];
+
+		_targets = categories
+			.Where(c => c.Kind == CategoryKind.Expense && (c.IsActive || used.Contains(c.Id)))
+			.OrderBy(c => c.Name)
+			.Select(c => (c.Name, (int?)c.Id, (CategoryGroup?)null))
+			.Concat(GroupChoices.Select(g => ($"Group: {CategoryGroups.Text(g)}", (int?)null, (CategoryGroup?)g)))
+			.ToList();
+
+		if (categories.Count == 0)
+			_notice.Show("The categories show once there's a connection.", Icons.Warning);
+
+		// When the plan starts: this cycle or the next, with their dates.
+		if (_overview != null)
+		{
+			_from.Items.Add($"This cycle, from {_overview.CycleStart:d MMM}");
+			_from.Items.Add($"Next cycle, from {_overview.NextCycleStart:d MMM}");
+			_from.SelectedIndex = plan != null && plan.EffectiveFrom < _overview.CycleStart ? 1 : 0;
+		}
+		else
+		{
+			_from.Items.Add("This cycle");
+			_from.Items.Add("Next cycle");
+			_from.SelectedIndex = 0;
+		}
+
+		if (plan != null)
+		{
+			_name.Text = plan.Name;
+			_payDay.SelectedIndex = Math.Clamp(plan.PayDay, 1, 28) - 1;
+			_currency.SelectedIndex = Array.IndexOf(PlanParts.Currencies, plan.Currency);
+
+			foreach (var i in plan.Incomes)
+				AddIncome(i);
+
+			foreach (var l in plan.Lines)
+				AddLine(l);
+		}
+		else
+		{
+			_currency.SelectedIndex = Math.Max(0, Array.IndexOf(PlanParts.Currencies, _session.Me?.ReportingCurrency ?? Currency.USD));
+			AddIncome(null);
+			AddLine(null);
+		}
+
+		Recalculate();
+	}
+
+	// ---------- Rows ----------
+
+	private void AddIncome(PlanIncomeResponse? from)
+	{
+		if (_incomeRows.Count >= Plans.MaxIncomes)
+			return;
+
+		var row = new IncomeRow(from?.Key ?? $"n{++_key}", PlanCurrency);
+		row.Fill(from);
+		row.Changed += Recalculate;
+		row.Renamed += RefreshSources;
+		row.Removed += () =>
+		{
+			_incomeRows.Remove(row);
+			_incomes.Children.Remove(row.View);
+			RefreshSources();
+			Recalculate();
+		};
+
+		_incomeRows.Add(row);
+		_incomes.Children.Add(row.View);
+		RefreshSources();
+	}
+
+	private void AddLine(PlanLineResponse? from)
+	{
+		if (_lineRows.Count >= Plans.MaxLines)
+			return;
+
+		var row = new LineRow(_targets, _members);
+		row.SetSources(_incomeRows);
+		row.Fill(from);
+		row.Changed += Recalculate;
+		row.Removed += () =>
+		{
+			_lineRows.Remove(row);
+			_lines.Children.Remove(row.View);
+			Recalculate();
+		};
+
+		_lineRows.Add(row);
+		_lines.Children.Add(row.View);
+	}
+
+	private void RefreshSources()
+	{
+		foreach (var line in _lineRows)
+			line.SetSources(_incomeRows);
+	}
+
+	// ---------- The saving, worked out as you type ----------
+
+	private Currency PlanCurrency => PlanParts.PickedCurrency(_currency);
+
+	/// <summary>
+	/// A preview only: the server works the plan out when it is saved.
+	/// Income in another currency is left out of the preview.
+	/// </summary>
+	private void Recalculate()
+	{
+		var currency = PlanCurrency;
+		var perIncome = new Dictionary<string, decimal>();
+		var income = 0m;
+		var otherCurrency = false;
+
+		foreach (var i in _incomeRows)
+		{
+			i.RenameIfNeeded();
+
+			if (i.Currency != currency)
+			{
+				otherCurrency |= i.IsGuaranteed && i.Amount > 0;
+				continue;
+			}
+
+			var monthly = Plans.Monthly(i.Amount, i.Frequency);
+			perIncome[i.Key] = monthly;
+
+			if (i.IsGuaranteed)
+				income += monthly;
+		}
+
+		var lines = 0m;
+
+		foreach (var l in _lineRows)
+		{
+			var amount = l.Mode == PlanLineMode.Fixed
+				? l.Value
+				: Math.Round((l.SourceKey != null ? perIncome.GetValueOrDefault(l.SourceKey) : income) * l.Value / 100, 2);
+
+			l.ShowAmount(amount, currency);
+			lines += amount;
+		}
+
+		_incomeTotal.Text = PlanParts.Format(income, currency);
+		_lineTotal.Text = PlanParts.Format(lines, currency);
+
+		if (income <= 0)
+		{
+			_saving.Text = "Not known yet";
+			_saving.TextColor = Palette.Head;
+			_savingNote.Text = "Add income you can count on to see what you can save.";
+		}
+		else
+		{
+			var saving = income - lines;
+			_saving.Text = PlanParts.Format(saving, currency);
+			_saving.TextColor = saving < 0 ? Palette.Expense : Palette.Income;
+			_savingNote.Text = saving < 0
+				? $"The lines come to {PlanParts.Format(-saving, currency)} more than the income each month."
+				: "Income counted on less the lines. Worked out, never typed.";
+		}
+
+		if (otherCurrency)
+			_savingNote.Text += " Income in another currency is converted when you save.";
+	}
+
+	// ---------- Save ----------
+
+	private async Task SaveAsync()
+	{
+		var request = new PlanRequest
+		{
+			Name = string.IsNullOrWhiteSpace(_name.Text) ? null : _name.Text.Trim(),
+			PayDay = Math.Max(0, _payDay.SelectedIndex) + 1,
+			Currency = PlanCurrency,
+			From = _from.SelectedIndex == 1 ? PlanStart.NextCycle : PlanStart.ThisCycle,
+			Notes = _overview?.Current?.Notes,
+			Incomes = _incomeRows.Where(i => !i.IsBlank).Select(i => i.ToRequest()).ToList(),
+			Lines = _lineRows.Where(l => !l.IsBlank).Select(l => l.ToRequest()).ToList()
+		};
+
+		_save.IsEnabled = false;
+		_notice.Hide();
+
+		try
+		{
+			var result = await _changes.SendAsync<PlanResponse>(HttpMethod.Post, "plans", request, "Your plan", MonthPlanParts.Group);
+
+			PlanParts.Saved(result.Queued, request.From == PlanStart.NextCycle ? "Saved from the next cycle" : "Saved");
+
+			await Shell.Current.GoToAsync("..");
+		}
+		catch (ApiException ex)
+		{
+			_notice.Show(ex.Message, Icons.Warning);
+		}
+		finally
+		{
+			_save.IsEnabled = true;
+		}
+	}
+
+	// ---------- Layout ----------
+
+	private static Border Section(string title, string text, View rows, string add, Action onAdd)
+	{
+		var button = Parts.SmallButton($"+ {add}", () => { onAdd(); return Task.CompletedTask; });
+		button.HorizontalOptions = LayoutOptions.Start;
+
+		return new Border
+		{
+			Style = Parts.Style("Card"),
+			Content = new VerticalStackLayout
+			{
+				Spacing = 10,
+				Children =
+				{
+					new Label { Text = title, Style = Parts.Style("PanelTitle") },
+					new Label { Text = text, Style = Parts.Style("Secondary") },
+					rows,
+					button
+				}
+			}
+		};
+	}
+
+	private static Grid Sum(string label, Label value) => new()
+	{
+		ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+		Children =
+		{
+			new Label { Text = label, Style = Parts.Style("Secondary"), VerticalOptions = LayoutOptions.Center },
+			value.Column(1)
+		}
+	};
+
+	private static string Ordinal(int d) => d + (d is 11 or 12 or 13 ? "th" : (d % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+
+	private static Button RemoveButton(string what, Action remove)
+	{
+		var button = new Button { Text = Icons.Trash, FontFamily = "FA", Style = Parts.Style("LightButton"), WidthRequest = 48, Padding = 0, VerticalOptions = LayoutOptions.End };
+		button.Clicked += (_, _) => remove();
+		SemanticProperties.SetDescription(button, $"Remove {what}");
+		return button;
+	}
+
+	private static bool TryAmount(Entry entry, out decimal amount) => Parts.TryAmount(entry.Text, out amount);
+
+	// ---------- One income ----------
+
+	private sealed class IncomeRow
+	{
+		private readonly Entry _source = new() { Placeholder = "e.g. your employer", MaxLength = 80 };
+		private readonly Entry _amount = new() { Keyboard = Keyboard.Numeric, Placeholder = "0.00" };
+		private readonly Picker _currency = PlanParts.CurrencyPicker();
+		private readonly Picker _frequency = new() { Title = "How often" };
+		private readonly Switch _guaranteed = new() { IsToggled = true };
+		private int? _counterpartyId;
+		private string? _sourceName;
+
+		public IncomeRow(string key, Currency currency)
+		{
+			Key = key;
+
+			foreach (var f in FrequencyChoices)
+				_frequency.Items.Add(Plans.Text(f));
+
+			_frequency.SelectedIndex = 0;
+			_currency.SelectedIndex = Array.IndexOf(PlanParts.Currencies, currency);
+
+			_source.Unfocused += (_, _) => Renamed?.Invoke();
+			_amount.TextChanged += (_, _) => Changed?.Invoke();
+			_currency.SelectedIndexChanged += (_, _) => Changed?.Invoke();
+			_frequency.SelectedIndexChanged += (_, _) => Changed?.Invoke();
+			_guaranteed.Toggled += (_, _) => Changed?.Invoke();
+
+			View = new Border
+			{
+				Style = Parts.Style("Card"),
+				Padding = new Thickness(12),
+				Content = new VerticalStackLayout
+				{
+					Children =
+					{
+						new Grid
+						{
+							ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+							ColumnSpacing = 8,
+							Children = { Parts.Field("From", _source), RemoveButton("this income", () => Removed?.Invoke()).Column(1) }
+						},
+						PlanParts.Pair(Parts.Field("Amount", _amount), Parts.Field("Currency", _currency)),
+						Parts.Field("How often", _frequency),
+						new Grid
+						{
+							Margin = new Thickness(0, 10, 0, 0),
+							ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+							Children =
+							{
+								new Label { Text = "Count on it (regular pay)", Style = Parts.Style("FieldLabel"), VerticalOptions = LayoutOptions.Center },
+								_guaranteed.Column(1)
+							}
+						}
+					}
+				}
+			};
+		}
+
+		public event Action? Changed;
+
+		public event Action? Renamed;
+
+		public event Action? Removed;
+
+		public string Key { get; }
+
+		public View View { get; }
+
+		public string Name => string.IsNullOrWhiteSpace(_source.Text) ? "Income" : _source.Text.Trim();
+
+		public decimal Amount => TryAmount(_amount, out var a) ? a : 0;
+
+		public Currency Currency => PlanParts.PickedCurrency(_currency);
+
+		public Frequency Frequency => FrequencyChoices[Math.Max(0, _frequency.SelectedIndex)];
+
+		public bool IsGuaranteed => _guaranteed.IsToggled;
+
+		public bool IsBlank => string.IsNullOrWhiteSpace(_source.Text) && Amount == 0;
+
+		public void Fill(PlanIncomeResponse? i)
+		{
+			if (i == null)
+				return;
+
+			_counterpartyId = i.CounterpartyId;
+			_sourceName = i.Source;
+			_source.Text = i.Source;
+			_amount.Text = Parts.AmountText(i.ExpectedAmount);
+			_currency.SelectedIndex = Array.IndexOf(PlanParts.Currencies, i.Currency);
+			_frequency.SelectedIndex = Math.Max(0, Array.IndexOf(FrequencyChoices, i.Frequency));
+			_guaranteed.IsToggled = i.IsGuaranteed;
+		}
+
+		/// <summary>A payer typed afresh is found or added by name, not kept as the old one.</summary>
+		public void RenameIfNeeded()
+		{
+			if (_counterpartyId != null && !string.Equals(_source.Text?.Trim(), _sourceName, StringComparison.OrdinalIgnoreCase))
+				_counterpartyId = null;
+		}
+
+		public PlanIncomeRequest ToRequest()
+		{
+			RenameIfNeeded();
+
+			return new PlanIncomeRequest
+			{
+				Key = Key,
+				CounterpartyId = _counterpartyId,
+				Source = _counterpartyId == null ? _source.Text?.Trim() : null,
+				ExpectedAmount = Amount,
+				Currency = Currency,
+				Frequency = Frequency,
+				IsGuaranteed = IsGuaranteed
+			};
+		}
+	}
+
+	// ---------- One line ----------
+
+	private sealed class LineRow
+	{
+		private readonly List<(string Text, int? CategoryId, CategoryGroup? Group)> _targets;
+		private readonly List<MemberResponse> _members;
+		private readonly Picker _target = new() { Title = "Category or group" };
+		private readonly Picker _member = new() { Title = "Whose spending" };
+		private readonly Picker _mode = new() { Title = "Set as", Items = { "An amount", "A share of income (%)" } };
+		private readonly Entry _value = new() { Keyboard = Keyboard.Numeric, Placeholder = "0.00" };
+		private readonly Picker _source = new() { Title = "Of which income" };
+		private readonly VerticalStackLayout _sourceField;
+		private readonly Picker _behaviour = new() { Title = "How it's spent" };
+		private readonly Entry _ceiling = new() { Keyboard = Keyboard.Numeric, Placeholder = "Optional" };
+		private readonly Switch _rollover = new();
+		private readonly Label _amount = new() { Style = Parts.Style("Muted") };
+		private readonly List<string?> _sourceKeys = [null];
+		private string? _wantedSource;
+		private string? _label;
+		private string? _notes;
+
+		public LineRow(List<(string Text, int? CategoryId, CategoryGroup? Group)> targets, List<MemberResponse> members)
+		{
+			_targets = targets;
+			_members = members;
+
+			foreach (var t in targets)
+				_target.Items.Add(t.Text);
+
+			_member.Items.Add("Everyone");
+
+			foreach (var m in members)
+				_member.Items.Add(m.Name);
+
+			_member.SelectedIndex = 0;
+			_mode.SelectedIndex = 0;
+
+			foreach (var b in BehaviourChoices)
+				_behaviour.Items.Add(Plans.Text(b));
+
+			_behaviour.SelectedIndex = Array.IndexOf(BehaviourChoices, PlanLineBehaviour.Variable);
+
+			_sourceField = Parts.Field("Of which income", _source);
+			_sourceField.IsVisible = false;
+
+			_target.SelectedIndexChanged += (_, _) => Changed?.Invoke();
+			_mode.SelectedIndexChanged += (_, _) =>
+			{
+				_sourceField.IsVisible = Mode == PlanLineMode.PercentOfIncome;
+				_value.Placeholder = Mode == PlanLineMode.PercentOfIncome ? "e.g. 10" : "0.00";
+				Changed?.Invoke();
+			};
+			_value.TextChanged += (_, _) => Changed?.Invoke();
+			_source.SelectedIndexChanged += (_, _) => Changed?.Invoke();
+
+			View = new Border
+			{
+				Style = Parts.Style("Card"),
+				Padding = new Thickness(12),
+				Content = new VerticalStackLayout
+				{
+					Children =
+					{
+						new Grid
+						{
+							ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+							ColumnSpacing = 8,
+							Children = { Parts.Field("What", _target), RemoveButton("this line", () => Removed?.Invoke()).Column(1) }
+						},
+						Parts.Field("Whose spending", _member),
+						PlanParts.Pair(Parts.Field("Set as", _mode), Parts.Field("Value", _value)),
+						_sourceField,
+						PlanParts.Pair(Parts.Field("How it's spent", _behaviour), Parts.Field("Ceiling", _ceiling)),
+						new Grid
+						{
+							Margin = new Thickness(0, 10, 0, 0),
+							ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+							Children =
+							{
+								new Label { Text = "Carry what's left to the next cycle", Style = Parts.Style("FieldLabel"), VerticalOptions = LayoutOptions.Center },
+								_rollover.Column(1)
+							}
+						},
+						_amount
+					}
+				}
+			};
+		}
+
+		public event Action? Changed;
+
+		public event Action? Removed;
+
+		public View View { get; }
+
+		public PlanLineMode Mode => _mode.SelectedIndex == 1 ? PlanLineMode.PercentOfIncome : PlanLineMode.Fixed;
+
+		public decimal Value => TryAmount(_value, out var v) ? v : 0;
+
+		public string? SourceKey => _source.SelectedIndex > 0 && _source.SelectedIndex < _sourceKeys.Count ? _sourceKeys[_source.SelectedIndex] : null;
+
+		public bool IsBlank => _target.SelectedIndex < 0 && Value == 0;
+
+		public void Fill(PlanLineResponse? l)
+		{
+			if (l == null)
+				return;
+
+			_target.SelectedIndex = _targets.FindIndex(t => l.CategoryId != null ? t.CategoryId == l.CategoryId : t.Group == l.Group && t.CategoryId == null);
+			_member.SelectedIndex = l.MemberId is { } id ? Math.Max(0, _members.FindIndex(m => m.Id == id) + 1) : 0;
+			_mode.SelectedIndex = l.Mode == PlanLineMode.PercentOfIncome ? 1 : 0;
+			_value.Text = Parts.AmountText(l.Value);
+			_behaviour.SelectedIndex = Array.IndexOf(BehaviourChoices, l.Behaviour);
+			_ceiling.Text = l.Ceiling is { } c ? Parts.AmountText(c) : null;
+			_rollover.IsToggled = l.Rollover;
+			_wantedSource = l.SourceKey;
+			_label = l.Label;
+			_notes = l.Notes;
+			SelectSource();
+		}
+
+		public void SetSources(List<IncomeRow> incomes)
+		{
+			var keep = SourceKey ?? _wantedSource;
+
+			_source.Items.Clear();
+			_sourceKeys.Clear();
+			_source.Items.Add("All income counted on");
+			_sourceKeys.Add(null);
+
+			foreach (var i in incomes)
+			{
+				_source.Items.Add(i.Name);
+				_sourceKeys.Add(i.Key);
+			}
+
+			_wantedSource = keep;
+			SelectSource();
+		}
+
+		private void SelectSource() => _source.SelectedIndex = Math.Max(0, _sourceKeys.IndexOf(_wantedSource));
+
+		public void ShowAmount(decimal amount, Currency currency) =>
+			_amount.Text = Mode == PlanLineMode.PercentOfIncome ? $"About {PlanParts.Format(amount, currency)} a cycle" : string.Empty;
+
+		public PlanLineRequest ToRequest()
+		{
+			var target = _target.SelectedIndex >= 0 ? _targets[_target.SelectedIndex] : default;
+
+			return new PlanLineRequest
+			{
+				Name = _label,
+				CategoryId = target.CategoryId,
+				Group = target.Group,
+				MemberId = _member.SelectedIndex > 0 ? _members[_member.SelectedIndex - 1].Id : null,
+				Mode = Mode,
+				Value = Value,
+				SourceKey = Mode == PlanLineMode.PercentOfIncome ? SourceKey : null,
+				Behaviour = BehaviourChoices[Math.Max(0, _behaviour.SelectedIndex)],
+				Rollover = _rollover.IsToggled,
+				Ceiling = TryAmount(_ceiling, out var c) && c > 0 ? c : null,
+				Notes = _notes
+			};
+		}
+	}
+}

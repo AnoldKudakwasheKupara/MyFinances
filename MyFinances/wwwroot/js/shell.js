@@ -13,7 +13,7 @@
     var routes = {
         h: "/",
         a: "/Transactions",
-        p: "/Budgets",
+        p: "/Plan",
         l: "/Counterparties"
     };
 

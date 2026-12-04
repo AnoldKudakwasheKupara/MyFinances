@@ -260,4 +260,60 @@ namespace MyFinances.Entities
 
         Other
     }
+
+    /// <summary>How a plan line's amount is set: a fixed amount, or a percent of income.</summary>
+    public enum PlanLineMode
+    {
+        Fixed,
+
+        [Display(Name = "Percent of income")]
+        PercentOfIncome
+    }
+
+    /// <summary>
+    /// How spending on a line usually happens, which decides how it is
+    /// projected to the end of the cycle: fixed costs (rent) are the
+    /// planned amount, variable ones (groceries) follow the pace so far,
+    /// lumpy ones (repairs, gifts) are not projected.
+    /// </summary>
+    public enum PlanLineBehaviour
+    {
+        Fixed,
+        Variable,
+        Lumpy
+    }
+
+    /// <summary>A line against its plan: within it, above it but within its ceiling, or above both.</summary>
+    public enum PlanLineStatus
+    {
+        [Display(Name = "On track")]
+        OnTrack,
+
+        Stretch,
+
+        Over
+    }
+
+    /// <summary>The plain answer to "is my plan ok this cycle?".</summary>
+    public enum PlanVerdict
+    {
+        [Display(Name = "On track")]
+        OnTrack,
+
+        [Display(Name = "At risk")]
+        AtRisk,
+
+        [Display(Name = "Off plan")]
+        OffPlan
+    }
+
+    /// <summary>When a change to the plan starts. Cycles already gone never change.</summary>
+    public enum PlanStart
+    {
+        [Display(Name = "From this cycle")]
+        ThisCycle,
+
+        [Display(Name = "From the next cycle")]
+        NextCycle
+    }
 }

@@ -155,6 +155,7 @@ namespace MyFinances.Services
         public async Task<bool> InUseAsync(int id) =>
             await _context.Transactions.AnyAsync(t => t.CategoryId == id) ||
             await _context.Budgets.AnyAsync(b => b.CategoryId == id) ||
-            await _context.Bills.AnyAsync(b => b.CategoryId == id);
+            await _context.Bills.AnyAsync(b => b.CategoryId == id) ||
+            await _context.PlanLines.AnyAsync(l => l.CategoryId == id);
     }
 }

@@ -1,0 +1,35 @@
+@model MyFinances.Contracts.PlanCycleSummary?
+@using MyFinances.Contracts
+@using MyFinances.Services
+@* Home's "This cycle" card: left to spend and the verdict from the monthly plan,
+   linking to Plan, Month. With no plan, an invitation to set one up. *@
+
+@if (Model is { } cycle)
+{
+    <a class="card mb-4 text-decoration-none text-reset" asp-controller="Plan" asp-action="Index" aria-labelledby="cycle-title">
+        <div class="card-body d-flex align-items-center gap-3 flex-wrap">
+            <span class="stat-icon tone-teal"><i class="bi bi-bullseye" aria-hidden="true"></i></span>
+            <div class="flex-grow-1 min-w-0">
+                <div class="stat-label" id="cycle-title">This cycle · left to spend</div>
+                <div class="stat-value num">@Money.Format(cycle.LeftToSpend, cycle.Currency)</div>
+                <div class="stat-note">
+                    @cycle.CycleStart.ToString("d MMM") – @cycle.CycleEnd.ToString("d MMM") · @cycle.DaysLeft @(cycle.DaysLeft == 1 ? "day" : "days") to go@(cycle.Reason is { } reason ? " · " + reason : "")
+                </div>
+            </div>
+            <span class="status-pill @PlanLook.Tone(cycle.Verdict)"><i class="bi bi-@PlanLook.Icon(cycle.Verdict)" aria-hidden="true"></i> @Plans.Text(cycle.Verdict)</span>
+        </div>
+    </a>
+}
+else
+{
+    <a class="card mb-4 text-decoration-none text-reset" asp-controller="Plan" asp-action="Index">
+        <div class="card-body d-flex align-items-center gap-3">
+            <span class="stat-icon tone-teal"><i class="bi bi-bullseye" aria-hidden="true"></i></span>
+            <div class="flex-grow-1">
+                <div class="fw-semibold">Set up your monthly plan</div>
+                <div class="stat-note">See what is left to spend this cycle, and what you can save.</div>
+            </div>
+            <i class="bi bi-chevron-right text-muted" aria-hidden="true"></i>
+        </div>
+    </a>
+}

@@ -27,7 +27,7 @@ namespace MyFinances.Tests
         [
             "income", "expenses", "income-vs-expenses", "spending-by-category",
             "spending-by-group", "income-by-source", "spending-by-recipient", "spending-by-member", "habit-spending", "account-balances",
-            "cash-flow", "budget-performance", "savings-goals", "debt-summary", "net-worth"
+            "cash-flow", "plan-vs-actual", "budget-performance", "savings-goals", "debt-summary", "net-worth"
         ];
 
         private const string Range = "from=2026-10-01&to=2026-11-30";

@@ -23,6 +23,7 @@ namespace MyFinances.Services
         private readonly BillService _bills;
         private readonly UserPreferences _preferences;
         private readonly HabitService _habits;
+        private readonly PlanService _plans;
 
         public DashboardService(
             ApplicationDbContext context,
@@ -34,8 +35,10 @@ namespace MyFinances.Services
             GoalService goals,
             BillService bills,
             UserPreferences preferences,
-            HabitService habits)
+            HabitService habits,
+            PlanService plans)
         {
+            _plans = plans;
             _habits = habits;
             _context = context;
             _analytics = analytics;
@@ -145,6 +148,7 @@ namespace MyFinances.Services
                 .ToList();
 
             model.Habits = await _habits.ThisMonthAsync(today);
+            model.Cycle = await _plans.SummaryAsync(today);
 
             var expenses = flows.Of(TransactionType.Expense).ToList();
             var elapsed = Math.Max(1, (today < range.End ? today : range.End).DayNumber - range.Start.DayNumber + 1);

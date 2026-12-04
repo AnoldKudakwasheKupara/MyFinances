@@ -1,0 +1,192 @@
+using MyFinances.Contracts;
+using MyFinances.Entities;
+
+namespace MyFinances.ViewModels
+{
+    /// <summary>The Plan section's month view: one cycle, or the welcome when there is no plan yet.</summary>
+    public class PlanMonthViewModel
+    {
+        public PlanMonthResponse Month { get; init; } = default!;
+
+        public bool HasBudgets { get; init; }
+
+        /// <summary>The household, to name a personal allowance's member.</summary>
+        public Dictionary<int, string> Members { get; init; } = new();
+    }
+
+    /// <summary>
+    /// The plan editor. The rows post as Incomes[i] and Lines[i]; a
+    /// line's Target is "c:12" for a category or "g:Needs" for a group,
+    /// so one list offers both.
+    /// </summary>
+    public class PlanFormViewModel
+    {
+        public string? Name { get; set; } = "My plan";
+
+        public int PayDay { get; set; } = 1;
+
+        public Currency Currency { get; set; }
+
+        public PlanStart From { get; set; } = PlanStart.ThisCycle;
+
+        public string? Notes { get; set; }
+
+        public List<PlanIncomeForm> Incomes { get; set; } = new();
+
+        public List<PlanLineForm> Lines { get; set; } = new();
+
+        // What the page shows around the form.
+
+        public PlansResponse? Overview { get; set; }
+
+        public List<Category> Categories { get; set; } = new();
+
+        public List<MemberResponse> Members { get; set; } = new();
+
+        public List<string> Payers { get; set; } = new();
+
+        /// <summary>Today's recorded rates, from → to → rate, for the live saving figure.</summary>
+        public Dictionary<string, Dictionary<string, decimal>> Rates { get; set; } = new();
+
+        public PlanRequest ToRequest() => new()
+        {
+            Name = Name,
+            PayDay = PayDay,
+            Currency = Currency,
+            From = From,
+            Notes = Notes,
+            Incomes = Incomes
+                .Where(i => !string.IsNullOrWhiteSpace(i.Source) || (i.ExpectedAmount ?? 0) != 0)
+                .Select(i => new PlanIncomeRequest
+                {
+                    Key = i.Key,
+                    Source = i.Source,
+                    ExpectedAmount = i.ExpectedAmount ?? 0,
+                    Currency = i.Currency,
+                    Frequency = i.Frequency,
+                    IsGuaranteed = i.IsGuaranteed
+                })
+                .ToList(),
+            Lines = Lines
+                .Where(l => !string.IsNullOrWhiteSpace(l.Target) || l.MemberId != null)
+                .Select(l => new PlanLineRequest
+                {
+                    Name = l.Name,
+                    CategoryId = l.Target?.StartsWith("c:") == true && int.TryParse(l.Target[2..], out var c) ? c : null,
+                    Group = l.Target?.StartsWith("g:") == true && Enum.TryParse<CategoryGroup>(l.Target[2..], out var g) ? g : null,
+                    MemberId = l.MemberId,
+                    Mode = l.Mode,
+                    Value = l.Value ?? 0,
+                    SourceKey = l.Mode == PlanLineMode.PercentOfIncome ? l.SourceKey : null,
+                    Behaviour = l.Behaviour,
+                    Rollover = l.Rollover,
+                    Ceiling = l.Ceiling,
+                    Notes = l.Notes
+                })
+                .ToList()
+        };
+
+        public static PlanFormViewModel Of(PlanResponse plan) => new()
+        {
+            Name = plan.Name,
+            PayDay = plan.PayDay,
+            Currency = plan.Currency,
+            Notes = plan.Notes,
+            Incomes = plan.Incomes.Select(i => new PlanIncomeForm
+            {
+                Key = i.Key,
+                Source = i.Source,
+                ExpectedAmount = i.ExpectedAmount,
+                Currency = i.Currency,
+                Frequency = i.Frequency,
+                IsGuaranteed = i.IsGuaranteed
+            }).ToList(),
+            Lines = plan.Lines.Select(l => new PlanLineForm
+            {
+                Name = l.Label,
+                Target = l.CategoryId != null ? $"c:{l.CategoryId}" : l.Group != null ? $"g:{l.Group}" : null,
+                MemberId = l.MemberId,
+                Mode = l.Mode,
+                Value = l.Value,
+                SourceKey = l.SourceKey,
+                Behaviour = l.Behaviour,
+                Rollover = l.Rollover,
+                Ceiling = l.Ceiling,
+                Notes = l.Notes
+            }).ToList()
+        };
+    }
+
+    public class PlanIncomeForm
+    {
+        public string? Key { get; set; }
+
+        public string? Source { get; set; }
+
+        public decimal? ExpectedAmount { get; set; }
+
+        public Currency Currency { get; set; }
+
+        public Frequency Frequency { get; set; } = Frequency.Monthly;
+
+        public bool IsGuaranteed { get; set; } = true;
+    }
+
+    public class PlanLineForm
+    {
+        public string? Name { get; set; }
+
+        public string? Target { get; set; }
+
+        public int? MemberId { get; set; }
+
+        public PlanLineMode Mode { get; set; } = PlanLineMode.Fixed;
+
+        public decimal? Value { get; set; }
+
+        public string? SourceKey { get; set; }
+
+        public PlanLineBehaviour Behaviour { get; set; } = PlanLineBehaviour.Variable;
+
+        public bool Rollover { get; set; }
+
+        public decimal? Ceiling { get; set; }
+
+        public string? Notes { get; set; }
+    }
+
+    /// <summary>How a verdict or a line status looks on the website: a tone and an icon, always with words.</summary>
+    public static class PlanLook
+    {
+        public static string Tone(PlanVerdict verdict) => verdict switch
+        {
+            PlanVerdict.OnTrack => "tone-green",
+            PlanVerdict.AtRisk => "tone-amber",
+            _ => "tone-rose"
+        };
+
+        public static string Icon(PlanVerdict verdict) => verdict switch
+        {
+            PlanVerdict.OnTrack => "check-circle",
+            PlanVerdict.AtRisk => "exclamation-triangle",
+            _ => "exclamation-octagon"
+        };
+
+        public static string Tone(PlanLineStatus status, PlanLineStatus? projected) =>
+            status == PlanLineStatus.Over ? "tone-rose"
+            : status == PlanLineStatus.Stretch || projected is PlanLineStatus.Over or PlanLineStatus.Stretch ? "tone-amber"
+            : "tone-green";
+
+        public static string Icon(PlanLineStatus status, PlanLineStatus? projected) =>
+            status == PlanLineStatus.Over ? "exclamation-octagon"
+            : status == PlanLineStatus.Stretch || projected is PlanLineStatus.Over or PlanLineStatus.Stretch ? "exclamation-triangle"
+            : "check-circle";
+
+        public static string Meter(PlanLineStatus status) => status switch
+        {
+            PlanLineStatus.Over => "is-over",
+            PlanLineStatus.Stretch => "is-warning",
+            _ => ""
+        };
+    }
+}

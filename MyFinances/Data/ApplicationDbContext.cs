@@ -34,6 +34,10 @@ namespace MyFinances.Data
         public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
         public DbSet<Transaction> Transactions => Set<Transaction>();
         public DbSet<Budget> Budgets => Set<Budget>();
+        public DbSet<Plan> Plans => Set<Plan>();
+        public DbSet<PlanIncome> PlanIncomes => Set<PlanIncome>();
+        public DbSet<PlanLine> PlanLines => Set<PlanLine>();
+        public DbSet<PlanAdjustment> PlanAdjustments => Set<PlanAdjustment>();
         public DbSet<SavingsGoal> SavingsGoals => Set<SavingsGoal>();
         public DbSet<GoalContribution> GoalContributions => Set<GoalContribution>();
         public DbSet<Debt> Debts => Set<Debt>();
@@ -210,6 +214,76 @@ namespace MyFinances.Data
                     .WithMany()
                     .HasForeignKey(b => b.CategoryId)
                     .OnDelete(DeleteBehavior.NoAction);
+                Owned(e);
+            });
+
+            builder.Entity<Plan>(e =>
+            {
+                e.Property(p => p.Name).HasMaxLength(80);
+                e.Property(p => p.Notes).HasMaxLength(500);
+                e.Property(p => p.PayDay).HasDefaultValue(1);
+                // One version per start date: saving again from the same cycle changes that version.
+                e.HasIndex(p => new { p.UserId, p.EffectiveFrom }).IsUnique();
+                Owned(e);
+            });
+
+            builder.Entity<PlanIncome>(e =>
+            {
+                e.Property(i => i.Frequency).HasConversion<string>().HasMaxLength(10);
+                e.HasOne(i => i.Plan)
+                    .WithMany(p => p.Incomes)
+                    .HasForeignKey(i => i.PlanId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                // A payer named by a plan is kept: it can be merged, not deleted.
+                e.HasOne(i => i.Source)
+                    .WithMany()
+                    .HasForeignKey(i => i.CounterpartyId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                Owned(e);
+            });
+
+            builder.Entity<PlanLine>(e =>
+            {
+                e.Property(l => l.Name).HasMaxLength(80);
+                e.Property(l => l.Notes).HasMaxLength(500);
+                e.Property(l => l.Group).HasConversion<string>().HasMaxLength(20);
+                e.Property(l => l.Mode).HasConversion<string>().HasMaxLength(20);
+                e.Property(l => l.Behaviour).HasConversion<string>().HasMaxLength(10);
+                e.HasOne(l => l.Plan)
+                    .WithMany(p => p.Lines)
+                    .HasForeignKey(l => l.PlanId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(l => l.Category)
+                    .WithMany()
+                    .HasForeignKey(l => l.CategoryId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                e.HasOne(l => l.Member)
+                    .WithMany()
+                    .HasForeignKey(l => l.MemberId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                e.HasOne(l => l.PlanIncome)
+                    .WithMany()
+                    .HasForeignKey(l => l.PlanIncomeId)
+                    .OnDelete(DeleteBehavior.NoAction);
+                Owned(e);
+            });
+
+            builder.Entity<PlanAdjustment>(e =>
+            {
+                e.Property(a => a.Notes).HasMaxLength(500);
+                e.HasOne(a => a.Plan)
+                    .WithMany()
+                    .HasForeignKey(a => a.PlanId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne<PlanLine>()
+                    .WithMany()
+                    .HasForeignKey(a => a.FromLineId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasOne<PlanLine>()
+                    .WithMany()
+                    .HasForeignKey(a => a.ToLineId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(a => new { a.UserId, a.CycleStart });
                 Owned(e);
             });
 

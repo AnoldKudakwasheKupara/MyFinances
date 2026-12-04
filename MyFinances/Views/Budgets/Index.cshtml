@@ -1,7 +1,7 @@
 @model BudgetsIndexViewModel
 @using MyFinances.Services
 @{
-    ViewData["Title"] = "Budgets";
+    ViewData["Title"] = "Budget history";
     var month = Model.Month;
     var isCurrent = month == Periods.MonthStart(UserPreferences.Today);
     var over = Model.Budgets.Count(b => b.State == BudgetState.Over);
@@ -10,7 +10,7 @@
 
 <div class="page-head">
     <div>
-        <h1 class="page-heading">Budgets</h1>
+        <h1 class="page-heading">Budget history</h1>
         <p class="page-lede">
             Limits on what you spend by category. They turn amber at @Model.Settings.BudgetWarningPercent% and red at @Model.Settings.BudgetLimitPercent%.
         </p>
@@ -18,6 +18,11 @@
     <div class="page-actions">
         <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New budget</a>
     </div>
+</div>
+
+<div class="alert alert-info d-flex gap-2 align-items-start" role="note">
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+    <span>Your monthly plan now does what budgets did, with your income and saving alongside. Budgets stay here, and keep working in older versions of the app. <a asp-controller="Plan" asp-action="Index">Go to your plan</a>.</span>
 </div>
 
 @if (!Model.AnyBudgets)

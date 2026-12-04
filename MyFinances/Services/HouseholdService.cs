@@ -228,6 +228,9 @@ namespace MyFinances.Services
             if (await _context.Transactions.AnyAsync(t => t.SpenderId == id))
                 return ServiceResult.Refused($"{member.Name} is named on entries. Hide them from the pickers instead.");
 
+            if (await _context.PlanLines.AnyAsync(l => l.MemberId == id))
+                return ServiceResult.Refused($"{member.Name} has an allowance in your plan. Hide them from the pickers instead.");
+
             _context.HouseholdMembers.Remove(member);
             await _context.SaveChangesAsync();
 

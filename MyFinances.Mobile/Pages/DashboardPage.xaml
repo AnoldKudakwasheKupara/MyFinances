@@ -241,6 +241,26 @@
                         </VerticalStackLayout>
                     </Border>
 
+                    <!-- This cycle: the monthly plan in short -->
+                    <Border Style="{StaticResource Card}" IsVisible="{Binding HasCycle}">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnPlanTapped" />
+                        </Border.GestureRecognizers>
+                        <VerticalStackLayout Spacing="6">
+                            <Grid Style="{StaticResource PanelHead}">
+                                <Label Text="&#xf0ae;" Style="{StaticResource Icon}" />
+                                <Label Grid.Column="1" Text="This cycle" Style="{StaticResource PanelTitle}" />
+                            </Grid>
+                            <Label Text="LEFT TO SPEND" Style="{StaticResource Eyebrow}" FontSize="10" />
+                            <Label Text="{Binding CycleLeft}" FontFamily="MontserratBold" FontSize="22" />
+                            <HorizontalStackLayout Spacing="6">
+                                <Label Text="{Binding CycleGlyph}" FontFamily="FA" FontSize="13" TextColor="{Binding CycleInk}" VerticalOptions="Center" />
+                                <Label Text="{Binding CycleVerdict}" FontFamily="MontserratSemiBold" FontSize="13" TextColor="{Binding CycleInk}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                            <Label Text="{Binding CycleNote}" Style="{StaticResource Muted}" />
+                        </VerticalStackLayout>
+                    </Border>
+
                     <!-- Budgets -->
                     <Border Style="{StaticResource Card}">
                         <VerticalStackLayout>

@@ -3,7 +3,7 @@
 @{
     var b = Model.Budget;
     ViewData["Title"] = b.Name;
-    ViewData["Crumbs"] = new List<(string, string)> { ("Budgets", Url.Action("Index")!) };
+    ViewData["Crumbs"] = new List<(string, string)> { ("Budget history", Url.Action("Index")!) };
     var current = Model.History.FirstOrDefault();
 }
 

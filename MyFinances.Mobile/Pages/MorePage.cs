@@ -58,6 +58,7 @@ public sealed class MorePage : ContentPage
 				{
 					person,
 					Group("Your money",
+						Row(Icons.ListCheck, "Monthly plan", "Left to spend, saving and this cycle's lines", MonthPlanRoutes.Month),
 						Row(Icons.Bank, "Accounts", "Banks, cash and mobile money", AppShell.Routes.Accounts),
 						Row(Icons.PiggyBank, "Savings goals", "What you're putting money aside for", AppShell.Routes.Goals),
 						Row(Icons.Debts, "Debts & loans", "What you owe and what's owed to you", AppShell.Routes.Debts),

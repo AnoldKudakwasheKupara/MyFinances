@@ -47,6 +47,8 @@ public static class MauiProgram
 		builder.Services.AddTransient<TransactionsPage>();
 		builder.Services.AddTransient<TransactionPage>();
 		builder.Services.AddTransient<TransactionFormPage>();
+		builder.Services.AddTransient<MonthPlanPage>();
+		builder.Services.AddTransient<PlanFormPage>();
 		builder.Services.AddTransient<BudgetsPage>();
 		builder.Services.AddTransient<BudgetPage>();
 		builder.Services.AddTransient<BudgetFormPage>();

@@ -28,10 +28,18 @@ The architecture, schema and money rules are in
   each one this month against its limit and the year so far.
 - **Accounts** — bank, mobile money, cash, savings, investment. Balances
   are always worked out from the opening balance and the ledger.
-- **Budgets, savings goals, debts & loans, bills** — with warnings,
+- **Monthly plan** — the income you expect and where it goes each pay
+  cycle (payday to payday), as amounts or a share of income. Planned
+  saving is worked out, never typed. The month view shows each line's
+  planned, spent, left and projected figures, income received and still
+  expected, and a verdict: on track, at risk or off plan. Changes start
+  from this cycle or the next, so past cycles never change. A first plan
+  can be made from your budgets.
+- **Budgets, savings goals, debts & loans, bills** — budgets stay as
+  budget history; goals, debts and bills with warnings,
   progress, principal/interest split, pay-once bills and reminders.
 - **Assets & liabilities** — valuations over time and net worth.
-- **Reports** — fifteen reports, including spending by group (needs, family
+- **Reports** — sixteen reports, including plan vs actual, spending by group (needs, family
   support, giving…), income by source, spending by recipient, spending by
   household member and habit spending, each exportable to CSV and PDF with exactly
   the figures shown.

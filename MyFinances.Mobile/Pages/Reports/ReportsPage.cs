@@ -152,6 +152,7 @@ public static class ReportIcons
 
 	public static string For(string key) => key switch
 	{
+		"plan-vs-actual" => Icons.ListCheck,
 		"income" => Icons.ArrowDown,
 		"expenses" => Icons.ArrowUp,
 		"income-vs-expenses" => ChartColumn,

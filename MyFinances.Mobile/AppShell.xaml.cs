@@ -60,6 +60,8 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(Routes.Transaction, typeof(TransactionPage));
 		Routing.RegisterRoute(Routes.TransactionForm, typeof(TransactionFormPage));
 		Routing.RegisterRoute(Routes.QuickAdd, typeof(QuickAddPage));
+		Routing.RegisterRoute(MonthPlanRoutes.Month, typeof(MonthPlanPage));
+		Routing.RegisterRoute(MonthPlanRoutes.Form, typeof(PlanFormPage));
 		Routing.RegisterRoute(PlanRoutes.Budget, typeof(BudgetPage));
 		Routing.RegisterRoute(PlanRoutes.BudgetForm, typeof(BudgetFormPage));
 		Routing.RegisterRoute(PlanRoutes.Goal, typeof(GoalPage));

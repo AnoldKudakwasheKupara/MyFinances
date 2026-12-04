@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -124,6 +124,15 @@ namespace MyFinances.Tests
             Assert.Single(members!);
             await client.PostAsJsonAsync("/api/v1/members", new MemberRequest { Name = "Rudo", Role = HouseholdRole.Partner }, Json);
 
+            // And the plan, with its incomes and lines.
+            var categories = await client.GetFromJsonAsync<List<CategoryResponse>>("/api/v1/categories", Json);
+            var plan = await client.PostAsJsonAsync("/api/v1/plans", new PlanRequest
+            {
+                Incomes = [new PlanIncomeRequest { Source = "Employer", ExpectedAmount = 900 }],
+                Lines = [new PlanLineRequest { CategoryId = categories!.First(c => c.Kind == CategoryKind.Expense).Id, Value = 100 }]
+            }, Json);
+            Assert.Equal(HttpStatusCode.Created, plan.StatusCode);
+
             var wrong = await client.PostAsJsonAsync("/api/v1/me/close", new CloseAccountRequest { Password = "nope" }, Json);
             Assert.Equal(HttpStatusCode.UnprocessableEntity, wrong.StatusCode);
 
@@ -136,6 +145,9 @@ namespace MyFinances.Tests
 
             var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             Assert.False(await context.HouseholdMembers.IgnoreQueryFilters().AnyAsync(m => m.UserId == userId));
+            Assert.False(await context.Plans.IgnoreQueryFilters().AnyAsync(p => p.UserId == userId));
+            Assert.False(await context.PlanIncomes.IgnoreQueryFilters().AnyAsync(i => i.UserId == userId));
+            Assert.False(await context.PlanLines.IgnoreQueryFilters().AnyAsync(l => l.UserId == userId));
         }
 
         [Fact]
