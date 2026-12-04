@@ -48,22 +48,61 @@ public partial class SignInPage : ContentPage
 		await ShowProvidersAsync();
 	}
 
-	/// <summary>The website's other ways in, as buttons; none when it can't be reached.</summary>
+	private const string ProvidersKey = "sign_in_providers";
+
+	/// <summary>
+	/// The website's other ways in, as buttons. The last list the
+	/// website gave shows at once (Google, before the first answer, in
+	/// a release build); the website is then asked again, patiently,
+	/// since a free Render site takes about a minute to wake.
+	/// </summary>
 	private async Task ShowProvidersAsync()
 	{
-		List<ExternalProviderResponse> providers;
+		ShowProviders(RememberedProviders());
 
+		if (Session.CheckServer(_session.ServerUrl) != null)
+			return;
+
+		for (var attempt = 0; attempt < 4; attempt++)
+		{
+			try
+			{
+				var providers = await _api.ProvidersAsync(_session.ServerUrl);
+				Preferences.Set(ProvidersKey, System.Text.Json.JsonSerializer.Serialize(providers, ApiClient.Json));
+				ShowProviders(providers);
+				return;
+			}
+			catch (Exception)
+			{
+				await Task.Delay(TimeSpan.FromSeconds(5));
+			}
+		}
+	}
+
+	private static List<ExternalProviderResponse> RememberedProviders()
+	{
 		try
 		{
-			providers = Session.CheckServer(_session.ServerUrl) == null
-				? await _api.ProvidersAsync(_session.ServerUrl)
-				: [];
+			if (Preferences.Get(ProvidersKey, null) is { } json &&
+				System.Text.Json.JsonSerializer.Deserialize<List<ExternalProviderResponse>>(json, ApiClient.Json) is { } saved)
+			{
+				return saved;
+			}
 		}
 		catch (Exception)
 		{
-			providers = [];
+			// Not readable: fall back to the default below.
 		}
 
+#if DEBUG
+		return [];
+#else
+		return [new ExternalProviderResponse("Google", "Google")];
+#endif
+	}
+
+	private void ShowProviders(List<ExternalProviderResponse> providers)
+	{
 		ProviderButtons.Children.Clear();
 
 		foreach (var provider in providers)
