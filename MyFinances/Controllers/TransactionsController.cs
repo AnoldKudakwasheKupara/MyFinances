@@ -20,6 +20,7 @@ namespace MyFinances.Controllers
         private readonly ArrangementService _arrangements;
         private readonly PlanService _plans;
         private readonly DrawdownService _drawdowns;
+        private readonly PeopleService _people;
 
         public TransactionsController(
             ApplicationDbContext context,
@@ -32,8 +33,10 @@ namespace MyFinances.Controllers
             HouseholdService household,
             ArrangementService arrangements,
             PlanService plans,
-            DrawdownService drawdowns)
+            DrawdownService drawdowns,
+            PeopleService people)
         {
+            _people = people;
             _plans = plans;
             _drawdowns = drawdowns;
             _household = household;
@@ -143,16 +146,16 @@ namespace MyFinances.Controllers
             return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl!) : RedirectToAction(nameof(Details), new { id = transactionId });
         }
 
-        public async Task<IActionResult> Create(TransactionType type = TransactionType.Expense, int? accountId = null)
+        public async Task<IActionResult> Create(TransactionType type = TransactionType.Expense, int? accountId = null, string? counterparty = null)
         {
-            if (type is TransactionType.DebtIn or TransactionType.DebtOut)
-                type = TransactionType.Expense;
-
+            // DebtOut is Lend and DebtIn is Borrow here: they become a debt to or from a person.
             var settings = await _preferences.GetAsync();
 
             var form = new TransactionFormViewModel
             {
                 Type = type,
+                Counterparty = string.IsNullOrWhiteSpace(counterparty) ? null : counterparty.Trim(),
+                LendCurrency = settings.ReportingCurrency,
                 AccountId = accountId ?? settings.DefaultAccountId ?? 0,
                 // A new expense is the account holder's until someone else is picked.
                 SpenderId = (await _household.AccountHolderAsync(save: true)).Id
@@ -179,6 +182,23 @@ namespace MyFinances.Controllers
             if (!ModelState.IsValid)
                 return View("Form", await FillAsync(form));
 
+            if (form.IsLendOrBorrow)
+            {
+                var (lent, note, partyId) = await _people.LendAsync(form.ToLendRequest());
+
+                if (!lent.Succeeded)
+                {
+                    ModelState.AddModelError(string.Empty, lent.Message!);
+                    return View("Form", await FillAsync(form));
+                }
+
+                TempData["Flash"] = note == null ? lent.Message : $"{lent.Message} {note}";
+
+                return next == "another"
+                    ? RedirectToAction(nameof(Create), new { type = form.Type })
+                    : RedirectToAction("Details", "People", new { id = partyId });
+            }
+
             var result = await _ledger.CreateAsync(form.ToInput(), form.Receipt);
 
             if (!result.Succeeded)
@@ -201,6 +221,10 @@ namespace MyFinances.Controllers
             }
 
             TempData["Flash"] = flash;
+
+            // The same person paid again and again with no loan open: "Was this a gift or a loan?"
+            if (await _people.AskAsync(result.Transaction.Id, null) is not null)
+                TempData["GiftOrLoanFor"] = result.Transaction.Id;
 
             return next == "another"
                 ? RedirectToAction(nameof(Create), new { type = form.Type, accountId = form.AccountId })
@@ -328,8 +352,22 @@ namespace MyFinances.Controllers
                 form.ToAmount = null;
             }
 
+            if (form.IsLendOrBorrow)
+            {
+                // A loan needs a person and an amount; the rest is optional.
+                ModelState.Remove(nameof(form.Description));
+                ModelState.Remove(nameof(form.AccountId));
+
+                if (string.IsNullOrWhiteSpace(form.Counterparty))
+                    ModelState.AddModelError(nameof(form.Counterparty), form.Type == TransactionType.DebtOut ? "Say who you lent it to." : "Say who you borrowed it from.");
+
+                return;
+            }
+
+            ModelState.Remove(nameof(form.LendCurrency));
+
             if (form.Type is not (TransactionType.Income or TransactionType.Expense or TransactionType.Transfer))
-                ModelState.AddModelError(nameof(form.Type), "Pick income, expense or transfer.");
+                ModelState.AddModelError(nameof(form.Type), "Pick income, expense, transfer, lend or borrow.");
         }
 
         private async Task<TransactionFormViewModel> FillAsync(TransactionFormViewModel form, Transaction? existing = null)
@@ -357,6 +395,20 @@ namespace MyFinances.Controllers
             form.Members = (await _household.ListAsync())
                 .Where(m => m.IsActive || m.Id == existing?.SpenderId || m.Id == form.SpenderId)
                 .ToList();
+
+            var settings = await _preferences.GetAsync();
+            form.LendCurrency ??= settings.ReportingCurrency;
+
+            // Who still owes you, for the note shown before lending again.
+            foreach (var p in (await _people.ListAsync()).People)
+            {
+                var owed = p.Amounts.Where(a => a.OwedToMe > 0)
+                    .Select(a => MyFinances.Contracts.People.StillOwes(p.Name, Money.Format(a.OwedToMe, a.Currency)))
+                    .ToList();
+
+                if (owed.Count > 0)
+                    form.StillOwes[MyFinances.Contracts.Counterparties.Normalize(p.Name)] = owed;
+            }
 
             var arrangements = await _arrangements.AllAsync(UserPreferences.Today);
 

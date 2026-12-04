@@ -1,10 +1,14 @@
 @inject MyFinances.Services.DrawdownService Drawdowns
+@inject MyFinances.Services.PeopleService People
 @{
     var success = TempData["Flash"] as string;
     var error = TempData["FlashError"] as string;
     // An expense that took its line past the limit: offer to say what covered the extra.
     var coverFor = TempData["CoverFor"] as int?;
     var offer = coverFor is { } tid ? await Drawdowns.OfferAsync(tid, null, MyFinances.Services.UserPreferences.Today) : null;
+    // The same person paid again and again: "Was this a gift or a loan?"
+    var askFor = TempData["GiftOrLoanFor"] as int?;
+    var ask = askFor is { } aid ? await People.AskAsync(aid, null) : null;
 }
 
 @if (!string.IsNullOrEmpty(success))
@@ -30,6 +34,25 @@
     <div class="card mb-3" role="region" aria-label="What covered the extra">
         <div class="card-body">
             <partial name="_CoverOffer" model="(offer, Context.Request.Path + Context.Request.QueryString)" />
+        </div>
+    </div>
+}
+
+@if (ask != null)
+{
+    <div class="card mb-3" role="region" aria-label="Gift or loan">
+        <div class="card-body">
+            <form asp-controller="People" asp-action="GiftOrLoan" method="post" class="d-flex gap-2 flex-wrap align-items-end">
+                <input type="hidden" name="TransactionId" value="@ask.TransactionId" />
+                <p class="fw-semibold mb-0 w-100">@ask.Text</p>
+                <p class="small text-muted mb-1 w-100">A loan stops counting as spending and shows under People as owed to you. A gift stays as it is, and this question waits a while for @ask.Name.</p>
+                <button class="btn btn-light" type="submit" name="Answer" value="Gift"><i class="bi bi-gift" aria-hidden="true"></i> A gift</button>
+                <button class="btn btn-light" type="submit" name="Answer" value="Loan"><i class="bi bi-person-down" aria-hidden="true"></i> A loan</button>
+                <div>
+                    <label class="form-label small" for="gift-loan-due">Due back (for a loan, optional)</label>
+                    <input class="form-control" id="gift-loan-due" name="DueDate" type="date" />
+                </div>
+            </form>
         </div>
     </div>
 }

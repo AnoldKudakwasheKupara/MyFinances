@@ -635,6 +635,9 @@ namespace MyFinances.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("GiftAskAfter")
+                        .HasColumnType("date");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -660,6 +663,9 @@ namespace MyFinances.Migrations
                     b.Property<string>("Relationship")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<DateOnly?>("RemindOn")
+                        .HasColumnType("date");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -711,6 +717,9 @@ namespace MyFinances.Migrations
 
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
+
+                    b.Property<int?>("FromExpenseCategoryId")
+                        .HasColumnType("integer");
 
                     b.Property<decimal?>("InterestRate")
                         .HasPrecision(7, 4)

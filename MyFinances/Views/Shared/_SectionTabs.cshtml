@@ -1,5 +1,5 @@
 @* Plan and People each hold several of the older pages. The selector pill switches
-   between them (Month, Save, Invest; Payers and payees, Debts, Household), as the style
+   between them (Month, Save, Invest; People, Payers and payees, Debts, Household), as the style
    direction asks, instead of giving every page its own sidebar item. *@
 @{
     var current = ViewContext.RouteData.Values["controller"] as string;
@@ -12,8 +12,9 @@
             ("Save", "Goals"),
             ("Invest", "Holdings")
         ],
-        "Counterparties" or "Debts" or "Household" =>
+        "People" or "Counterparties" or "Debts" or "Household" =>
         [
+            ("People", "People"),
             ("Payers and payees", "Counterparties"),
             ("Debts and loans", "Debts"),
             ("Household", "Household")

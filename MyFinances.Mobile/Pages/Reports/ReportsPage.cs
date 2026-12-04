@@ -169,6 +169,7 @@ public static class ReportIcons
 		"savings" => "%",
 		"savings-goals" => Icons.PiggyBank,
 		"debt-summary" => Icons.Debts,
+		"people" => Icons.Handshake,
 		"net-worth" => Icons.TrendUp,
 		_ => Icons.Reports
 	};

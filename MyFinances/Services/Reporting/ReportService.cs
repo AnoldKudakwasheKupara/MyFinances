@@ -31,6 +31,7 @@ namespace MyFinances.Services.Reporting
             new("savings", "Saving rate", "percent", "What was saved each pay cycle, income received less spending, and the share of income it was."),
             new("savings-goals", "Savings goals", "piggy-bank", "Progress on every goal and what was put aside in the period."),
             new("debt-summary", "Debt summary", "cash-coin", "What is owed each way, repaid, and paid in interest."),
+            new("people", "People", "person", "Who owes whom on a day, per person and currency, from your debts and loans.", UsesRange: false),
             new("net-worth", "Net worth", "graph-up-arrow", "Everything you own less everything you owe, and how it has moved.", UsesRange: false)
         ];
 
@@ -46,6 +47,7 @@ namespace MyFinances.Services.Reporting
         private readonly HabitService _habits;
         private readonly PlanService _plans;
         private readonly ArrangementService _arrangements;
+        private readonly PeopleService _people;
 
         public ReportService(
             ApplicationDbContext context,
@@ -59,8 +61,10 @@ namespace MyFinances.Services.Reporting
             UserPreferences preferences,
             HabitService habits,
             PlanService plans,
-            ArrangementService arrangements)
+            ArrangementService arrangements,
+            PeopleService people)
         {
+            _people = people;
             _plans = plans;
             _arrangements = arrangements;
             _habits = habits;
@@ -145,6 +149,7 @@ namespace MyFinances.Services.Reporting
                 case "savings": await SavingRateAsync(report); break;
                 case "savings-goals": await GoalsAsync(report); break;
                 case "debt-summary": await DebtsAsync(report); break;
+                case "people": await PeopleAsync(report); break;
                 case "net-worth": await NetWorthAsync(report); break;
             }
 
@@ -859,6 +864,56 @@ namespace MyFinances.Services.Reporting
             }
 
             report.Notes.Add("Repaid and interest are totals to date; paid in period covers the dates chosen. Each debt is in its own currency.");
+        }
+
+        /// <summary>
+        /// Who owes whom on the day chosen: one row per person and
+        /// currency, from the debts module, so on today's date it matches
+        /// People and Debts and loans to the cent. Currencies are totalled
+        /// apart, never added together.
+        /// </summary>
+        private async Task PeopleAsync(Report report)
+        {
+            var rows = await _people.AsOfAsync(report.Range.End);
+
+            report.Columns.AddRange([new("Person"), new("Currency"), new("Owes you", true), new("You owe", true), new("Net", true), new("Standing")]);
+
+            foreach (var (name, currency, owedToMe, iOwe) in rows)
+            {
+                var net = owedToMe - iOwe;
+
+                report.Add(
+                    name,
+                    currency.ToString(),
+                    ReportCell.Money(owedToMe, currency),
+                    ReportCell.Money(iOwe, currency),
+                    ReportCell.Money(net, currency),
+                    net > 0 ? "Owes you" : net < 0 ? "You owe" : "Even");
+            }
+
+            var totals = rows.GroupBy(r => r.Currency).OrderBy(g => g.Key).ToList();
+
+            if (totals.Count == 1)
+            {
+                var c = totals[0].Key;
+                var owed = totals[0].Sum(r => r.OwedToMe);
+                var owe = totals[0].Sum(r => r.IOwe);
+                report.Totals = ["Total", c.ToString(), ReportCell.Money(owed, c), ReportCell.Money(owe, c), ReportCell.Money(owed - owe, c), ""];
+            }
+            else
+            {
+                foreach (var g in totals)
+                {
+                    var owed = g.Sum(r => r.OwedToMe);
+                    var owe = g.Sum(r => r.IOwe);
+                    report.Notes.Add($"In {g.Key}: owed to you {Money.Format(owed, g.Key)}, you owe {Money.Format(owe, g.Key)}, net {Money.Format(owed - owe, g.Key)}.");
+                }
+            }
+
+            if (rows.Count == 0)
+                report.Notes.Add("Nobody owed you, and you owed nobody, on this day.");
+
+            report.Notes.Add("Each debt counts from its start date, less principal repaid by this day. Debts written off are left out. Each currency is totalled on its own.");
         }
 
         private async Task NetWorthAsync(Report report)

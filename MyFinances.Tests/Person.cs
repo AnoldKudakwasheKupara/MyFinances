@@ -54,6 +54,8 @@ namespace MyFinances.Tests
 
         public StartService Start { get; private init; } = default!;
 
+        public PeopleService People { get; private init; } = default!;
+
         public static async Task<Person> SignUpAsync(TestDatabase database, Entities.Currency reporting = Entities.Currency.USD)
         {
             int id;
@@ -115,7 +117,8 @@ namespace MyFinances.Tests
                 Arrangements = arrangements,
                 Savings = new SavingsService(db, plans, goals, balances, currency),
                 Drawdowns = new DrawdownService(db, plans, goals, currency),
-                Start = new StartService(db, balances, goals, debts, preferences)
+                Start = new StartService(db, balances, goals, debts, preferences),
+                People = new PeopleService(db, debts, counterparties, preferences)
             };
         }
 

@@ -175,15 +175,6 @@ namespace MyFinances.Controllers.Api
         private static DebtTotalResponse Total(ConvertedTotal t) =>
             new(t.Currency, t.Amount, t.Unconverted.Select(u => new MoneyAmount(u.Key, u.Value)).ToList());
 
-        private static DebtResponse Map(DebtStanding s)
-        {
-            var d = s.Debt;
-
-            return new DebtResponse(
-                d.Id, d.Direction, d.Description, d.Counterparty, d.Type, d.OriginalAmount, d.Currency,
-                d.StartDate, d.DueDate, d.InterestRate, d.RepaymentFrequency, d.RepaymentAmount, d.Notes,
-                d.Status, s.PrincipalPaid, s.InterestPaid, s.Outstanding, s.Percent, s.IsOverdue,
-                d.CounterpartyId);
-        }
+        private static DebtResponse Map(DebtStanding s) => DebtService.Response(s);
     }
 }

@@ -132,9 +132,39 @@
         arrangement.hidden = !show;
     }
 
+    // Lend and Borrow: the currency is asked only when no account is picked,
+    // and lending to someone who still owes you says so, gently.
+    var lendAccount = form.querySelector("[data-lend-account]");
+    var lendCurrency = form.querySelector("[data-lend-currency]");
+    var stillOwesNote = form.querySelector("[data-still-owes]");
+    var stillOwes = {};
+    if (stillOwesNote) {
+        try { stillOwes = JSON.parse(stillOwesNote.getAttribute("data-still-owes") || "{}"); } catch (e) { stillOwes = {}; }
+    }
+
+    function checkLend() {
+        var type = currentType();
+        var lending = type === "DebtOut" || type === "DebtIn";
+
+        if (lendCurrency && lending) {
+            var none = !lendAccount || !lendAccount.value;
+            lendCurrency.hidden = !none;
+            lendCurrency.querySelectorAll("select").forEach(function (s) { s.disabled = !none; });
+        }
+
+        if (stillOwesNote) {
+            var person = form.querySelector("#Counterparty");
+            var lines = type === "DebtOut" ? stillOwes[normalise(person && person.value)] : null;
+            stillOwesNote.textContent = lines ? lines.join(" ") : "";
+        }
+    }
+
     form.addEventListener("change", update);
+    form.addEventListener("change", checkLend);
+    form.addEventListener("input", checkLend);
     form.addEventListener("change", checkArrangement);
     form.addEventListener("input", checkArrangement);
     update();
     checkArrangement();
+    checkLend();
 })();

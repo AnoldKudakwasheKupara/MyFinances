@@ -20,6 +20,8 @@ internal static class QuickAddParts
 	{
 		TransactionType.Income => ("#1F7A55", "#5FD1A0"),
 		TransactionType.Transfer => ("#2B62B8", "#8FB4EC"),
+		// Lend and Borrow: a debt, neither spending nor income, in the brand's ink.
+		TransactionType.DebtOut or TransactionType.DebtIn => ("#2F3B8F", "#B4BFFF"),
 		_ => ("#C02B2B", "#F39191")
 	};
 

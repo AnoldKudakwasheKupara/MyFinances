@@ -219,6 +219,14 @@ namespace MyFinances.Entities
 
         public DebtStatus Status { get; set; }
 
+        /// <summary>
+        /// For a loan made from an expense ("Was this a gift or a loan?"):
+        /// the expense's category. The expense became this debt's opening
+        /// money out; deleting the debt turns it back into that expense
+        /// instead of removing money that really left.
+        /// </summary>
+        public int? FromExpenseCategoryId { get; set; }
+
         public List<DebtPayment> Payments { get; set; } = new();
 
         public List<Transaction> Transactions { get; set; } = new();

@@ -59,6 +59,36 @@ namespace MyFinances.ViewModels
         [Display(Name = "Receipt")]
         public IFormFile? Receipt { get; set; }
 
+        /// <summary>Lend or Borrow (type DebtOut or DebtIn): when it should be paid back. Optional.</summary>
+        [Display(Name = "Due date")]
+        public DateOnly? DueDate { get; set; }
+
+        /// <summary>Lend or Borrow: the account the money moved through; empty when the ledger already has it.</summary>
+        [Display(Name = "Account")]
+        public int? LendAccountId { get; set; }
+
+        /// <summary>Lend or Borrow without an account: the currency.</summary>
+        [Display(Name = "Currency")]
+        public Currency? LendCurrency { get; set; }
+
+        /// <summary>People who still owe you, by name in capitals, for the gentle note before lending again.</summary>
+        public Dictionary<string, List<string>> StillOwes { get; set; } = new();
+
+        /// <summary>Lend (DebtOut) or Borrow (DebtIn): these become a debt, not a ledger entry of their own.</summary>
+        public bool IsLendOrBorrow => Type is TransactionType.DebtOut or TransactionType.DebtIn;
+
+        public MyFinances.Contracts.LendRequest ToLendRequest() => new()
+        {
+            Direction = Type == TransactionType.DebtOut ? DebtDirection.OwedToMe : DebtDirection.IOwe,
+            Name = Counterparty,
+            Amount = Amount,
+            AccountId = LendAccountId,
+            Currency = LendCurrency,
+            Date = Date,
+            DueDate = DueDate,
+            Notes = Notes
+        };
+
         public bool RemoveReceipt { get; set; }
 
         public string? ExistingReceiptName { get; set; }

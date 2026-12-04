@@ -16,7 +16,7 @@ namespace MyFinances.Services
     /// <summary>
     /// What needs the user's attention, worked out fresh from their
     /// records each time: bills due or overdue, budgets near or over,
-    /// debts past their date, goals running late, and spending that
+    /// debts past their date, people to ask for repayment, goals running late, and spending that
     /// cannot be converted. Nothing is stored, so a reminder goes away
     /// as soon as its cause does.
     /// </summary>
@@ -28,6 +28,7 @@ namespace MyFinances.Services
         private readonly GoalService _goals;
         private readonly CurrencyService _currency;
         private readonly UserPreferences _preferences;
+        private readonly PeopleService _people;
 
         private List<Reminder>? _cached;
 
@@ -37,8 +38,10 @@ namespace MyFinances.Services
             DebtService debts,
             GoalService goals,
             CurrencyService currency,
-            UserPreferences preferences)
+            UserPreferences preferences,
+            PeopleService people)
         {
+            _people = people;
             _context = context;
             _budgets = budgets;
             _debts = debts;
@@ -112,6 +115,16 @@ namespace MyFinances.Services
                         $"{Money.Format(debt.Outstanding, d.Currency)} outstanding.",
                         $"/Debts/Details/{d.Id}"));
                 }
+            }
+
+            // People › Set a reminder: ask for repayment, while they still owe something.
+            foreach (var person in (await _people.ListAsync()).People.Where(p => p.ReminderDue))
+            {
+                var owed = string.Join(" and ", person.Amounts.Where(a => a.OwedToMe > 0).Select(a => Money.Format(a.OwedToMe, a.Currency)));
+
+                list.Add(new Reminder(ReminderLevel.Warning, "bell", $"Ask {person.Name} about the money they owe",
+                    $"{owed} is owed to you. You set this reminder for {person.RemindOn:d MMM}.",
+                    $"/People/Details/{person.CounterpartyId}"));
             }
 
             foreach (var goal in await _goals.ListAsync(activeOnly: true))

@@ -294,14 +294,107 @@ namespace MyFinances.Services
             if (debt == null)
                 return ServiceResult.Missing();
 
+            var restored = false;
+
+            if (debt.FromExpenseCategoryId != null)
+            {
+                // A loan made from an expense: the money really left, so the
+                // expense comes back rather than disappearing with the debt.
+                var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == debt.FromExpenseCategoryId && c.Kind == CategoryKind.Expense)
+                    ?? await _context.Categories.Where(c => c.Kind == CategoryKind.Expense && c.IsActive).OrderBy(c => c.Name == "Other" ? 0 : 1).ThenBy(c => c.Name).FirstOrDefaultAsync();
+
+                if (category != null)
+                {
+                    foreach (var t in debt.Transactions)
+                    {
+                        t.Type = TransactionType.Expense;
+                        t.CategoryId = category.Id;
+                        t.Debt = null;
+                        t.DebtId = null;
+                    }
+
+                    debt.Transactions.Clear();
+                    restored = true;
+                }
+            }
+
             _context.Transactions.RemoveRange(debt.Transactions);
             _context.Transactions.RemoveRange(debt.Payments.SelectMany(p => p.Transactions));
             _context.Debts.Remove(debt);
 
             await _context.SaveChangesAsync();
 
-            return ServiceResult.Ok($"{debt.Description} and its payments were deleted.");
+            return ServiceResult.Ok(restored
+                ? $"{debt.Description} and its payments were deleted. The money paid to {debt.Counterparty} is an expense again."
+                : $"{debt.Description} and its payments were deleted.");
         }
+
+        /// <summary>
+        /// "Was this a gift or a loan?" answered Loan: the expense becomes
+        /// the opening money out of a new loan to that person, owed to you.
+        /// Nothing is added to the ledger: the same row stops being
+        /// spending and becomes a debt movement, so the account balance is
+        /// unchanged and the money is counted once, as a loan.
+        /// </summary>
+        public async Task<(ServiceResult Result, Debt? Debt)> FromExpenseAsync(int transactionId, DateOnly? dueDate)
+        {
+            var t = await _context.Transactions.Include(x => x.Party).FirstOrDefaultAsync(x => x.Id == transactionId);
+
+            if (t == null)
+                return (ServiceResult.Missing(), null);
+
+            if (t.Type != TransactionType.Expense || t.IsLinked)
+                return (ServiceResult.Refused("Only an expense you entered yourself can become a loan."), null);
+
+            if (t.Party == null)
+                return (ServiceResult.Refused("Say who the money went to first, then make it a loan."), null);
+
+            if (dueDate != null && dueDate < t.Date)
+                return (ServiceResult.Refused("The due date is before the day the money was lent."), null);
+
+            if (await _context.Drawdowns.AnyAsync(d => d.TransactionId == t.Id))
+                return (ServiceResult.Refused("This expense has a cover recorded. Remove the cover first, then make it a loan."), null);
+
+            var debt = new Debt
+            {
+                Direction = DebtDirection.OwedToMe,
+                Description = Trim("Lent to " + t.Party.Name, 200),
+                Counterparty = t.Party.Name,
+                Party = t.Party,
+                Type = DebtType.Informal,
+                OriginalAmount = t.Amount,
+                Currency = t.Currency,
+                StartDate = t.Date,
+                DueDate = dueDate,
+                Status = DebtStatus.Active,
+                FromExpenseCategoryId = t.CategoryId
+            };
+
+            t.Type = TransactionType.DebtOut;
+            t.CategoryId = null;
+            t.SpenderId = null;
+            t.OutsideArrangement = null;
+            debt.Transactions.Add(t);
+
+            _context.Debts.Add(debt);
+            await _context.SaveChangesAsync();
+
+            return (ServiceResult.Ok($"{Money.Format(t.Amount, t.Currency)} to {t.Party.Name} is now a loan. It no longer counts as spending."), debt);
+        }
+
+        /// <summary>A debt as the API sends it.</summary>
+        public static Contracts.DebtResponse Response(DebtStanding s)
+        {
+            var d = s.Debt;
+
+            return new Contracts.DebtResponse(
+                d.Id, d.Direction, d.Description, d.Counterparty, d.Type, d.OriginalAmount, d.Currency,
+                d.StartDate, d.DueDate, d.InterestRate, d.RepaymentFrequency, d.RepaymentAmount, d.Notes,
+                d.Status, s.PrincipalPaid, s.InterestPaid, s.Outstanding, s.Percent, s.IsOverdue,
+                d.CounterpartyId);
+        }
+
+        private static string Trim(string text, int max) => text.Length > max ? text[..max] : text;
 
         /// <summary>
         /// Interest goes to the user's own category of that name; if it

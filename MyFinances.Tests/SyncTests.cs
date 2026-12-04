@@ -222,6 +222,41 @@ namespace MyFinances.Tests
 		}
 
 		[Fact]
+		public async Task Lending_and_borrowing_by_name_offline_become_one_person_once_sent()
+		{
+			var app = await SignedInAppAsync();
+			var bank = await app.AccountAsync("Bank", 500);
+
+			app.Line.Mode = LineMode.Down;
+
+			await app.Outbox.QueueSendAsync("POST", "people/lend",
+				new LendRequest { Direction = DebtDirection.OwedToMe, Name = "Cousin Tari", Amount = 100, AccountId = bank, Date = new DateOnly(2026, 11, 1) },
+				"Lend 100 to Cousin Tari", "people");
+			await app.Outbox.QueueSendAsync("POST", "people/lend",
+				new LendRequest { Direction = DebtDirection.IOwe, Name = "cousin  tari", Amount = 30, Currency = Currency.USD, Date = new DateOnly(2026, 11, 2) },
+				"Borrow 30 from cousin tari", "people");
+			Assert.Equal(SyncOutcome.Offline, await app.Sync.RunAsync());
+
+			// The answer to the first is lost: sending it again does not lend twice.
+			app.Line.Mode = LineMode.LoseAnswers;
+			await app.Sync.RunAsync();
+			app.Line.Mode = LineMode.Up;
+			Assert.Equal(SyncOutcome.Done, await app.Sync.RunAsync());
+
+			var people = await app.Api.GetAsync<PeopleResponse>("people");
+			var tari = Assert.Single(people.People);
+			Assert.Equal("Cousin Tari", tari.Name);
+			var usd = Assert.Single(tari.Amounts);
+			Assert.Equal(100m, usd.OwedToMe);
+			Assert.Equal(30m, usd.IOwe);
+			Assert.Equal(70m, usd.Net);
+			Assert.Equal(PersonStanding.OwesYou, tari.Standing);
+
+			// Lent from the bank; the borrowing had no account, so only the lending moved money.
+			Assert.Equal(400m, (await app.Api.AccountAsync(bank)).Balance);
+		}
+
+		[Fact]
 		public async Task A_spender_named_offline_becomes_one_member_once_sent()
 		{
 			var app = await SignedInAppAsync();

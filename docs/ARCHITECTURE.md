@@ -74,7 +74,7 @@ Enums are stored as text so the database stays readable.
 | `Categories` | `Name`, `Kind` (Income/Expense), `Icon`, `IsActive`, `Group` (expense only; empty = guessed from the name), `IsHabit`, `MonthlyLimit` (expense only; reporting currency) | defaults seeded per user at sign-up; unique (`UserId`, `Kind`, `Name`) |
 | `ExchangeRates` | `FromCurrency`, `ToCurrency`, `Rate`, `EffectiveDate` | entered by hand; unique per pair and day |
 | `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `CounterpartyId`, `SpenderId` (expenses only), `OutsideArrangement` (expenses to someone with a standing arrangement; empty = worked out), `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
-| `Counterparties` | `Name`, `NormalizedName`, `Kind` (Person/Employer/Organisation/Merchant), `Relationship`, `Notes`, `IsActive` | payers and payees; unique (`UserId`, `NormalizedName`) — spacing and case ignored |
+| `Counterparties` | `Name`, `NormalizedName`, `Kind` (Person/Employer/Organisation/Merchant), `Relationship`, `Notes`, `IsActive`, `RemindOn` (People › reminder to ask for repayment), `GiftAskAfter` ("Was this a gift or a loan?" waits until this day after a Gift answer) | payers and payees; unique (`UserId`, `NormalizedName`) — spacing and case ignored |
 | `HouseholdMembers` | `Name`, `Role` (AccountHolder/Partner/Child/Other), `IsActive`, `CreatedAt`, `UpdatedAt` | who spent it; one account holder per user (unique filtered index), made on sign-up, on first use, or by the migration for existing users |
 | `Budgets` | `Name`, `CategoryId`, `Period`, `Amount`, `Currency`, `StartDate`, `EndDate` | kept as "Budget history"; the plan replaces them |
 | `Plans` | `Name`, `EffectiveFrom`, `PayDay` (1–28, default 1), `Currency`, `Notes`, `CreatedAt`, `UpdatedAt` | one row per version; unique (`UserId`, `EffectiveFrom`); a version runs until the next one starts |
@@ -87,7 +87,7 @@ Enums are stored as text so the database stays readable.
 | `Drawdowns` | `TransactionId` (the expense), `Source` (Line/Goal/NextCycle), `CycleStart`, `LineKey`, `LineName`, `Amount`, `Currency` (the plan's), `GoalId` and `GoalContributionId` (the withdrawal), `AdjustmentId` (a line move), `FromLine`, `NextCycleStart` (a borrow), `Reason`, `RepaidOn`, `RepaidContributionId`, `CreatedAt` | what covered an overspend; index (`UserId`, `CycleStart`); cascades from the transaction, the goal and the withdrawal |
 | `GoalTargetChanges` | `GoalId`, `ChangedOn`, `OldTarget`, `NewTarget`, `OldDate`, `NewDate`, `CreatedAt` | a goal re-targeted keeps its history; cascades from the goal |
 | `IncomeAllocations` | `CycleStart`, `Amount`, `Currency` (the plan's), `GoalContributionId` (empty = left as buffer), `CreatedAt` | extra income given a home; index (`UserId`, `CycleStart`); cascades from the contribution |
-| `Debts` | `Direction` (IOwe/OwedToMe), `Description`, `Counterparty`, `CounterpartyId`, `Type`, `OriginalAmount`, `Currency`, `StartDate`, `DueDate`, `InterestRate`, `RepaymentFrequency`, `RepaymentAmount`, `Notes`, `Status` | outstanding balance is calculated |
+| `Debts` | `Direction` (IOwe/OwedToMe), `Description`, `Counterparty`, `CounterpartyId`, `Type`, `OriginalAmount`, `Currency`, `StartDate`, `DueDate`, `InterestRate`, `RepaymentFrequency`, `RepaymentAmount`, `Notes`, `Status`, `FromExpenseCategoryId` (a loan made from an expense: the expense's category, so deleting the debt gives the expense back) | outstanding balance is calculated |
 | `DebtPayments` | `DebtId`, `Date`, `Principal`, `Interest`, `AccountId`, `Notes` | ledger rows point back to it |
 | `Bills` | `Name`, `Type`, `Amount`, `Currency`, `CategoryId` (empty for a payday saving transfer), `GoalId` (a payday saving transfer's goal), `AccountId`, `Frequency`, `NextDueDate`, `ReminderDays`, `IsActive`, `Notes` | a goal's payday transfer cascades from the goal |
 | `BillPayments` | `BillId`, `DueDate`, `PaidDate`, `Amount`, `TransactionId` | unique (`BillId`, `DueDate`) — an occurrence can be paid once |
@@ -437,6 +437,49 @@ income (owed to me) in the ledger; principal is `DebtIn`/`DebtOut`. A
 payment can be recorded without touching an account when the money is
 already in the ledger, so nothing is counted twice. Ledger rows created by
 the debt, bill or goal modules are edited and deleted from that module.
+
+**People ledger.** `PeopleService` works out who owes whom from the debts
+module only, so People, Debts and loans, reminders and the reports agree.
+A person's net in a currency = Σ outstanding on their active debts owed to
+me − Σ outstanding on their active debts I owe; currencies are never added
+together (totals are per currency). Standing: owes you (every open net
+positive), you owe (every one negative), both ways, or settled (nothing
+open). Next due is the earliest due date of what is open; overdue is any
+open debt past its due date. Lend and Borrow (quick add, the web form's
+Lend/Borrow types, `POST api/v1/people/lend`) make an informal debt through
+`DebtService.CreateAsync`, the person by id or by name (found or added, so
+the phone can name someone new offline; the request is idempotent through
+the Idempotency-Key header). Lending again to someone who still owes you in
+that currency is never blocked; the answer carries a note
+("Person A still owes you 150 from before. With this, they would owe you
+200."). "Record repayment" on a person spreads the amount over their open
+debts that way and in that currency, earliest due first then oldest, each
+through `DebtService.PayAsync`, in one database transaction (all or
+nothing); more than is open is refused. A reminder (`RemindOn`) shows among
+the reminders (website notifications, phone notifications) from that day
+while the person still owes something. The *people* report gives, per
+person and currency, what was open on a day: each debt that had begun,
+less principal repaid by then; written-off debts (and ones marked settled
+with money still open) are left out because the day that happened is not
+recorded, so on today's date it equals Debts and loans to the cent.
+
+**Gift or loan.** After an expense to a person (kind Person), the app asks
+"Was this a gift or a loan?" when it is at least the third expense to them
+in 60 days (the entry's date and the 59 before it, bill, debt and goal rows
+not counted), they have no loan from you open, no standing arrangement
+(agreed support is not a loan) and `GiftAskAfter` has passed. *Gift* keeps
+the entry and sets `GiftAskAfter` to 90 days ahead. *Loan* never adds a
+row: the same ledger row changes from `Expense` to `DebtOut`, loses its
+category (kept in `Debts.FromExpenseCategoryId`), spender and arrangement
+flag, and becomes the opening money out (`Transactions.DebtId`) of a new
+informal debt owed to me for the same amount, currency and date. The
+account balance does not move (both types take money out), spending falls
+by the amount, and the money is counted once, as a loan; the reporting
+snapshot is unchanged. Because the row is now linked, it is edited from the
+debt. Deleting that debt turns the row back into the expense with its
+category (or Other, if the category is gone) instead of removing money
+that really left. An expense with a cover recorded must have the cover
+removed first.
 
 **Bills.** Marking a bill paid records the occurrence at its due date
 (unique, so it cannot be paid twice), advances the next due date by the

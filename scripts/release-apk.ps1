@@ -37,7 +37,7 @@ $key = Get-Content $signing -Raw | ConvertFrom-Json
 
 # ---------- 1. The next version ----------
 
-[xml]$xml = Get-Content $project -Raw
+[xml]$xml = Get-Content $project -Raw -Encoding UTF8
 $code = [int]($xml.Project.PropertyGroup.ApplicationVersion | Where-Object { $_ } | Select-Object -First 1)
 $display = [string]($xml.Project.PropertyGroup.ApplicationDisplayVersion | Where-Object { $_ } | Select-Object -First 1)
 
@@ -49,10 +49,12 @@ if (-not $Version) {
 	$Version = $parts -join "."
 }
 
-$text = Get-Content $project -Raw
+# Read and write as UTF-8: Windows PowerShell 5 would otherwise read it
+# as the ANSI code page and every release would garble any non-ASCII text.
+$text = Get-Content $project -Raw -Encoding UTF8
 $text = $text -replace "<ApplicationVersion>\d+</ApplicationVersion>", "<ApplicationVersion>$newCode</ApplicationVersion>"
 $text = $text -replace "<ApplicationDisplayVersion>[^<]+</ApplicationDisplayVersion>", "<ApplicationDisplayVersion>$Version</ApplicationDisplayVersion>"
-[IO.File]::WriteAllText($project, $text)
+[IO.File]::WriteAllText($project, $text, (New-Object System.Text.UTF8Encoding $false))
 
 Write-Host "MyFinances $Version ($newCode) for $Server"
 

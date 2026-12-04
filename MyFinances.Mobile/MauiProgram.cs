@@ -68,6 +68,8 @@ public static class MauiProgram
 		builder.Services.AddTransient<ExchangeRatesPage>();
 		builder.Services.AddTransient<ExchangeRateFormPage>();
 		builder.Services.AddTransient<DebtsPage>();
+		builder.Services.AddTransient<PeoplePage>();
+		builder.Services.AddTransient<PersonPage>();
 		builder.Services.AddTransient<DebtPage>();
 		builder.Services.AddTransient<DebtFormPage>();
 		builder.Services.AddTransient<DebtPaymentPage>();

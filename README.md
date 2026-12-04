@@ -65,9 +65,15 @@ The architecture, schema and money rules are in
   budget history; goals, debts and bills with warnings,
   progress, principal/interest split, pay-once bills and reminders.
 - **Assets & liabilities** — valuations over time and net worth.
-- **Reports** — eighteen reports, including plan vs actual, family support and giving, spending by group (needs, family
+- **People** — who owes you and whom you owe, one row per person with the
+  net in each currency, due dates and an overdue badge; lend and borrow
+  from quick add, a repayment in one tap (or part of it with a note), a
+  reminder to ask for repayment, a gentle note when lending again to
+  someone who still owes you, and "Was this a gift or a loan?" when the
+  same person is paid again and again.
+- **Reports** — nineteen reports, including plan vs actual, family support and giving, spending by group (needs, family
   support, giving…), income by source, spending by recipient, spending by
-  household member, habit spending and the saving rate, each exportable to CSV and PDF with exactly
+  household member, habit spending, the saving rate and who owes whom, each exportable to CSV and PDF with exactly
   the figures shown.
 - **Settings** — main currency, date format, financial year, budget
   thresholds, theme, reminders, categories, exchange rates and a full

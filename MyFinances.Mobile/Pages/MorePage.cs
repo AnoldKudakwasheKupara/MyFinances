@@ -61,6 +61,7 @@ public sealed class MorePage : ContentPage
 						Row(Icons.ListCheck, "Monthly plan", "Left to spend, saving and this cycle's lines", MonthPlanRoutes.Month),
 						Row(Icons.Bank, "Accounts", "Banks, cash and mobile money", AppShell.Routes.Accounts),
 						Row(Icons.PiggyBank, "Savings", "Saving rate, goals in order and what you have saved", AppShell.Routes.Goals),
+						Row(Icons.Handshake, "People", "Who owes whom: lend, borrow, repayments and reminders", PeopleRoutes.People),
 						Row(Icons.Debts, "Debts & loans", "What you owe and what's owed to you", AppShell.Routes.Debts),
 						Row(Icons.Bills, "Bills & recurring", "Rent, utilities, subscriptions", AppShell.Routes.Bills),
 						Row(Icons.Vault, "Assets & liabilities", "Your net worth", AppShell.Routes.Holdings),
@@ -70,7 +71,7 @@ public sealed class MorePage : ContentPage
 						Row(Icons.HouseUser, "Household", "Who spent it: you and the people you record for", HouseholdRoutes.Household),
 						Row(Icons.Tags, "Categories", "Income and expense categories, groups and habits", AppShell.Routes.Categories),
 						Row(Icons.Exchange, "Exchange rates", "Rates between your currencies", AppShell.Routes.ExchangeRates),
-						Row(Icons.Bell, "Reminders", "Bills due, budgets over, debts late", AppShell.Routes.Reminders)),
+						Row(Icons.Bell, "Reminders", "Bills due, budgets over, debts late, people to ask", AppShell.Routes.Reminders)),
 					Group("App",
 						Row(Icons.Settings, "Settings", "Profile, preferences, security", AppShell.Routes.Settings),
 						SignOutRow())
