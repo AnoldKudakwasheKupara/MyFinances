@@ -61,5 +61,7 @@ namespace MyFinances.Contracts
         decimal DebtOut,
         int TransactionCount,
         IReadOnlyList<HabitResponse>? Habits = null,
-        PlanCycleSummary? Cycle = null);
+        PlanCycleSummary? Cycle = null,
+        WatchListResponse? Watch = null,
+        TipResponse? Tip = null);
 }

@@ -21,7 +21,8 @@ namespace MyFinances.Contracts
         bool ShowArchivedAccounts,
         int? DefaultAccountId,
         IReadOnlyList<string> DateFormats,
-        DateOnly? LedgerStartDate = null);
+        DateOnly? LedgerStartDate = null,
+        bool TipsEnabled = true);
 
     public class SettingsRequest
     {
@@ -48,6 +49,9 @@ namespace MyFinances.Contracts
         public bool ShowArchivedAccounts { get; set; }
 
         public int? DefaultAccountId { get; set; }
+
+        /// <summary>Tips on Home; empty leaves it as it was (older apps send none).</summary>
+        public bool? TipsEnabled { get; set; }
     }
 
     /// <summary>What saving said: on a new reporting currency, every amount is converted again.</summary>

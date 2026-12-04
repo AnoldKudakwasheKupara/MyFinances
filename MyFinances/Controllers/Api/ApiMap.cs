@@ -13,6 +13,7 @@ namespace MyFinances.Controllers.Api
             t.CounterpartyId, t.Party?.Name,
             t.SpenderId, t.Spender?.Name,
             t.OutsideArrangement,
-            t.ProjectId, t.Project?.Name);
+            t.ProjectId, t.Project?.Name,
+            t.Intent);
     }
 }

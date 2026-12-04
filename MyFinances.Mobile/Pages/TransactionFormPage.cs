@@ -42,6 +42,8 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 	private List<CounterpartyResponse> _payers = [];
 	private readonly Picker _spender = new() { Title = "Who spent it" };
 	private readonly VerticalStackLayout _spenderField;
+	private readonly Picker _intent = new() { Title = "Was it planned?" };
+	private readonly VerticalStackLayout _intentField;
 	private List<MemberResponse> _members = [];
 	private readonly Picker _project = new() { Title = "Project" };
 	private readonly VerticalStackLayout _projectField;
@@ -178,6 +180,11 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 				}
 			}
 		};
+		// Index matches the enum: 0 not tagged (clears), 1 planned, 2 unplanned, 3 impulse.
+		foreach (var intent in new[] { TransactionIntent.None, TransactionIntent.Planned, TransactionIntent.Unplanned, TransactionIntent.Impulse })
+			_intent.Items.Add(Reviews.Text(intent));
+		_intent.SelectedIndex = 0;
+		_intentField = Parts.Field("Was it planned? (optional)", _intent, "Planned, unplanned or impulse. The monthly review counts each.");
 		_spenderField = Parts.Field("Spent by", _spender, "Who in the household spent it. Manage the list under More, Household.");
 		_projectField = Parts.Field("Project (optional)", _project, "Spending can go to any project; money coming in only to a business one, as its sales.");
 		_project.SelectedIndexChanged += (_, _) =>
@@ -227,6 +234,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 								_categoryField,
 								_payerField,
 								_spenderField,
+								_intentField,
 								_projectField,
 								_toAccountField,
 								_receivedField,
@@ -343,6 +351,9 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 				? Counterparties.Clean(spender?.ToString()) is { Length: > 0 } name ? name : null
 				: _members.FirstOrDefault(m => m.IsAccountHolder)?.Name);
 
+			if (_query.TryGetValue("intent", out var intentText) && Enum.TryParse<TransactionIntent>(intentText?.ToString(), out var intentValue))
+				_intent.SelectedIndex = (int)intentValue;
+
 			if (_query.TryGetValue("date", out var date) && DateOnly.TryParse(date?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d))
 				_date.Date = d.ToDateTime(TimeOnly.MinValue);
 
@@ -423,6 +434,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			CategoryId = t.CategoryId,
 			Counterparty = t.CounterpartyName,
 			Spender = t.SpenderName,
+			Intent = t.Intent,
 			ProjectId = t.ProjectId,
 			Project = t.ProjectName,
 			Notes = t.Notes
@@ -464,6 +476,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_payer.Text = r.Counterparty ?? _payers.FirstOrDefault(p => p.Id == r.CounterpartyId)?.Name;
 		_received.Text = r.ToAmount == null ? null : Parts.AmountText(r.ToAmount.Value);
 		FillSpenders(r.Spender ?? _members.FirstOrDefault(m => m.Id == r.SpenderId)?.Name);
+		_intent.SelectedIndex = r.Intent is { } tag && Enum.IsDefined(tag) ? (int)tag : 0;
 		_projectKeep = r.ProjectId is { } projectId and > 0
 			? (projectId, r.Project ?? _projects.FirstOrDefault(p => p.Id == projectId)?.Name ?? "This entry's project")
 			: null;
@@ -548,6 +561,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_payerField.IsVisible = kind != TransactionType.Transfer;
 		_payerLabel.Text = kind == TransactionType.Income ? "Received from" : "Paid to";
 		_spenderField.IsVisible = kind == TransactionType.Expense;
+		_intentField.IsVisible = kind == TransactionType.Expense;
 		_toAccountField.IsVisible = kind == TransactionType.Transfer;
 
 		FillProjects();
@@ -645,6 +659,8 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			CategoryId = _kind == TransactionType.Transfer ? null : categoryId,
 			Counterparty = _kind == TransactionType.Transfer || Counterparties.Clean(_payer.Text).Length == 0 ? null : Counterparties.Clean(_payer.Text),
 			Spender = _kind == TransactionType.Expense && _spender.SelectedIndex > 0 ? _spender.Items[_spender.SelectedIndex] : null,
+			// What the picker shows is what is stored; "Not tagged" clears it.
+			Intent = _kind == TransactionType.Expense ? (TransactionIntent)Math.Max(0, _intent.SelectedIndex) : null,
 			// None picked says so (0); a hidden picker leaves it as it was.
 			ProjectId = !_projectField.IsVisible ? null : _projectKeep?.Id ?? 0,
 			Project = _projectField.IsVisible ? _projectKeep?.Name : null,

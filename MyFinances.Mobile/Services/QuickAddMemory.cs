@@ -14,7 +14,8 @@ public sealed record QuickAddEntry(
 	string? Description,
 	string? Counterparty = null,
 	string? Spender = null,
-	int? ProjectId = null);
+	int? ProjectId = null,
+	TransactionIntent? Intent = null);
 
 /// <summary>
 /// What quick add remembers on this phone, so the next entry takes
@@ -40,7 +41,14 @@ public static class QuickAddMemory
 		public int? LastAccountId { get; set; }
 
 		public QuickAddEntry? Last { get; set; }
+
+		/// <summary>The planned / unplanned / impulse tag last chosen for each category, for those that have one.</summary>
+		public Dictionary<int, TransactionIntent> Intents { get; set; } = [];
 	}
+
+	/// <summary>The tag last used with this category, if one ever was; nothing otherwise.</summary>
+	public static TransactionIntent? IntentFor(int? personId, int? categoryId) =>
+		categoryId is { } id && Load(personId).Intents.TryGetValue(id, out var intent) ? intent : null;
 
 	/// <summary>The last entry saved from quick add by this person, if any.</summary>
 	public static QuickAddEntry? Last(int? personId) => Load(personId).Last;
@@ -74,6 +82,9 @@ public static class QuickAddMemory
 				.OrderByDescending(s => s.Value)
 				.Take(MaxCategories)
 				.ToDictionary(s => s.Key, s => s.Value);
+
+			if (entry.Intent is { } intent and not TransactionIntent.None)
+				stored.Intents[category] = intent;
 		}
 
 		Preferences.Set(Key, JsonSerializer.Serialize(stored));

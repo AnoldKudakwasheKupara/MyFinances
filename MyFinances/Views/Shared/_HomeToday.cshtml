@@ -26,7 +26,6 @@
     var lines = m.Lines.Where(l => l.Amount > 0 || l.Spent > 0)
         .OrderBy(Risk).ThenByDescending(l => l.Percent).Take(4).ToList();
 
-    var attention = m.Lines.Where(l => Risk(l) < 3).OrderBy(Risk).ThenByDescending(l => l.Over).Take(3).ToList();
 }
 
 <div class="mf-grid-3">
@@ -86,40 +85,7 @@
     </section>
 
     <div class="mf-stack">
-        <section class="mf-card" aria-labelledby="home-attn-title">
-            <h2 class="mf-card__title" id="home-attn-title">Needs attention</h2>
-
-            @if (attention.Count == 0)
-            {
-                <div class="mf-attn">
-                    <span class="mf-attn__dot mf-attn__dot--ok"><i class="bi bi-check-circle" aria-hidden="true"></i></span>
-                    <span>Nothing needs attention. Every line is on track.</span>
-                </div>
-            }
-
-            @foreach (var line in attention)
-            {
-                var over = line.Status == PlanLineStatus.Over;
-
-                <div class="mf-attn">
-                    <span class="mf-attn__dot @(over ? "mf-attn__dot--over" : "mf-attn__dot--stretch")"><i class="bi bi-@(over ? "exclamation-octagon" : "exclamation-triangle")" aria-hidden="true"></i></span>
-                    <span>
-                        @if (over)
-                        {
-                            <b>@line.Name</b><text> is @Num(line.Over) over its limit</text>
-                        }
-                        else if (line.ProjectedStatus is PlanLineStatus.Over)
-                        {
-                            <b>@line.Name</b><text> is on pace to finish over</text>
-                        }
-                        else
-                        {
-                            <b>@line.Name</b><text> is stretching past its plan</text>
-                        }
-                    </span>
-                </div>
-            }
-        </section>
+        <partial name="_WatchList" model="Model.Watch" />
 
         <section class="mf-card" aria-labelledby="home-recent-title">
             <div class="mf-card__head">

@@ -58,6 +58,14 @@ namespace MyFinances.Tests
 
         public ProjectService Projects { get; private init; } = default!;
 
+        public HabitService Habits { get; private init; } = default!;
+
+        public ReviewService Reviews { get; private init; } = default!;
+
+        public WatchService Watch { get; private init; } = default!;
+
+        public TipService Tips { get; private init; } = default!;
+
         public static async Task<Person> SignUpAsync(TestDatabase database, Entities.Currency reporting = Entities.Currency.USD)
         {
             int id;
@@ -97,6 +105,11 @@ namespace MyFinances.Tests
             var goals = new GoalService(db, ledger);
             var plans = new PlanService(db, currency, preferences, counterparties, arrangements);
             var debts = new DebtService(db, ledger, counterparties);
+            var analytics = new Analytics(db, preferences);
+            var savings = new SavingsService(db, plans, goals, balances, currency);
+            var drawdowns = new DrawdownService(db, plans, goals, currency);
+            var habits = new HabitService(db, analytics, preferences);
+            var reviews = new ReviewService(db, plans, analytics, arrangements, savings, currency, preferences);
 
             return new Person
             {
@@ -114,14 +127,18 @@ namespace MyFinances.Tests
                 Household = household,
                 Bills = new BillService(db, ledger, goals),
                 NetWorth = new NetWorthService(db, balances, currency, preferences),
-                Analytics = new Analytics(db, preferences),
+                Analytics = analytics,
                 Plans = plans,
                 Arrangements = arrangements,
-                Savings = new SavingsService(db, plans, goals, balances, currency),
-                Drawdowns = new DrawdownService(db, plans, goals, currency),
+                Savings = savings,
+                Drawdowns = drawdowns,
                 Start = new StartService(db, balances, goals, debts, preferences),
                 People = new PeopleService(db, debts, counterparties, preferences),
-                Projects = new ProjectService(db, currency)
+                Projects = new ProjectService(db, currency),
+                Habits = habits,
+                Reviews = reviews,
+                Watch = new WatchService(db, plans, drawdowns, habits, debts, balances, currency, analytics, reviews, preferences),
+                Tips = new TipService(db, savings, preferences)
             };
         }
 

@@ -196,6 +196,25 @@
                     <span asp-validation-for="SpenderName" class="text-danger"></span>
                 </div>
 
+                <div class="col-md-6" data-show-for="Expense">
+                    <span class="form-label d-block" id="intent-label">Was it planned? <span class="text-muted fw-normal">(optional)</span></span>
+                    <div class="mf-chips" role="radiogroup" aria-labelledby="intent-label" aria-describedby="intent-help"
+                         data-intent-chips data-intents="@System.Text.Json.JsonSerializer.Serialize(Model.IntentByCategory.ToDictionary(p => p.Key.ToString(), p => p.Value.ToString()))" data-editing="@(editing ? "true" : "false")">
+                        @foreach (var intent in new[] { TransactionIntent.Planned, TransactionIntent.Unplanned, TransactionIntent.Impulse })
+                        {
+                            <label class="mf-chip">
+                                <input type="radio" class="mf-sr-only" name="Intent" value="@intent" checked="@(Model.Intent == intent)" />
+                                @intent
+                            </label>
+                        }
+                        <label class="mf-chip">
+                            <input type="radio" class="mf-sr-only" name="Intent" value="" checked="@(Model.Intent == null)" />
+                            Skip
+                        </label>
+                    </div>
+                    <div id="intent-help" class="form-text">Used only in your reviews. The last choice for a category is suggested next time.</div>
+                </div>
+
                 @if (Model.Projects.Any())
                 {
                     <div class="col-md-6" data-show-for="Expense,Income">

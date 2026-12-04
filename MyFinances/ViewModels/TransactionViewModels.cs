@@ -53,6 +53,10 @@ namespace MyFinances.ViewModels
         [Display(Name = "Project")]
         public int? ProjectId { get; set; }
 
+        /// <summary>Planned, unplanned or impulse; expenses only, optional. Empty: not tagged.</summary>
+        [Display(Name = "Was it planned?")]
+        public TransactionIntent? Intent { get; set; }
+
         /// <summary>For an expense to someone with a standing arrangement: a request outside it.</summary>
         [Display(Name = "Outside the usual arrangement")]
         public bool OutsideArrangement { get; set; }
@@ -112,6 +116,12 @@ namespace MyFinances.ViewModels
         /// <summary>Projects not done yet, and the entry's own, for the project picker.</summary>
         public List<Project> Projects { get; set; } = new();
 
+        /// <summary>
+        /// The intent last chosen for each expense category, so a new entry
+        /// suggests it; a category never tagged has none.
+        /// </summary>
+        public Dictionary<int, TransactionIntent> IntentByCategory { get; set; } = new();
+
         /// <summary>Payees with a standing arrangement, by name in capitals: what is left inside it this period, for the "outside" tap.</summary>
         public Dictionary<string, ArrangementHint> Arrangements { get; set; } = new();
 
@@ -137,6 +147,8 @@ namespace MyFinances.ViewModels
             OutsideArrangement = Type == TransactionType.Expense ? OutsideArrangement : null,
             // The form always says: none picked takes it off its project.
             ProjectId = Type is TransactionType.Income or TransactionType.Expense ? ProjectId ?? 0 : null,
+            // The form always shows the tag, so none picked takes it off.
+            Intent = Type == TransactionType.Expense ? Intent ?? TransactionIntent.None : null,
             Notes = Notes
         };
     }

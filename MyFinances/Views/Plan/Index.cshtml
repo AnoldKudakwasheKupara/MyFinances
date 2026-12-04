@@ -59,6 +59,7 @@
         <p class="page-lede">Your plan for the cycle, against what has actually come in and gone out. Projections are estimates at this pace.</p>
     </div>
     <div class="page-actions">
+        <a class="btn btn-light" asp-controller="Reviews" asp-action="Month" asp-route-date="@(m.IsCurrent && m.DaysLeft > MyFinances.Contracts.Reviews.ReviewDaysBeforeEnd ? m.Previous.ToString("yyyy-MM-dd") : m.CycleStart.ToString("yyyy-MM-dd"))"><i class="bi bi-list-check" aria-hidden="true"></i> Review</a>
         <a class="btn btn-light" asp-controller="Budgets" asp-action="Index"><i class="bi bi-pie-chart" aria-hidden="true"></i> Budget history</a>
         <a class="btn btn-primary" asp-action="Edit"><i class="bi bi-pencil" aria-hidden="true"></i> Edit plan</a>
     </div>

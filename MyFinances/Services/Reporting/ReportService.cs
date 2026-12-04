@@ -24,6 +24,7 @@ namespace MyFinances.Services.Reporting
             new("spending-by-member", "Spending by member", "people", "What each person in the household spent, the account holder included, by group."),
             new("family-support-and-giving", "Family support and giving", "gift", "Per person and month: what went inside their standing arrangement, outside it, and in all."),
             new("habit-spending", "Habit spending", "cup-hot", "Each habit category month by month, against its limit."),
+            new("intent", "Planned, unplanned and impulse", "signpost-split", "Spending each month by whether it was planned, unplanned or on impulse, as you tagged it."),
             new("account-balances", "Account balances", "bank", "What each account held on a day, in its own currency and yours.", UsesRange: false),
             new("cash-flow", "Monthly cash flow", "water", "Everything that moved in and out of your accounts, including debt principal."),
             new("plan-vs-actual", "Plan vs actual", "list-check", "Each line of your monthly plan against what was spent, cycle by cycle."),
@@ -147,6 +148,7 @@ namespace MyFinances.Services.Reporting
                 case "spending-by-member": await ByMemberAsync(report); break;
                 case "family-support-and-giving": await GivingAsync(report); break;
                 case "habit-spending": await HabitsAsync(report); break;
+                case "intent": await IntentAsync(report); break;
                 case "account-balances": await BalancesAsync(report); break;
                 case "cash-flow": await CashFlowAsync(report); break;
                 case "plan-vs-actual": await PlanVsActualAsync(report); break;
@@ -446,6 +448,66 @@ namespace MyFinances.Services.Reporting
                 "With no arrangement, all of it counts outside one.");
             report.Notes.Add("Amounts in another currency are counted against the arrangement at the rate of their own date.");
             NoteUnconverted(report, unconverted);
+        }
+
+        /// <summary>
+        /// Spending month by month by intent, as the person tagged it:
+        /// planned, unplanned, impulse, and what was not tagged, which is
+        /// never guessed. The total matches spending in the ledger.
+        /// </summary>
+        private async Task IntentAsync(Report report)
+        {
+            var flows = await _analytics.FlowsAsync(report.Range);
+            var c = report.Currency;
+
+            report.Columns.AddRange([new("Month"), new("Planned", true), new("Unplanned", true), new("Impulse", true), new("Not tagged", true), new("Total", true), new("Unplanned and impulse", true)]);
+
+            Contracts.IntentSplit Of(IEnumerable<Flow> rows) => Analytics.ByIntent(rows, c, "");
+            ReportCell Part(Contracts.IntentSplit s) => ReportCell.Percent(s.Total > 0 ? Math.Round((s.Unplanned + s.Impulse) / s.Total * 100, 1) : null);
+
+            foreach (var month in Analytics.MonthsBetween(report.Range))
+            {
+                var split = Of(flows.Rows.Where(f => month.Contains(f.Date)));
+
+                if (split.Total == 0)
+                    continue;
+
+                report.Add(
+                    month.Start.ToString("MMM yyyy"),
+                    ReportCell.Money(split.Planned, c),
+                    ReportCell.Money(split.Unplanned, c),
+                    ReportCell.Money(split.Impulse, c),
+                    ReportCell.Money(split.NotTagged, c),
+                    ReportCell.Money(split.Total, c),
+                    Part(split));
+            }
+
+            var all = Of(flows.Rows);
+
+            report.Totals =
+            [
+                "Total",
+                ReportCell.Money(all.Planned, c),
+                ReportCell.Money(all.Unplanned, c),
+                ReportCell.Money(all.Impulse, c),
+                ReportCell.Money(all.NotTagged, c),
+                ReportCell.Money(all.Total, c),
+                Part(all)
+            ];
+
+            if (all.Total > 0)
+            {
+                report.Chart = new ReportChart("share", Share(report,
+                [
+                    new CategoryTotal(null, "Planned", "check2", all.Planned, 0),
+                    new CategoryTotal(null, "Unplanned", "signpost-split", all.Unplanned, 0),
+                    new CategoryTotal(null, "Impulse", "lightning-charge", all.Impulse, 0),
+                    new CategoryTotal(null, "Not tagged", "tag", all.NotTagged, 0)
+                ]));
+            }
+
+            report.Notes.Add("The tag is optional, so an entry with none is \"not tagged\", never counted as planned or unplanned.");
+            NoteUnconverted(report, flows.Unconverted);
         }
 
         /// <summary>

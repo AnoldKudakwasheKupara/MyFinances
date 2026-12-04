@@ -29,6 +29,7 @@ namespace MyFinances.Services
         private readonly CurrencyService _currency;
         private readonly UserPreferences _preferences;
         private readonly PeopleService _people;
+        private readonly ReviewService _reviews;
 
         private List<Reminder>? _cached;
 
@@ -39,8 +40,10 @@ namespace MyFinances.Services
             GoalService goals,
             CurrencyService currency,
             UserPreferences preferences,
-            PeopleService people)
+            PeopleService people,
+            ReviewService reviews)
         {
+            _reviews = reviews;
             _people = people;
             _context = context;
             _budgets = budgets;
@@ -137,6 +140,14 @@ namespace MyFinances.Services
                         $"{Money.Format(goal.Remaining, g.Currency)} still to save. Set a new date or keep going.",
                         $"/Goals/Details/{g.Id}"));
                 }
+            }
+
+            // A cycle ended: an invitation to review it, until it is reviewed or two weeks pass.
+            if (await _reviews.InvitationAsync(today) is { } ended)
+            {
+                list.Add(new Reminder(ReminderLevel.Warning, "list-check", "Time to review last cycle",
+                    $"The cycle from {ended.Start:d MMM} to {ended.End:d MMM} has ended. See the plan against what was spent, and decide what to change for the next one.",
+                    $"/Reviews/Month?date={ended.Start:yyyy-MM-dd}"));
             }
 
             var unconverted = await _currency.UnconvertedCountAsync(settings.ReportingCurrency);

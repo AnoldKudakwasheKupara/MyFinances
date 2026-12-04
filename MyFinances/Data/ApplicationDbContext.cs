@@ -52,6 +52,9 @@ namespace MyFinances.Data
         public DbSet<HoldingValuation> HoldingValuations => Set<HoldingValuation>();
         public DbSet<Project> Projects => Set<Project>();
         public DbSet<ProjectItem> ProjectItems => Set<ProjectItem>();
+        public DbSet<WatchSetting> WatchSettings => Set<WatchSetting>();
+        public DbSet<Review> Reviews => Set<Review>();
+        public DbSet<Tip> Tips => Set<Tip>();
         public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
 
         /// <summary>
@@ -145,6 +148,7 @@ namespace MyFinances.Data
                 e.Property(t => t.Description).HasMaxLength(200);
                 e.Property(t => t.Notes).HasMaxLength(1000);
                 e.Property(t => t.Type).HasConversion<string>().HasMaxLength(10);
+                e.Property(t => t.Intent).HasConversion<string>().HasMaxLength(10);
                 e.Property(t => t.TransferRate).HasPrecision(18, 8);
                 e.Property(t => t.ReportingRate).HasPrecision(18, 8);
                 e.Property(t => t.ReceiptPath).HasMaxLength(100);
@@ -515,6 +519,27 @@ namespace MyFinances.Data
                     .WithMany(p => p.Items)
                     .HasForeignKey(i => i.ProjectId)
                     .OnDelete(DeleteBehavior.Cascade);
+                Owned(e);
+            });
+
+            builder.Entity<WatchSetting>(e =>
+            {
+                e.Property(w => w.Rule).HasMaxLength(40);
+                e.HasIndex(w => new { w.UserId, w.Rule }).IsUnique();
+                Owned(e);
+            });
+
+            builder.Entity<Review>(e =>
+            {
+                e.Property(r => r.Decisions).HasMaxLength(2000);
+                e.HasIndex(r => new { r.UserId, r.CycleStart }).IsUnique();
+                Owned(e);
+            });
+
+            builder.Entity<Tip>(e =>
+            {
+                e.Property(t => t.Kind).HasMaxLength(40);
+                e.HasIndex(t => new { t.UserId, t.Kind }).IsUnique();
                 Owned(e);
             });
 

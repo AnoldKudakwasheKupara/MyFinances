@@ -98,6 +98,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private readonly VerticalStackLayout _projectSection = new() { Spacing = 8, IsVisible = false };
 	private readonly HorizontalStackLayout _projectRow = new() { Spacing = 8 };
 
+	private readonly VerticalStackLayout _intentSection = new() { Spacing = 8, IsVisible = false };
+	private readonly HorizontalStackLayout _intentRow = new() { Spacing = 8 };
+
 	private readonly VerticalStackLayout _categorySection = new() { Spacing = 8 };
 	private readonly Grid _categoryGrid = new() { ColumnSpacing = 8, RowSpacing = 8 };
 	private readonly Label _noCategories = new() { Style = Parts.Style("Muted"), IsVisible = false };
@@ -150,6 +153,12 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 	/// <summary>The project picked: spending, or a business project's sales. Null is none.</summary>
 	private ProjectResponse? _project;
+	/// <summary>Planned, unplanned or impulse: optional, expenses only; null is not tagged.</summary>
+	private TransactionIntent? _intent;
+
+	/// <summary>Set once a tag is tapped, so picking another category does not change it.</summary>
+	private bool _intentChosen;
+
 	private TransactionType _kind = TransactionType.Expense;
 	private int? _accountId;
 	private int? _toAccountId;
@@ -291,6 +300,11 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_categorySection.Children.Add(_noCategories);
 		_categorySection.Children.Add(_categoryError);
 
+		// ----- Was it planned? Optional, one tap, expenses only -----
+
+		_intentSection.Children.Add(Caption("Was it planned? (optional)"));
+		_intentSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _intentRow });
+
 		_receivedBox = new Border
 		{
 			Padding = new Thickness(14, 0),
@@ -429,6 +443,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_body.Children.Add(_spenderSection);
 		_body.Children.Add(_projectSection);
 		_body.Children.Add(_categorySection);
+		_body.Children.Add(_intentSection);
 		_body.Children.Add(_toSection);
 		_body.Children.Add(_lendSection);
 		_body.Children.Add(dateSection);
@@ -733,6 +748,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		ShowSpenders();
 		ShowProjects();
 		ShowCategories();
+		ShowIntents();
 		ShowRepeat();
 		ShowLend();
 		ShowAmounts();
@@ -909,6 +925,29 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	/// someone else is picked; tap the chosen one again to leave it not
 	/// recorded. "New…" types a name, added when the entry is saved.
 	/// </summary>
+	private void ShowIntents()
+	{
+		_intentRow.Children.Clear();
+		_intentSection.IsVisible = _kind == TransactionType.Expense;
+
+		if (_kind != TransactionType.Expense)
+			return;
+
+		foreach (var intent in new[] { TransactionIntent.Planned, TransactionIntent.Unplanned, TransactionIntent.Impulse })
+		{
+			var chosen = _intent == intent;
+			var it = intent;
+			var name = Reviews.Text(intent);
+
+			_intentRow.Children.Add(Chip(name, chosen, () =>
+			{
+				_intent = chosen ? null : it;
+				_intentChosen = true;
+				ShowIntents();
+			}, description: chosen ? $"{name}, chosen. Tap to leave it untagged." : name));
+		}
+	}
+
 	private void ShowSpenders()
 	{
 		_spenderRow.Children.Clear();
@@ -1083,7 +1122,13 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			{
 				_categoryId = category.Id;
 				_categoryError.Show(null);
+
+				// The tag last used with this category, only if it had one.
+				if (!_intentChosen)
+					_intent = QuickAddMemory.IntentFor(_session.Me?.Id, category.Id);
+
 				ShowCategories();
+				ShowIntents();
 				ShowDescriptionHint();
 			}));
 		}
@@ -1265,6 +1310,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		// An expense repeats its spender (or its "not recorded"); anything else leaves the default.
 		_spender = last.Type == TransactionType.Expense ? last.Spender : null;
 		_spenderChosen = last.Type == TransactionType.Expense;
+		_intent = last.Type == TransactionType.Expense ? last.Intent : null;
+		_intentChosen = _intent != null;
 		// The same project, while it is still active.
 		_project = _projects.FirstOrDefault(p => p.Id == last.ProjectId);
 		_allCategories = false;
@@ -1343,6 +1390,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		// Empty says "not recorded", so the form does not pick the account holder again.
 		if (_kind == TransactionType.Expense)
 			query["spender"] = _spender ?? string.Empty;
+
+		if (_kind == TransactionType.Expense && _intent is { } intent)
+			query["intent"] = intent.ToString();
 
 		if (_kind != TransactionType.Transfer && _project != null)
 			query["projectId"] = _project.Id;
@@ -1548,6 +1598,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			CategoryId = category?.Id,
 			Counterparty = _kind == TransactionType.Transfer ? null : _payer,
 			Spender = _kind == TransactionType.Expense ? _spender : null,
+			Intent = _kind == TransactionType.Expense ? _intent : null,
 			OutsideArrangement = _outsideSection.IsVisible ? _outside.IsToggled : null,
 			// The name goes too, in case the project's id changed while this waited offline.
 			ProjectId = _projectSection.IsVisible ? _project?.Id : null,
@@ -1642,7 +1693,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 				string.IsNullOrWhiteSpace(_description.Text) ? null : request.Description,
 				request.Counterparty,
 				request.Spender,
-				request.ProjectId));
+				request.ProjectId,
+				request.Intent));
 
 			// The entry went in; only its receipt was turned down.
 			if (refused.Count > 0)

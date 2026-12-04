@@ -107,6 +107,10 @@ namespace MyFinances.Controllers.Api
             settings.ShowArchivedAccounts = form.ShowArchivedAccounts;
             settings.DefaultAccountId = form.DefaultAccountId;
 
+            // Older apps send no tips setting: it stays as it was.
+            if (request.TipsEnabled is { } tips)
+                settings.TipsEnabled = tips;
+
             await _context.SaveChangesAsync();
 
             if (user.FullName != form.FullName)
@@ -201,7 +205,8 @@ namespace MyFinances.Controllers.Api
             s.ShowArchivedAccounts,
             s.DefaultAccountId,
             DateFormats.All,
-            s.LedgerStartDate);
+            s.LedgerStartDate,
+            s.TipsEnabled);
 
         /// <summary>The website links each reminder to a page; the app wants the record.</summary>
         private static ReminderResponse Map(Reminder r)

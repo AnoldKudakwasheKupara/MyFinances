@@ -170,7 +170,7 @@ namespace MyFinances.Services
                 fundSaved, fundSaved is { } fs ? GoalMath.MonthsOfCover(fs, essentials) : null, currency);
 
             var transfers = await TransfersAsync(today);
-            var extra = await ExtraAsync(outlook.Month);
+            var extra = await ExtraAsync(outlook.Month, outlook.States);
 
             var review = goals.Where(g => g.NeedsReview).Select(g => g.Name).ToList();
             var missing = outlook.States
@@ -199,7 +199,12 @@ namespace MyFinances.Services
                 review,
                 missing,
                 await GoalService.EarmarksAsync(_context, _balances),
-                start);
+                start,
+                Advise(Tips.Situation((await MainIncomeAsync(today))?.Kind ?? IncomeKind.Job),
+                    GoalMath.Rate(savedYear, incomeYear) ?? Cycle(running).Rate,
+                    GoalMath.Rate(savedYear, incomeYear) != null ? "of income saved this year" : "of income saved this cycle",
+                    outlook.Month.HasPlan ? outlook.Month.Income.Expected : null,
+                    currency));
         }
 
         /// <summary>
@@ -301,7 +306,7 @@ namespace MyFinances.Services
 
         // ---------- Extra income ----------
 
-        private async Task<ExtraIncomeOffer?> ExtraAsync(PlanMonthResponse month)
+        private async Task<ExtraIncomeOffer?> ExtraAsync(PlanMonthResponse month, IReadOnlyList<GoalState> states)
         {
             if (!month.HasPlan || !month.IsCurrent)
                 return null;
@@ -312,7 +317,249 @@ namespace MyFinances.Services
             if (month.Income.Extra <= 0 && allocations.Count == 0)
                 return null;
 
-            return new ExtraIncomeOffer(month.CycleStart, month.Currency, month.Income.Extra, allocated, Math.Max(0, month.Income.Extra - allocated), allocations);
+            var available = Math.Max(0, month.Income.Extra - allocated);
+            var first = GoalMath.Queue(states).FirstOrDefault(g => g.Currency == month.Currency);
+
+            return new ExtraIncomeOffer(month.CycleStart, month.Currency, month.Income.Extra, allocated, available, allocations,
+                available > 0 ? Split(available, first?.Id, first?.Name) : null);
+        }
+
+        /// <summary>
+        /// The suggested split of extra money (4.20): half to the first goal,
+        /// 30% to the buffer and the rest to spend; with no goal, the goal's
+        /// half goes to the buffer too. Every part can be changed.
+        /// </summary>
+        public static List<SplitPart> Split(decimal available, int? goalId, string? goalName)
+        {
+            var parts = new List<SplitPart>();
+            var goal = goalId == null ? 0 : Money.Round(available * Tips.GoalShare / 100);
+            var buffer = Money.Round(available * (Tips.BufferShare + (goalId == null ? Tips.GoalShare : 0)) / 100);
+            var spend = available - goal - buffer;
+            decimal Share(decimal v) => available <= 0 ? 0 : Math.Round(v / available * 100, 0);
+
+            if (goalId != null)
+                parts.Add(new SplitPart("goal", goalId, goalName ?? "Goal", goal, Share(goal)));
+
+            parts.Add(new SplitPart("buffer", null, "Buffer", buffer, Share(buffer)));
+            parts.Add(new SplitPart("spend", null, "Spend", spend, Share(spend)));
+
+            return parts;
+        }
+
+        /// <summary>
+        /// Places extra income in goals and the buffer at once, all or
+        /// nothing; whatever is not placed stays free to spend.
+        /// </summary>
+        public async Task<ServiceResult> SplitAsync(SplitRequest request, DateOnly today)
+        {
+            var parts = request.Parts.Where(p => p.Amount > 0).ToList();
+
+            if (parts.Count == 0)
+                return ServiceResult.Refused("Enter an amount for at least one part.");
+
+            if (parts.Any(p => p.GoalId == null && !p.Buffer))
+                return ServiceResult.Refused("Each part goes to a goal or the buffer; what is left stays to spend.");
+
+            var done = new List<string>();
+
+            try
+            {
+                await _context.InTransactionAsync(async () =>
+                {
+                    done.Clear();
+
+                    foreach (var part in parts)
+                    {
+                        var (result, _) = await AllocateAsync(new IncomeAllocationRequest
+                        {
+                            GoalId = part.Buffer ? null : part.GoalId,
+                            Amount = part.Amount,
+                            FromAccountId = request.FromAccountId,
+                            Date = today
+                        }, today);
+
+                        // Refused part way: nothing of the split is kept.
+                        if (!result.Succeeded)
+                            throw new SplitRefused(result);
+
+                        done.Add(result.Message ?? "");
+                    }
+
+                    return true;
+                });
+            }
+            catch (SplitRefused refused)
+            {
+                _context.ChangeTracker.Clear();
+                return refused.Result;
+            }
+
+            return ServiceResult.Ok(string.Join(" ", done));
+        }
+
+        // ---------- Saving advice (4.20) ----------
+
+        /// <summary>The kind of the plan's biggest income and its payday: what the advice is keyed by.</summary>
+        public async Task<(IncomeKind Kind, int PayDay)?> MainIncomeAsync(DateOnly today)
+        {
+            var versions = await _plans.VersionsAsync();
+            var plan = PlanMath.CycleOf(versions, today).Plan ?? versions.LastOrDefault();
+            var main = plan?.Incomes.OrderByDescending(i => IncomeKinds.Monthly(i.ExpectedAmount, i.Frequency, true, null)).FirstOrDefault();
+
+            return main == null ? null : (main.Kind, plan!.PayDay);
+        }
+
+        /// <summary>The saving rate against the starting point and aim for the person's situation, in words.</summary>
+        public static SavingAdvice Advise(SavingSituation situation, decimal? rate, string rateLabel, decimal? income, Currency currency)
+        {
+            decimal? Of(decimal? percent) => percent is { } p && income is { } i && i > 0 ? Money.Round(i * p / 100) : null;
+
+            string text;
+
+            if (situation.StartPercent == null)
+                text = $"For {situation.Name.ToLowerInvariant()}, keeping a buffer matters more than a rate: {situation.Aim}. Emergency fund: {situation.EmergencyFund}.";
+            else if (rate is not { } r)
+                text = $"Once income is recorded, your saving rate shows here against a common starting point of {situation.Start} and a common aim of {situation.Aim}.";
+            else if (r < situation.StartPercent)
+                text = $"You saved {r:0.#}% {rateLabel.Replace("of income saved ", "of income ")}. A common starting point for {situation.Name.ToLowerInvariant()} is {situation.Start}, and a common aim {situation.Aim}.";
+            else if (r < situation.AimPercent)
+                text = $"You saved {r:0.#}%: past the common starting point of {situation.Start}, short of the common aim of {situation.Aim}.";
+            else
+                text = $"You saved {r:0.#}%, at or above the common aim of {situation.Aim}.";
+
+            return new SavingAdvice(situation, rate, rateLabel, income, Of(situation.StartPercent), Of(situation.AimPercent), text, Tips.Guidance);
+        }
+
+        // ---------- "What if I saved more?" ----------
+
+        /// <summary>
+        /// The effect of saving <paramref name="extra"/> more a month: each
+        /// goal's plan date by the same <see cref="GoalMath.Timelines"/> the
+        /// Save view uses, and the plan lines the money could come from.
+        /// Changes nothing.
+        /// </summary>
+        public async Task<WhatIfResponse> WhatIfAsync(decimal extra, DateOnly today)
+        {
+            extra = Money.Round(Math.Max(0, extra));
+            var outlook = await OutlookAsync(today);
+            var c = outlook.Currency;
+            var month = outlook.Month;
+            var versions = await _context.Plans.AsNoTracking().OrderBy(p => p.EffectiveFrom).ToListAsync();
+            var appliesFrom = PlanMath.CycleOf(versions, today).End.AddDays(1);
+
+            if (outlook.Planned is not { } planned)
+            {
+                return new WhatIfResponse(c, extra, null, null, null, null, [], [], extra, appliesFrom,
+                    "Set up a plan first: saving more is worked out against your planned saving.");
+            }
+
+            var after = GoalMath.Timelines(outlook.States, planned + extra, outlook.Pace, outlook.PaceCycles, outlook.SetAside, c, today);
+            var goals = GoalMath.Queue(outlook.States)
+                .Select(g =>
+                {
+                    var was = outlook.Timelines.GetValueOrDefault(g.Id);
+                    var now = after.GetValueOrDefault(g.Id);
+                    int? sooner = was?.PlanDate is { } w && now?.PlanDate is { } n ? w.DayNumber - n.DayNumber : null;
+                    return new WhatIfGoal(g.Id, g.Name, was?.PlanDate, now?.PlanDate, was?.PlanText ?? "No date", now?.PlanText ?? "No date", sooner);
+                })
+                .ToList();
+
+            var groups = await _context.Categories.AsNoTracking().Select(x => new { x.Id, x.Kind, x.Group, x.Name }).ToListAsync();
+            var groupOf = groups.ToDictionary(x => x.Id, x => CategoryGroups.Of(x.Kind, x.Group, x.Name));
+            var (trims, notFound) = Trims(
+                month.Lines.Where(l => l.LineId != null).Select(l => (l.LineId!.Value, l.Name, ReviewService.GroupOf(l, groupOf), l.Behaviour, l.Planned)),
+                extra);
+
+            var expected = month.Income.Expected;
+            decimal? Rate(decimal saving) => expected > 0 ? Math.Round(saving / expected * 100, 1) : null;
+            string M(decimal v) => Money.Format(v, c);
+
+            var first = goals.FirstOrDefault();
+            var text = extra <= 0
+                ? $"Planned saving is {M(planned)} a month. Move the slider to see what saving more would do."
+                : $"Saving {M(extra)} a month more makes planned saving {M(planned + extra)}." +
+                  (first is { DaysSooner: > 0 } f ? $" {f.Name} would be reached about {Savings.Days(f.DaysSooner!.Value)} sooner ({f.NowText.Replace("About ", "about ")})." : "") +
+                  (trims.Count > 0 ? $" It could come from {string.Join(" and ", trims.Select(t => $"{t.Name}, {M(t.Trim)}"))}." : "") +
+                  (notFound > 0 ? $" {M(notFound)} of it has no wants line to come from." : "");
+
+            return new WhatIfResponse(c, extra, planned, planned + extra, Rate(planned), Rate(planned + extra), goals, trims, notFound, appliesFrom, text);
+        }
+
+        /// <summary>
+        /// Where extra saving could come from: wants lines first, then other
+        /// lines, never fixed costs or needs, each in proportion to its plan
+        /// and never below zero. What no line can give is "not found".
+        /// </summary>
+        public static (List<WhatIfTrim> Trims, decimal NotFound) Trims(
+            IEnumerable<(int LineId, string Name, CategoryGroup? Group, PlanLineBehaviour Behaviour, decimal Planned)> lines, decimal extra)
+        {
+            var all = lines.Where(l => l.Planned > 0 && l.Behaviour != PlanLineBehaviour.Fixed).ToList();
+            var trims = new List<WhatIfTrim>();
+            var left = Money.Round(extra);
+
+            foreach (var group in new[] { CategoryGroup.Wants, CategoryGroup.Other })
+            {
+                var pool = all.Where(l => l.Group == group).OrderByDescending(l => l.Planned).ThenBy(l => l.LineId).ToList();
+                var room = pool.Sum(l => l.Planned);
+
+                if (left <= 0 || room <= 0)
+                    continue;
+
+                var take = Math.Min(left, room);
+                var given = 0m;
+
+                for (var i = 0; i < pool.Count; i++)
+                {
+                    var share = i == pool.Count - 1 ? take - given : Money.Round(take * pool[i].Planned / room);
+                    share = Math.Min(share, pool[i].Planned);
+
+                    if (share > 0)
+                        trims.Add(new WhatIfTrim(pool[i].LineId, pool[i].Name, pool[i].Planned, share));
+
+                    given += share;
+                }
+
+                left -= given;
+            }
+
+            return (trims, Math.Max(0, left));
+        }
+
+        /// <summary>
+        /// Apply: lowers the lines the extra comes from, from the cycle after
+        /// the one running today, so planned saving goes up by what they give.
+        /// </summary>
+        public async Task<(ServiceResult Result, WhatIfResponse? WhatIf)> ApplyWhatIfAsync(decimal extra, DateOnly today)
+        {
+            var whatIf = await WhatIfAsync(extra, today);
+
+            if (whatIf.PlannedSaving == null)
+                return (ServiceResult.Refused(whatIf.Text), null);
+
+            if (whatIf.Trims.Count == 0)
+                return (ServiceResult.Refused("No wants line in the plan has room to give it. Change the plan in the editor instead."), null);
+
+            var versions = await _plans.VersionsAsync();
+            var plan = PlanMath.CycleOf(versions, today).Plan;
+            var amounts = new Dictionary<string, decimal>();
+
+            foreach (var t in whatIf.Trims)
+            {
+                if (plan?.Lines.FirstOrDefault(l => l.Id == t.LineId) is { } line)
+                    amounts[PlanMath.Key(line)] = t.Planned - t.Trim;
+            }
+
+            var (result, from) = await _plans.SetFromNextCycleAsync(amounts, today);
+
+            if (!result.Succeeded)
+                return (result, null);
+
+            var given = whatIf.Trims.Sum(t => t.Trim);
+            var c = whatIf.Currency;
+
+            return (ServiceResult.Ok($"From {from:d MMM yyyy} the plan saves {Money.Format(given, c)} a month more: " +
+                $"{string.Join(", ", whatIf.Trims.Select(t => $"{t.Name} goes to {Money.Format(t.Planned - t.Trim, c)}"))}." +
+                (whatIf.NotFound > 0 ? $" {Money.Format(whatIf.NotFound, c)} had no line to come from." : "")), whatIf);
         }
 
         private async Task<List<IncomeAllocationResponse>> AllocationsAsync(DateOnly cycleStart) =>
@@ -425,5 +672,10 @@ namespace MyFinances.Services
 
             return ServiceResult.Ok("Undone. The extra income is free to place again.");
         }
+    }
+
+    internal sealed class SplitRefused(ServiceResult result) : Exception(result.Message)
+    {
+        public ServiceResult Result { get; } = result;
     }
 }

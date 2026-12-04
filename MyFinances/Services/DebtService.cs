@@ -374,6 +374,7 @@ namespace MyFinances.Services
             t.CategoryId = null;
             t.SpenderId = null;
             t.OutsideArrangement = null;
+            t.Intent = null;
             debt.Transactions.Add(t);
 
             _context.Debts.Add(debt);

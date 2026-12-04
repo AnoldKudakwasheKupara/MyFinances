@@ -182,7 +182,8 @@ namespace MyFinances.Contracts
         string? SpenderName = null,
         bool? OutsideArrangement = null,
         int? ProjectId = null,
-        string? ProjectName = null)
+        string? ProjectName = null,
+        TransactionIntent? Intent = null)
     {
         public bool HasReceipt => ReceiptFileName != null;
     }
@@ -253,6 +254,13 @@ namespace MyFinances.Contracts
         /// none leaves the entry without one rather than refusing it.
         /// </summary>
         public string? Project { get; set; }
+
+        /// <summary>
+        /// Planned, unplanned or impulse; spending only, never required.
+        /// Empty leaves an entry as it was (older apps send none); None
+        /// takes the tag off.
+        /// </summary>
+        public TransactionIntent? Intent { get; set; }
 
         public string? Notes { get; set; }
     }

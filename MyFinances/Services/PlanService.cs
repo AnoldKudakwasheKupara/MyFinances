@@ -703,6 +703,98 @@ namespace MyFinances.Services
             }, today);
         }
 
+        // ---------- Changing lines from the next cycle ----------
+
+        /// <summary>
+        /// A plan as the request that saves it again unchanged, for the
+        /// review's decisions and the "what if" Apply to change a few
+        /// lines and keep the rest as they are.
+        /// </summary>
+        public static PlanRequest RequestOf(PlanResponse plan, PlanStart from) => new()
+        {
+            Name = plan.Name,
+            PayDay = plan.PayDay,
+            Currency = plan.Currency,
+            From = from,
+            Notes = plan.Notes,
+            Incomes = plan.Incomes.Select(i => new PlanIncomeRequest
+            {
+                Key = i.Key,
+                CounterpartyId = i.CounterpartyId,
+                Source = i.Source,
+                ExpectedAmount = i.ExpectedAmount,
+                Currency = i.Currency,
+                Frequency = i.Frequency,
+                IsGuaranteed = i.IsGuaranteed,
+                Kind = i.Kind,
+                HowOften = i.HowOften,
+                LowestUsualAmount = i.LowestUsualAmount
+            }).ToList(),
+            Lines = plan.Lines.Select(l => new PlanLineRequest
+            {
+                Key = l.Key,
+                ParentKey = l.ParentKey,
+                CounterpartyId = l.CounterpartyId,
+                Counterparty = l.ParentKey != null ? l.Counterparty : null,
+                Name = l.Label,
+                CategoryId = l.CategoryId,
+                Group = l.Group,
+                MemberId = l.MemberId,
+                Mode = l.Mode,
+                Value = l.Value,
+                SourceKey = l.SourceKey,
+                Behaviour = l.Behaviour,
+                Rollover = l.Rollover,
+                Ceiling = l.Ceiling,
+                Notes = l.Notes
+            }).ToList()
+        };
+
+        /// <summary>
+        /// Sets some lines to new monthly amounts from the cycle after the
+        /// one running today, through a plan version from then (the running
+        /// cycle and past ones stay as they were). Lines are named by
+        /// <see cref="PlanMath.Key"/>, so a line is found in whichever version
+        /// plans that cycle. A percent line keeps its mode, its percent
+        /// scaled to the new amount. Returns the first cycle changed.
+        /// </summary>
+        public async Task<(ServiceResult Result, DateOnly? From)> SetFromNextCycleAsync(IReadOnlyDictionary<string, decimal> amounts, DateOnly today)
+        {
+            var versions = await VersionsAsync();
+            var running = PlanMath.CycleOf(versions, today);
+            var from = running.End.AddDays(1);
+            var plan = PlanMath.CycleOf(versions, from).Plan ?? running.Plan;
+
+            if (plan == null)
+                return (ServiceResult.Refused("There is no plan to change. Set one up first."), null);
+
+            var response = Map(plan, versions, await _currency.LoadAsync(), today);
+            var request = RequestOf(response, PlanStart.NextCycle);
+            var changed = 0;
+
+            foreach (var line in plan.Lines)
+            {
+                if (!amounts.TryGetValue(PlanMath.Key(line), out var amount))
+                    continue;
+
+                var shown = response.Lines.First(l => l.Id == line.Id);
+                var target = request.Lines.First(l => l.Key == shown.Key);
+                amount = Money.Round(Math.Max(0, amount));
+
+                target.Value = line.Mode == PlanLineMode.PercentOfIncome
+                    ? shown.Amount > 0 ? Math.Round(line.Value * amount / shown.Amount, 2) : line.Value
+                    : amount;
+                changed++;
+            }
+
+            if (changed == 0)
+                return (ServiceResult.Refused("Those lines are not in the plan for the next cycle any more."), null);
+
+            var (result, _) = await SaveAsync(request, today);
+
+            return (result, result.Succeeded ? from : null);
+        }
+
         // ---------- The month view ----------
 
         /// <summary>The cycle holding <paramref name="date"/>, worked out against its plan, with the arrangements under their lines.</summary>

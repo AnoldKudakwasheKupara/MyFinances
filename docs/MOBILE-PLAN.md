@@ -6,7 +6,7 @@ Decided on 2 December 2026:
 | --- | --- |
 | How it is built | .NET MAUI in C#, so the app shares its models with the website |
 | Phones | Android first; iPhone later (needs a Mac or a cloud build and an Apple developer account) |
-| What it does | Everything the website does: every module and all twenty-one reports |
+| What it does | Everything the website does: every module and all twenty-two reports |
 | Without signal | Record now, send later; everything last seen stays readable |
 
 ## How the pieces fit

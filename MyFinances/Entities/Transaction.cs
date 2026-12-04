@@ -82,6 +82,12 @@ namespace MyFinances.Entities
         /// </summary>
         public bool? OutsideArrangement { get; set; }
 
+        /// <summary>
+        /// Planned, unplanned or impulse, as the person chose; expenses
+        /// only. Empty: not tagged, which is never taken to be either.
+        /// </summary>
+        public TransactionIntent? Intent { get; set; }
+
         public string? Notes { get; set; }
 
         /// <summary>The stored file's name under the receipts folder.</summary>

@@ -6,7 +6,7 @@
 
     (string Label, string Controller)[]? tabs = current switch
     {
-        "Plan" or "Budgets" or "Goals" or "Holdings" or "Projects" =>
+        "Plan" or "Budgets" or "Goals" or "Holdings" or "Projects" or "Reviews" =>
         [
             ("Month", "Plan"),
             ("Save", "Goals"),
@@ -25,12 +25,12 @@
 
 @if (tabs is not null)
 {
-    <nav class="section-tabs" aria-label="@(current is "Plan" or "Budgets" or "Goals" or "Holdings" or "Projects" ? "Plan" : "People") views">
+    <nav class="section-tabs" aria-label="@(current is "Plan" or "Budgets" or "Goals" or "Holdings" or "Projects" or "Reviews" ? "Plan" : "People") views">
         @foreach (var tab in tabs)
         {
             // Budget history belongs to the month view.
             var on = string.Equals(current, tab.Controller, StringComparison.OrdinalIgnoreCase)
-                || (current == "Budgets" && tab.Controller == "Plan")
+                || (current is "Budgets" or "Reviews" && tab.Controller == "Plan")
                 || (current == "Projects" && tab.Controller == "Holdings");
 
             <a class="section-tab @(on ? "is-on" : "")"

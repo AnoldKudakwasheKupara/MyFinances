@@ -445,4 +445,21 @@ namespace MyFinances.Entities
 
         Business
     }
+
+    /// <summary>
+    /// Whether spending was planned, unplanned or on impulse: an optional
+    /// tag the person chooses, used only in reviews and the intent report.
+    /// Stored only as chosen; nothing is assumed. In a request, None takes
+    /// the tag off and an empty value leaves the entry as it was.
+    /// </summary>
+    public enum TransactionIntent
+    {
+        None = 0,
+
+        Planned = 1,
+
+        Unplanned = 2,
+
+        Impulse = 3
+    }
 }

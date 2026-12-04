@@ -106,6 +106,12 @@
                         </dd>
                     }
 
+                    @if (t.Intent != null)
+                    {
+                        <dt>Was it planned?</dt>
+                        <dd>@t.Intent</dd>
+                    }
+
                     @if (t.Project != null)
                     {
                         <dt>Project</dt>

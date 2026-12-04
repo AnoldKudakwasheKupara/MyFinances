@@ -54,7 +54,8 @@ namespace MyFinances.Controllers
                 BillReminderDays = settings.BillReminderDays,
                 EmailReminders = settings.EmailReminders,
                 ShowArchivedAccounts = settings.ShowArchivedAccounts,
-                DefaultAccountId = settings.DefaultAccountId
+                DefaultAccountId = settings.DefaultAccountId,
+                TipsEnabled = settings.TipsEnabled
             };
 
             return View(await FillAsync(model));
@@ -93,6 +94,7 @@ namespace MyFinances.Controllers
             settings.EmailReminders = model.EmailReminders && _email.IsEnabled;
             settings.ShowArchivedAccounts = model.ShowArchivedAccounts;
             settings.DefaultAccountId = model.DefaultAccountId;
+            settings.TipsEnabled = model.TipsEnabled;
 
             await _context.SaveChangesAsync();
 

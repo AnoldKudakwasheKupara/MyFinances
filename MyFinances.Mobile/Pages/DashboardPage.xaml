@@ -111,6 +111,9 @@
                         <Label Grid.Column="1" Text="{Binding RangeText}" Style="{StaticResource Muted}" VerticalOptions="Center" />
                     </Grid>
 
+                    <!-- This week's tip and what needs attention, drawn in code -->
+                    <VerticalStackLayout x:Name="AttentionSlot" Spacing="16" />
+
                     <!-- Headline tiles, two to a row -->
                     <FlexLayout BindableLayout.ItemsSource="{Binding Tiles}" Wrap="Wrap" JustifyContent="SpaceBetween">
                         <BindableLayout.ItemTemplate>

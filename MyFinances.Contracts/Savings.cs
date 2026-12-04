@@ -49,7 +49,7 @@ namespace MyFinances.Contracts
     /// Extra income this cycle (beyond the income the plan counts on),
     /// what has been placed already, and what is still to place.
     /// </summary>
-    public record ExtraIncomeOffer(DateOnly CycleStart, Currency Currency, decimal Extra, decimal Allocated, decimal Available, IReadOnlyList<IncomeAllocationResponse> Allocations);
+    public record ExtraIncomeOffer(DateOnly CycleStart, Currency Currency, decimal Extra, decimal Allocated, decimal Available, IReadOnlyList<IncomeAllocationResponse> Allocations, IReadOnlyList<SplitPart>? Suggested = null);
 
     /// <summary>Extra income given a home: a goal (with the contribution it made) or the buffer (GoalId empty).</summary>
     public record IncomeAllocationResponse(int Id, DateOnly CycleStart, decimal Amount, Currency Currency, int? GoalId, string Where, int? ContributionId, DateTime CreatedAt);
@@ -83,7 +83,8 @@ namespace MyFinances.Contracts
         IReadOnlyList<string> ToReview,
         IReadOnlyList<string> MissingRates,
         IReadOnlyList<AccountEarmarks>? Earmarks = null,
-        DateOnly? LedgerStart = null);
+        DateOnly? LedgerStart = null,
+        SavingAdvice? Advice = null);
 
     /// <summary>One goal's share of an account's balance.</summary>
     public record Earmark(int GoalId, string Goal, decimal Amount);

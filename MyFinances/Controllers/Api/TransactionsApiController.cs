@@ -198,6 +198,7 @@ namespace MyFinances.Controllers.Api
             OutsideArrangement = r.Type == TransactionType.Expense ? r.OutsideArrangement : null,
             ProjectId = r.Type == TransactionType.Transfer ? null : r.ProjectId,
             Project = r.Type == TransactionType.Transfer ? null : r.Project,
+            Intent = r.Type == TransactionType.Expense ? r.Intent : null,
             Notes = r.Notes
         };
 

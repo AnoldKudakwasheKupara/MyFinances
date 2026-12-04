@@ -168,4 +168,9 @@ public static class Icons
 	public const string Flag = "";
 	public const string Shield = "";
 	public const string Image = "";
+	public const string Lightbulb = "\uf0eb";
+	public const string ClipboardCheck = "\uf46c";
+	public const string CalendarCheck = "\uf274";
+	public const string SignsPost = "\uf277";
+	public const string Binoculars = "\uf1e5";
 }

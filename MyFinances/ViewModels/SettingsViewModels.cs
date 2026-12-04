@@ -131,6 +131,9 @@ namespace MyFinances.ViewModels
         [Display(Name = "Show archived accounts in lists")]
         public bool ShowArchivedAccounts { get; set; }
 
+        [Display(Name = "Show a tip on Home, at most one a week")]
+        public bool TipsEnabled { get; set; } = true;
+
         [Display(Name = "Default account for new transactions")]
         public int? DefaultAccountId { get; set; }
 

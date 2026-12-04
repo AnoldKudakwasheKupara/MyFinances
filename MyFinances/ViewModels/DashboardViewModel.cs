@@ -59,6 +59,12 @@ namespace MyFinances.ViewModels
         /// <summary>The same cycle in full (income, saving, every line), for Home's hero, plan and attention cards.</summary>
         public MyFinances.Contracts.PlanMonthResponse? Month { get; set; }
 
+        /// <summary>What needs attention (at most five), from the watch list. Filled by Home only.</summary>
+        public MyFinances.Contracts.WatchListResponse? Watch { get; set; }
+
+        /// <summary>This week's tip, if any. Filled by Home only.</summary>
+        public MyFinances.Contracts.TipResponse? Tip { get; set; }
+
         /// <summary>Share of income kept, when there was income.</summary>
         public decimal? SavingsRate =>
             Flows.Income > 0 ? Math.Round(Flows.Net / Flows.Income * 100, 1) : null;
@@ -69,5 +75,13 @@ namespace MyFinances.ViewModels
         /// </summary>
         public static decimal? Change(decimal now, decimal? before) =>
             before is null or 0 ? null : Math.Round((now - before.Value) / Math.Abs(before.Value) * 100, 1);
+    }
+
+    /// <summary>Every watch-list item, and the rules with their thresholds.</summary>
+    public class WatchPageViewModel
+    {
+        public List<MyFinances.Contracts.WatchItemResponse> Items { get; init; } = new();
+
+        public List<MyFinances.Contracts.WatchRuleResponse> Rules { get; init; } = new();
     }
 }

@@ -83,7 +83,7 @@
         (Href: Url.Action("Create", "Goals")!, Icon: "piggy-bank", Tint: "is-gold",
             Title: "Add a savings goal", Desc: "Put money aside for something that matters."),
         (Href: Url.Action("Index", "Reports")!, Icon: "bar-chart-line", Tint: "is-amber",
-            Title: "Open the reports", Desc: "Ten reports, each downloads as CSV or PDF.")
+            Title: "Open the reports", Desc: "Twenty-two reports, each downloads as CSV or PDF.")
     };
 }
 
@@ -147,6 +147,8 @@
 @if (Model.HasAccounts)
 {
 
+<partial name="_TipCard" model="Model.Tip" />
+
 @if (Model.Month != null)
 {
     <partial name="_HomeToday" model="Model" />
@@ -154,6 +156,7 @@
 else
 {
     <partial name="_ThisCycle" model="Model.Cycle" />
+    <div class="mb-3"><partial name="_WatchList" model="Model.Watch" /></div>
 }
 
 <h2 class="visually-hidden">Key figures</h2>

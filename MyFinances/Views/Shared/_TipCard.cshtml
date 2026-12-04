@@ -1,0 +1,26 @@
+@model MyFinances.Contracts.TipResponse?
+@using MyFinances.Contracts
+@* One tip at a time, at most one a week (feature plan 4.20): its reason in the person's own
+   numbers and one action. "Not now" hides it for a month; "Don't show this kind" mutes it. *@
+@if (Model != null)
+{
+    <section class="mf-card mb-3" aria-labelledby="home-tip-title">
+        <div class="mf-attn">
+            <span class="mf-attn__dot mf-attn__dot--save"><i class="bi bi-piggy-bank" aria-hidden="true"></i></span>
+            <div class="mf-attn__body">
+                <b id="home-tip-title">@Model.Title</b>
+                <span class="mf-attn__reason">@Model.Reason</span>
+                <div class="mf-attn__actions">
+                    <a class="mf-btn mf-btn--primary mf-btn--sm" href="@Model.Link">@Model.ActionText</a>
+                    <form method="post" asp-controller="Tips" asp-action="Snooze" asp-route-kind="@Model.Kind">
+                        <button type="submit" class="mf-btn mf-btn--ghost mf-btn--sm">Not now</button>
+                    </form>
+                    <form method="post" asp-controller="Tips" asp-action="Mute" asp-route-kind="@Model.Kind">
+                        <button type="submit" class="mf-btn mf-btn--ghost mf-btn--sm">Don't show this kind</button>
+                    </form>
+                </div>
+                <p class="mf-help mb-0">@Model.Guidance</p>
+            </div>
+        </div>
+    </section>
+}

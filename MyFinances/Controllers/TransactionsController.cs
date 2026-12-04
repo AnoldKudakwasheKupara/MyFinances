@@ -261,6 +261,7 @@ namespace MyFinances.Controllers
                 Counterparty = t.Party?.Name,
                 SpenderId = t.Type == TransactionType.Expense ? t.SpenderId : null,
                 ProjectId = t.ProjectId,
+                Intent = t.Type == TransactionType.Expense ? t.Intent : null,
                 OutsideArrangement = t.OutsideArrangement == true,
                 Notes = t.Notes,
                 ExistingReceiptName = t.ReceiptFileName
@@ -406,6 +407,8 @@ namespace MyFinances.Controllers
                 .Where(p => p.Status != ProjectStatus.Done || p.Id == keepProject)
                 .OrderBy(p => p.Name)
                 .ToListAsync();
+
+            form.IntentByCategory = await LedgerService.IntentsByCategoryAsync(_context);
 
             var settings = await _preferences.GetAsync();
             form.LendCurrency ??= settings.ReportingCurrency;

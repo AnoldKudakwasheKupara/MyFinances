@@ -27,8 +27,8 @@
 		  1.1 and so on); ApplicationVersion is Google Play's whole number and must
 		  go up by at least one with every upload.
 		-->
-		<ApplicationDisplayVersion>2.7</ApplicationDisplayVersion>
-		<ApplicationVersion>32</ApplicationVersion>
+		<ApplicationDisplayVersion>2.8</ApplicationDisplayVersion>
+		<ApplicationVersion>33</ApplicationVersion>
 
 		<!-- Android 8.0 and newer. -->
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>

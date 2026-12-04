@@ -139,6 +139,9 @@ namespace MyFinances.Entities
         /// </summary>
         public DateOnly? LedgerStartDate { get; set; }
 
+        /// <summary>One tip a week on Home and the phone; on unless turned off in Settings.</summary>
+        public bool TipsEnabled { get; set; } = true;
+
         public DateTime UpdatedAt { get; set; }
     }
 }

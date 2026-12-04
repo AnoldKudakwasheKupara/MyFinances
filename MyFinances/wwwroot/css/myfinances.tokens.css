@@ -249,3 +249,31 @@
 .mf-recent td { padding: 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .mf-recent tr:last-child td { border-bottom: 0; }
 .mf-recent__title { font-weight: 700; color: var(--ink); text-decoration: none; }
+
+/* Watch list and tips (feature plan 4.11, 4.20). An attention row can carry a reason, the figures
+   it rests on and one action, with a quiet "Mute" beside it. Info rows use the info tone. A tip
+   is an attention row in its own card, with "Not now" and the guidance line under it. */
+.mf-attn__dot--info { background: var(--info-bg); color: var(--info); }
+.mf-attn__dot--save { background: var(--brand-soft); color: var(--brand-ink); }
+.mf-attn__body { flex: 1; min-width: 0; }
+.mf-attn__reason { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+.mf-attn__figs { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mf-attn__figs b { color: var(--ink); font-weight: 700; }
+.mf-attn__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 8px; }
+.mf-attn__actions form { margin: 0; }
+
+/* Saving-rate benchmark: the rate as a bar, with ticks at the starting point and the aim.
+   Set --pct on the fill and --at on each tick, as 0 to 100 percentages of the scale. */
+.mf-bench { position: relative; height: 10px; border-radius: 99px; background: var(--surface-2); margin: 18px 0 6px; }
+.mf-bench > i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--pct) * 1%); border-radius: inherit; background: var(--brand); }
+.mf-bench > u { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--ink); left: calc(var(--at) * 1%); }
+.mf-bench__labels { position: relative; height: 30px; font: 700 11.5px var(--font-ui); color: var(--muted); }
+.mf-bench__labels span { position: absolute; transform: translateX(-50%); left: calc(var(--at) * 1%); white-space: nowrap; }
+
+/* "What if I saved more?" slider and its effect rows (key, value with a quiet "was", change). */
+.mf-range { width: 100%; min-height: 44px; accent-color: var(--brand); }
+.mf-effect { display: grid; gap: 6px; }
+.mf-effect__row { display: grid; grid-template-columns: 7rem 1fr auto; gap: 8px; align-items: baseline; font-size: 13.5px; }
+.mf-effect__row small { display: block; color: var(--muted); font-size: 12px; }
+.mf-effect__key { color: var(--muted); font-weight: 700; }
+.mf-effect__change { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--brand-ink); }

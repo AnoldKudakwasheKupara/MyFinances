@@ -11,10 +11,14 @@ namespace MyFinances.Controllers.Api
     public class DashboardApiController : ApiControllerBase
     {
         private readonly DashboardService _dashboard;
+        private readonly WatchService _watch;
+        private readonly TipService _tips;
 
-        public DashboardApiController(DashboardService dashboard)
+        public DashboardApiController(DashboardService dashboard, WatchService watch, TipService tips)
         {
             _dashboard = dashboard;
+            _watch = watch;
+            _tips = tips;
         }
 
         /// <summary>
@@ -58,7 +62,9 @@ namespace MyFinances.Controllers.Api
                 d.Flows.DebtOut,
                 d.TransactionCount,
                 d.Habits,
-                d.Cycle);
+                d.Cycle,
+                await _watch.ListAsync(UserPreferences.Today),
+                await _tips.CurrentAsync(UserPreferences.Today));
         }
     }
 }

@@ -18,7 +18,9 @@ namespace MyFinances.Services.Reporting
         string? Counterparty = null,
         CategoryGroup? Group = null,
         int? SpenderId = null,
-        string? Spender = null);
+        string? Spender = null,
+        TransactionIntent? Intent = null,
+        int? ProjectId = null);
 
     public class FlowSet
     {
@@ -89,7 +91,9 @@ namespace MyFinances.Services.Reporting
                     CategoryKind = t.Category != null ? (CategoryKind?)t.Category.Kind : null,
                     CategoryGroup = t.Category != null ? t.Category.Group : null,
                     t.SpenderId,
-                    Spender = t.Spender != null ? t.Spender.Name : null
+                    Spender = t.Spender != null ? t.Spender.Name : null,
+                    t.Intent,
+                    t.ProjectId
                 })
                 .ToListAsync();
 
@@ -102,7 +106,7 @@ namespace MyFinances.Services.Reporting
                         r.Date, r.Type, r.CategoryId, r.Category ?? "Uncategorised", r.Icon ?? "tag", r.ReportingAmount!.Value, r.Description, r.AccountId,
                         r.CounterpartyId, r.Counterparty,
                         r.CategoryKind == null ? null : Contracts.CategoryGroups.Of(r.CategoryKind.Value, r.CategoryGroup, r.Category),
-                        r.SpenderId, r.Spender))
+                        r.SpenderId, r.Spender, r.Intent, r.ProjectId))
                     .ToList(),
                 Unconverted = rows.Count - usable.Count
             };
@@ -169,6 +173,38 @@ namespace MyFinances.Services.Reporting
                 .OrderBy(c => c.CategoryId == null)
                 .ThenByDescending(c => c.Amount)
                 .ToList();
+        }
+
+        /// <summary>
+        /// Spending by intent: planned, unplanned, impulse and not tagged.
+        /// The intent report, the monthly review and the watch list all
+        /// add it up here.
+        /// </summary>
+        public static Contracts.IntentSplit ByIntent(IEnumerable<Flow> flows, Currency currency, string period)
+        {
+            var spending = flows.Where(f => f.Type == TransactionType.Expense).ToList();
+            decimal Of(TransactionIntent? intent) => spending.Where(f => f.Intent == intent).Sum(f => f.Amount);
+
+            var planned = Of(TransactionIntent.Planned);
+            var unplanned = Of(TransactionIntent.Unplanned);
+            var impulse = Of(TransactionIntent.Impulse);
+            var total = spending.Sum(f => f.Amount);
+            var notTagged = total - planned - unplanned - impulse;
+
+            string text;
+
+            if (total <= 0)
+                text = $"Nothing was spent {period}.";
+            else if (notTagged == total)
+                text = $"None of {period}'s spending was tagged as planned, unplanned or impulse.";
+            else
+            {
+                var share = Math.Round((unplanned + impulse) / total * 100, 0);
+                text = $"Unplanned and impulse spending came to {Money.Format(unplanned + impulse, currency)}, {share:0}% of {period}'s spending." +
+                       (notTagged > 0 ? $" {Money.Format(notTagged, currency)} was not tagged." : "");
+            }
+
+            return new Contracts.IntentSplit(planned, unplanned, impulse, notTagged, total, text);
         }
 
         public static string GroupName(Flow f) =>

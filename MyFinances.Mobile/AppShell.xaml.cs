@@ -93,6 +93,10 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(HoldingsRoutes.ExchangeRateForm, typeof(ExchangeRateFormPage));
 		Routing.RegisterRoute(Routes.Reminders, typeof(RemindersPage));
 		Routing.RegisterRoute(Routes.CloseAccount, typeof(CloseAccountPage));
+		Routing.RegisterRoute(ReviewRoutes.Watch, typeof(WatchPage));
+		Routing.RegisterRoute(ReviewRoutes.WatchSettings, typeof(WatchSettingsPage));
+		Routing.RegisterRoute(ReviewRoutes.Month, typeof(MonthReviewPage));
+		Routing.RegisterRoute(ReviewRoutes.Year, typeof(YearReviewPage));
 
 		foreach (var (route, page) in SettingsRoutes.All)
 			Routing.RegisterRoute(route, page);

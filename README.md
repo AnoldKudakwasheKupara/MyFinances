@@ -75,7 +75,17 @@ The architecture, schema and money rules are in
   reminder to ask for repayment, a gentle note when lending again to
   someone who still owes you, and "Was this a gift or a loan?" when the
   same person is paid again and again.
-- **Reports** — twenty-one reports, including plan vs actual, project spending, investments (put in, value, gain or loss), family support and giving, spending by group (needs, family
+- **Watch list and reviews** — "What needs attention?" on Home and the
+  phone: up to five facts in your own numbers (a line running out, income
+  late, a bill the account cannot cover, a debt overdue and more), each
+  with one action, every rule with its own on/off and threshold. A
+  monthly review of plan against actual with raise, hold or cut for the
+  biggest overruns (changing the plan from the next cycle), a year-end
+  review with a PDF, an optional "Was it planned?" tag on spending, and
+  at most one saving tip a week (general guidance, never advice), with a
+  benchmark, a "What if I saved more?" slider and a suggested split of
+  extra money on the Save view.
+- **Reports** — twenty-two reports, including planned, unplanned and impulse spending, plan vs actual, project spending, investments (put in, value, gain or loss), family support and giving, spending by group (needs, family
   support, giving…), income by source, spending by recipient, spending by
   household member, habit spending, the saving rate and who owes whom, each exportable to CSV and PDF with exactly
   the figures shown.

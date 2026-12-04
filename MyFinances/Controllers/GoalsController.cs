@@ -282,6 +282,38 @@ namespace MyFinances.Controllers
             return Redirect(Url.Action(nameof(Index)) + "#extra");
         }
 
+        /// <summary>Places extra income in several places at once, from the suggested split.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Split(List<Contracts.SplitPartRequest> parts, int? fromAccountId)
+        {
+            var result = await _savings.SplitAsync(new Contracts.SplitRequest
+            {
+                Parts = parts ?? new(),
+                FromAccountId = fromAccountId
+            }, UserPreferences.Today);
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+            return Redirect(Url.Action(nameof(Index)) + "#extra");
+        }
+
+        // ---------- What if I saved more? ----------
+
+        /// <summary>The effect of saving more a month; changes nothing.</summary>
+        [HttpGet]
+        public async Task<IActionResult> WhatIf(decimal extra) =>
+            Json(await _savings.WhatIfAsync(extra, UserPreferences.Today));
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ApplyWhatIf(decimal extra)
+        {
+            var (result, _) = await _savings.ApplyWhatIfAsync(extra, UserPreferences.Today);
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+            return Redirect(Url.Action(nameof(Index)) + "#what-if");
+        }
+
         private async Task<IActionResult> SaveAsync(int? id, GoalFormViewModel form)
         {
             form.Id = id;

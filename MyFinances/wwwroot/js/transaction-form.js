@@ -159,6 +159,35 @@
         }
     }
 
+    // Planned, unplanned or impulse: a new entry suggests the last choice
+    // made for its category, until the person picks one themselves.
+    var intentChips = form.querySelector("[data-intent-chips]");
+    var intents = {};
+    var intentTouched = false;
+    if (intentChips) {
+        try { intents = JSON.parse(intentChips.getAttribute("data-intents") || "{}"); } catch (e) { intents = {}; }
+        intentTouched = intentChips.getAttribute("data-editing") === "true" ||
+            !!intentChips.querySelector("input[type=radio]:checked:not([value=''])");
+        intentChips.addEventListener("change", function () { intentTouched = true; });
+    }
+
+    function suggestIntent() {
+        if (!intentChips || intentTouched) {
+            return;
+        }
+
+        var category = form.querySelector("#ExpenseCategoryId");
+        var last = category ? intents[category.value] : null;
+        intentChips.querySelectorAll("input[type=radio]").forEach(function (radio) {
+            radio.checked = last ? radio.value === last : radio.value === "";
+        });
+    }
+
+    var expenseCategory = form.querySelector("#ExpenseCategoryId");
+    if (expenseCategory) {
+        expenseCategory.addEventListener("change", suggestIntent);
+    }
+
     form.addEventListener("change", update);
     form.addEventListener("change", checkLend);
     form.addEventListener("input", checkLend);
@@ -167,4 +196,5 @@
     update();
     checkArrangement();
     checkLend();
+    suggestIntent();
 })();

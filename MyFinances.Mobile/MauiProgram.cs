@@ -96,6 +96,10 @@ public static class MauiProgram
 		builder.Services.AddTransient<RemindersPage>();
 		builder.Services.AddTransient<CloseAccountPage>();
 		builder.Services.AddTransient<StartingPositionPage>();
+		builder.Services.AddTransient<WatchPage>();
+		builder.Services.AddTransient<WatchSettingsPage>();
+		builder.Services.AddTransient<MonthReviewPage>();
+		builder.Services.AddTransient<YearReviewPage>();
 		builder.Services.AddTransient<AppShell>();
 
 #if DEBUG

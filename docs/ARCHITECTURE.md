@@ -69,11 +69,11 @@ Enums are stored as text so the database stays readable.
 | --- | --- | --- |
 | Microsoft SQL Server | PostgreSQL 16+ (Npgsql) | Same database setup as HrPortal, and the free host that works from Zimbabwe (Neon) offers PostgreSQL; a hosted SQL Server needs a card. EF Core keeps the code provider-neutral. |
 | `AspNetUsers` | `FullName` | Identity, `int` keys |
-| `UserSettings` | `UserId` (PK/FK), `ReportingCurrency`, `DateFormat`, `FinancialYearStartMonth`, `DefaultDashboardPeriod`, `BudgetWarningPercent`, `BudgetLimitPercent`, `Theme`, `BillReminderDays`, `EmailReminders`, `LedgerStartDate` (set on the starting position page; empty = from the first entry) | one row per user |
+| `UserSettings` | `UserId` (PK/FK), `ReportingCurrency`, `DateFormat`, `FinancialYearStartMonth`, `DefaultDashboardPeriod`, `BudgetWarningPercent`, `BudgetLimitPercent`, `Theme`, `BillReminderDays`, `EmailReminders`, `LedgerStartDate` (set on the starting position page; empty = from the first entry), `TipsEnabled` (default on) | one row per user |
 | `Accounts` | `Name`, `Type`, `Currency`, `OpeningBalance`, `OpeningDate`, `Description`, `IsArchived` | balance is never stored |
 | `Categories` | `Name`, `Kind` (Income/Expense), `Icon`, `IsActive`, `Group` (expense only; empty = guessed from the name), `IsHabit`, `MonthlyLimit` (expense only; reporting currency) | defaults seeded per user at sign-up; unique (`UserId`, `Kind`, `Name`) |
 | `ExchangeRates` | `FromCurrency`, `ToCurrency`, `Rate`, `EffectiveDate` | entered by hand; unique per pair and day |
-| `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `CounterpartyId`, `SpenderId` (expenses only), `OutsideArrangement` (expenses to someone with a standing arrangement; empty = worked out), `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
+| `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `CounterpartyId`, `SpenderId` (expenses only), `OutsideArrangement` (expenses to someone with a standing arrangement; empty = worked out), `Intent` (expenses only: Planned/Unplanned/Impulse; empty = not tagged), `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
 | `Counterparties` | `Name`, `NormalizedName`, `Kind` (Person/Employer/Organisation/Merchant), `Relationship`, `Notes`, `IsActive`, `RemindOn` (People › reminder to ask for repayment), `GiftAskAfter` ("Was this a gift or a loan?" waits until this day after a Gift answer) | payers and payees; unique (`UserId`, `NormalizedName`) — spacing and case ignored |
 | `HouseholdMembers` | `Name`, `Role` (AccountHolder/Partner/Child/Other), `IsActive`, `CreatedAt`, `UpdatedAt` | who spent it; one account holder per user (unique filtered index), made on sign-up, on first use, or by the migration for existing users |
 | `Budgets` | `Name`, `CategoryId`, `Period`, `Amount`, `Currency`, `StartDate`, `EndDate` | kept as "Budget history"; the plan replaces them |
@@ -95,6 +95,9 @@ Enums are stored as text so the database stays readable.
 | `AssetValuations` | `AssetId`, `Date`, `Value` | current value = latest valuation |
 | `Projects` | `Name`, `Budget`, `Currency`, `Status` (Planning/Active/Paused/Done), `Kind` (Personal/Business), `HoldingId` (the asset it builds; set null if the holding goes), `Notes`, `CreatedAt`, `UpdatedAt` | name unique per user (case ignored, checked by the service); index (`UserId`, `Status`) |
 | `ProjectItems` | `ProjectId`, `Description`, `PlannedAmount` (the whole quantity, project currency), `Quantity`, `QuantityOnHand`, `Done` (empty = bought when on hand ≥ quantity) | cascades from the project |
+| `WatchSettings` | `Rule` (a key from `Contracts.Watch.Rules`), `IsMuted`, `Threshold` (empty = the rule's default) | unique (`UserId`, `Rule`); a rule with no row is on at its default |
+| `Reviews` | `CycleStart`, `CycleEnd`, `DoneAt`, `Decisions` ("lineId:Raise;lineId:Hold"), `AppliedFrom` (the cycle the decisions changed the plan from) | unique (`UserId`, `CycleStart`) |
+| `Tips` | `Kind` (a key from `Contracts.Tips.Kinds`), `ShownAt`, `SnoozedUntil`, `IsMuted` | unique (`UserId`, `Kind`) |
 
 Foreign keys from the ledger to accounts and categories are `NO ACTION`
 and the services refuse the delete: an account or category with history
@@ -526,6 +529,64 @@ went in, and the investments report shows them month by month.
 statement at the last day of each of the last 12 months (today for the
 running month), each at the rates recorded by then; holdings without a rate
 are listed per month (`GET api/v1/holdings/net-worth/trend`).
+
+**Watch list** (`WatchService`; contracts in `Contracts.Watch`). Facts,
+never judgement, each with its reason in the person's own numbers, its
+figures and one action. Fifteen rules, in rank order: a debt overdue
+either way (several make one item), a plan line over plan by the
+threshold percent or heading past it at this pace (with the run-out
+date, an estimate), a bill due within N days whose account holds less
+than it and a sinking fund due soon that is not full, income counted on
+not all in N days into the cycle, family support above its allowance
+or ceiling (with the goal delay), a member's personal allowance used up
+with N days left, a habit over its limit or rising N whole months in a
+row, savings covering spending N cycles in a row, the saving rate
+falling N cycles in a row, unplanned and impulse spending last month N%
+above the two months before, a member's share of spending up N points,
+an emergency fund below N months of essentials, drawdowns this year
+above an amount, nothing recorded for N days (by entry date or when it
+was made, whichever is later), and N ended cycles with a plan not
+reviewed. Ranked by level (urgent, warning, information), then rule
+order, then size; at most five (`Watch.MaxItems`), the rest counted.
+Muting from the list mutes the rule; thresholds outside the rule's range
+are refused.
+
+**Monthly review** (`ReviewService.MonthAsync`/`DoneAsync`). Plan
+against actual per group and line, ranked by the size of the
+difference; the three biggest overruns with their saving cost and goal
+days; planned, unplanned, impulse and not tagged. A cycle with a plan
+can be reviewed once it has ended or in its last three days. Raise sets
+the line to what was spent, cut takes the overrun off the planned
+amount, hold keeps it; the changes are written as a new plan version
+from the cycle after the one running today (`PlanService.SetFromNextCycleAsync`,
+lines matched by `PlanMath.Key`), so past cycles and the running one
+never change.
+
+**Year-end review** (`ReviewService.YearAsync`). The financial year
+from Settings, every amount at its entry's own date rate (the ledger's
+reporting snapshot), so the totals reconcile with the ledger. Debts are
+principal repaid on what the person owes, investments are transfers
+into investment accounts, projects are spending tagged to a project,
+saved is the sum of each cycle's saving. A goal's original date is the
+old date of its first re-target, else its date now. The PDF
+(`ReviewExport`) prints the very cells the screen shows, with the
+personal-data warning.
+
+**Tips** (`TipService`; contracts in `Contracts.Tips`). Off with
+`TipsEnabled`. Nothing until there are three income or expense entries
+and the first is 28 days old. At most one tip in seven days: a tip shown
+this week stays until snoozed or muted, then none until the week is
+over; after that, the first kind that applies (extra money, emergency
+fund, pay yourself first, a starting rate, a saving jar). "Not now"
+hides a kind for 30 days; "Don't show this kind" mutes it. The
+suggested saving follows the plan's main income kind (`Tips.Situations`;
+investment and other income read as regular pay). "What if I saved
+more?" works the goal dates with `GoalMath.Timelines` at planned saving
+plus the extra and takes the extra from wants, then other, variable
+lines in proportion; Apply writes it from the next cycle. The windfall
+split suggests 50% to the first goal, 30% buffer and 20% to spend (80%
+buffer with no goal); every part can be changed and only goal and buffer
+parts are placed.
 
 **Periods.** Income and expenses for a period use transaction dates. The
 financial year starts in the month chosen in settings.

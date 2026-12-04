@@ -52,6 +52,12 @@ namespace MyFinances.Services
         /// <summary>Or by name, when the id is unknown: a project of that name, else none.</summary>
         public string? Project { get; set; }
 
+        /// <summary>
+        /// Planned, unplanned or impulse (expenses typed in). Empty leaves
+        /// an entry as it was; None takes the tag off.
+        /// </summary>
+        public TransactionIntent? Intent { get; set; }
+
         public string? Notes { get; set; }
 
         /// <summary>Made by the Android app; see <see cref="Transaction.ClientId"/>.</summary>
@@ -356,6 +362,7 @@ namespace MyFinances.Services
                 target.Spender = null;
                 target.ProjectId = null;
                 target.Project = null;
+                target.Intent = null;
 
                 if (to.Currency == account.Currency)
                 {
@@ -441,6 +448,22 @@ namespace MyFinances.Services
                         target.OutsideArrangement = null;
                     }
 
+                    // Planned, unplanned or impulse: spending typed in only, and only as chosen.
+                    if (!allowSystemTypes && input.Type == TransactionType.Expense)
+                    {
+                        if (input.Intent is { } intent)
+                        {
+                            if (!Enum.IsDefined(intent))
+                                return "Pick planned, unplanned or impulse, or leave it empty.";
+
+                            target.Intent = intent == TransactionIntent.None ? null : intent;
+                        }
+                    }
+                    else
+                    {
+                        target.Intent = null;
+                    }
+
                     // Only spending has a spender, and only one a person typed in.
                     // None given is "not recorded": nobody is assumed.
                     if (!allowSystemTypes && input.Type == TransactionType.Expense)
@@ -482,6 +505,7 @@ namespace MyFinances.Services
                     target.SpenderId = null;
                     target.Project = null;
                     target.ProjectId = null;
+                    target.Intent = null;
                 }
             }
 
@@ -490,6 +514,29 @@ namespace MyFinances.Services
             CurrencyService.Snapshot(target, settings.ReportingCurrency, await _currency.LoadAsync());
 
             return null;
+        }
+
+        /// <summary>
+        /// The intent last chosen for each expense category (newest entry
+        /// first), for the web form's suggestion. Only what was chosen:
+        /// a category never tagged has none.
+        /// </summary>
+        public static async Task<Dictionary<int, TransactionIntent>> IntentsByCategoryAsync(ApplicationDbContext context)
+        {
+            var tagged = await context.Transactions.AsNoTracking()
+                .Where(t => t.Type == TransactionType.Expense && t.Intent != null && t.CategoryId != null)
+                .OrderByDescending(t => t.Date)
+                .ThenByDescending(t => t.Id)
+                .Select(t => new { CategoryId = t.CategoryId!.Value, Intent = t.Intent!.Value })
+                .Take(1000)
+                .ToListAsync();
+
+            var last = new Dictionary<int, TransactionIntent>();
+
+            foreach (var t in tagged)
+                last.TryAdd(t.CategoryId, t.Intent);
+
+            return last;
         }
 
         /// <summary>

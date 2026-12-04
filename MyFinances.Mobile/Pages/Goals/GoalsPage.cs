@@ -143,7 +143,14 @@ public sealed class GoalsPage : ContentPage
 		_list.Children.Add(PlanParts.Stat("Saved so far", Amounts.Format(s.SavedSoFar.Total, c),
 			"Goals, savings and investments, each counted once"));
 
+		// How the rate compares with a starting point for the person's situation (4.20).
+		if (s.Advice is { } advice)
+			_list.Children.Add(SavingAdviceParts.AdviceCard(advice));
+
 		_list.Children.Add(GoalsCard(s, format));
+
+		if (s.PlannedSaving != null)
+			_list.Children.Add(SavingAdviceParts.WhatIfCard(c, _api, ApplyWhatIfAsync));
 
 		if (s.Extra is { } extra && (extra.Available > 0 || extra.Allocations.Count > 0))
 			_list.Children.Add(ExtraCard(s, extra));
@@ -378,6 +385,9 @@ public sealed class GoalsPage : ContentPage
 
 		// Goals in the plan currency that are still open can take it.
 		var choices = s.Goals.Where(g => g.Status == GoalStatus.Active && g.Currency == c && g.Remaining > 0).ToList();
+
+		if (extra.Available > 0 && extra.Suggested is { Count: > 0 })
+			stack.Children.Add(SavingAdviceParts.SplitSection(extra, SplitAsync));
 
 		if (extra.Available > 0)
 		{
@@ -761,6 +771,24 @@ public sealed class GoalsPage : ContentPage
 			$"Extra income of {Amounts.Format(amount, currency)} to {where}", GoalParts.Group);
 
 		PlanParts.Saved(result.Queued, goal != null ? $"{Amounts.Format(amount, currency)} put towards {goal.Name}" : "Left as buffer");
+		return !result.Queued;
+	});
+
+	private Task SplitAsync(SplitRequest request) => RunAsync(async () =>
+	{
+		var result = await _changes.SendAsync<SavingsChanged>(HttpMethod.Post, "savings/split", request,
+			"Splitting extra income", GoalParts.Group);
+
+		PlanParts.Saved(result.Queued, result.Value?.Message ?? "Extra income placed");
+		return !result.Queued;
+	});
+
+	private Task ApplyWhatIfAsync(decimal extra) => RunAsync(async () =>
+	{
+		var result = await _changes.SendAsync<SavingsChanged>(HttpMethod.Post, "savings/what-if", new WhatIfRequest { Extra = extra },
+			"Saving more from next cycle", GoalParts.Group);
+
+		PlanParts.Saved(result.Queued, result.Value?.Message ?? "Plan changed from next cycle");
 		return !result.Queued;
 	});
 
