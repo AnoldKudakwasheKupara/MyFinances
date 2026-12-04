@@ -1,6 +1,22 @@
 # MyFinances: Improvement Plan
 
-Status: Phase 1a (payers and payees, category groups, their reports) shipped in app 2.0; the rest is being built phase by phase.
+Status: Phase 1 built (shipped on master as "App 2.0" and "App 2.1"); everything else is still a proposal. Last updated 4 December 2026. The look and navigation work is tracked in [`UX-IMPROVEMENT-PLAN.md`](UX-IMPROVEMENT-PLAN.md).
+
+### Build progress
+
+| Phase | State | Notes |
+|---|---|---|
+| 1 Know the "who" and the groups | Built | counterparties (shown as Payers and payees) with `CounterpartyId` on transactions and debts, merge, hide and delete when unused, quick-add chips, category groups with a one-time confirm screen, and the reports for spending by group, income by source and spending by recipient; household members (one account holder each) with the "spent by" chip in quick add, habit categories with monthly limits and a dashboard card, and the reports for spending by member and habit spending. Personal allowances wait for the plan (Phase 2) |
+| 2 The monthly plan | Not started | Plans, incomes, lines, pay cycle, month view. Needed before the Home hero, the cycle selector and the Plan screens in the UX plan can be finished |
+| 3 Allowances, giving and rebalancing | Not started | |
+| 4 Savings and goal timelines | Not started | |
+| 5 People ledger | Not started | Debts already point to the same person as transactions, which is the first step |
+| 6 Projects and investments | Not started | |
+| 7 Watch list and reviews | Not started | |
+| 8 Capture and polish | Not started | |
+| 9 Optional | Not started | |
+
+The intent tag (4.3) is not built either. The web screens for sign in and the new navigation are covered in the UX plan, not here.
 Scope: web app, API, shared contracts and the mobile app.
 
 ---
@@ -101,6 +117,10 @@ IDs are used in the roadmap and tests.
 | N16 | Several income sources, each possibly with its own small plan. |
 | N17 | Know **who in the household spent** each amount, so overspending by anyone (including the account holder) is visible. |
 | N18 | Name **habit spending** (alcohol, tobacco, betting, takeaways) as its own tracked categories with limits, not hidden inside "misc". |
+| N19 | **Start from an existing position**: opening balances, an amount already saved (for example in an emergency fund), people owed, with history optional. |
+| N21 | **Built for everyone**: employed people, business owners, freelancers, school and university learners on an allowance, people helped by relatives, pensioners. No salary or payday is assumed. |
+| N22 | **Saving advice**: tell me how much to save for my situation and help me save more, kindly, with my own numbers, never as a lecture. |
+| N20 | When spending goes past the plan, **record what covered it** (another line, emergency fund, savings, next month) so overspend is visible and savings are never drained silently. |
 
 ### Needs that are easy to overlook
 
@@ -447,6 +467,155 @@ including the account holder.
   household has agreed a private allowance, so a personal line stays a
   single total instead of a list.
 
+### 4.18 Starting position, and what covered an overspend (N19, N20)
+
+**Starting from a spreadsheet or from nothing (N19).** Nobody should have
+to re-enter a life of records to begin. The app starts from *today's
+position*, with history optional.
+
+- **Opening position**, all optional and all editable later:
+  - Balance of each account, as of a chosen date.
+  - "Already saved" for each goal, including the emergency fund (for
+    example 10,000 already set aside), with where it is held.
+  - Investments: current value and, if known, the amount put in.
+  - People: who owes you and whom you owe, with amounts and dates.
+- **Earmarks.** Money in a savings account can be earmarked to goals
+  (6,000 emergency fund, 4,000 car). The earmarks never total more than the
+  balance, and what is left over is shown as "not set aside".
+- **Ledger start date.** Saving rate, totals and goal pace count from the
+  start date, so old months that were never recorded do not drag the
+  figures down. Imported history, if any, sits before the start date and
+  is used for trends and the year-end review.
+- **Import** recognises a *balances* sheet as well as a *transactions*
+  sheet and offers each as its own step: "Use these as my starting
+  balances" and "Import these as history". Nothing is saved until reviewed.
+
+**Where the money came from when we go past the plan (N20).** Spending
+more than a line allows is sometimes a real choice or a real emergency.
+Pretending it did not happen, or letting it quietly shrink savings, is
+what hides the truth. So every overspend can say what covered it.
+
+- When an entry pushes a line past its ceiling (or past its plan, if it
+  has no ceiling), the confirmation asks one question: **"Cover the extra
+  50 from:"** with chips:
+  - *Another line* (shows lines with room, such as the buffer),
+  - *Emergency fund*,
+  - *A savings goal* (any goal with a balance),
+  - *Next month's plan* (borrowed from the next cycle),
+  - *Leave it over* (no cover; the line simply shows over).
+- Choosing a source records a **drawdown**: a link between the entry and the
+  goal or line that paid for it. For a goal this also records a withdrawal
+  from its earmark, so balances stay true.
+- The month view says it in plain words: "Groceries is 50 over. Covered
+  from the emergency fund." The verdict stays honest: **On track, with 50
+  drawn from savings**, not a quiet "On track".
+- Goal screens show each drawdown with its date, reason and entry, and the
+  goal's dates move (a withdrawal pushes the date out; see 7).
+- The emergency fund shows **months of cover** (balance ÷ planned monthly
+  essentials) and falls visibly when it is used. Drawdowns never block an
+  entry; they only make it visible.
+- The watch list adds: *"Savings were used to cover spending 3 months in a
+  row"*, *"Emergency fund is below 3 months of cover"*, *"Drawdowns this
+  year total X"*.
+- Wording stays factual and kind: "Covered from savings" and what it did to
+  the goal date, never "you overspent again".
+- A drawdown can be repaid later ("Put 50 back"), which restores the
+  goal and clears the flag.
+
+### 4.19 Money coming in, for everyone (N21)
+
+The app is for anyone who handles money, so "income" never means "salary".
+The first question is where the money comes from, not how much a month.
+
+**Kinds of source** (a `Kind` on each income, chosen from cards in
+onboarding and editable later; several can be used at once):
+
+| Kind | Typical person | What we ask | Counts in planned saving? |
+|---|---|---|---|
+| Job | Employee | Take-home pay, who pays, how often, payday | Yes, when "I can count on it" |
+| Own business | Owner, trader, farmer | What I pay myself (the draw), lowest usual month | The draw, yes, when steady |
+| Side work or gigs | Freelancer, casual worker | A typical month | No by default (comes and goes) |
+| Pocket money or allowance | School or university learner | Amount, who gives it, weekly or monthly or whenever | Yes, when regular |
+| Help from family or friends | Anyone supported | Optional typical amount | No (arrives as extra) |
+| Grant, bursary, pension or benefit | Learner, retiree | Amount, payer, dates | Yes, when regular |
+| Rent, interest or investments | Anyone | Amount, how often | When regular |
+| Other | Anyone | Free text | By the certainty setting |
+
+**Rules**
+
+- **How sure** is one choice per source: "I can count on it" (guaranteed)
+  or "It comes and goes". Only guaranteed income is counted in planned
+  saving; the rest is shown as extra when it arrives, and the app offers
+  to allocate it (goal, buffer, or spending).
+- **Frequency**: weekly, every two weeks, monthly, or whenever. The plan
+  is monthly, so weekly counts as 52 ÷ 12 (about 4.3) weeks a month and
+  every two weeks as 26 ÷ 12. "Whenever" has no expected amount; entries
+  are recorded as they arrive.
+- **Cycle start** defaults to the payday for a job and to the 1st of the
+  month for everyone else. It can be changed in settings.
+- **Business owners** keep business money and personal money apart. What
+  the owner takes out is personal income. Sales and business costs can be
+  tracked as a project (4.9), and moving money from the business to the
+  owner is a transfer, so it is neither counted twice nor lost.
+- **Learners** get plain words, small default amounts and templates
+  (data and airtime, transport, lunch and snacks, supplies, fun, a saving
+  jar). Costs paid by someone else, such as fees, are not counted unless
+  the learner chooses to track them.
+- **Gifts and support** are recorded with who they came from, like any
+  income source, so a relative's help shows in "where the money came
+  from" without being treated as a guaranteed salary.
+- **Age**: the age at which a person may hold an account differs by
+  country. Check the terms and the sign-in rules with the business before
+  launch, and add a plain line in onboarding for learners (for example,
+  "Ask a parent or guardian if you are under the age in your country").
+
+**Data**: `PlanIncomes.Kind` (Job, Business, Casual, Allowance, Support,
+Benefit, Investment, Other), `.Frequency` (Weekly, Fortnightly, Monthly,
+Irregular), `.IsGuaranteed`, `.CounterpartyId`, `.LowestUsualAmount`.
+
+**Several sources.** A person can add any number of sources (a job and side
+work and an allowance from family). Onboarding step 2 ends with a "Your money
+coming in" summary where each source is marked Counted or Extra, and
+"Add another source" is on every source form and in Plan. Only counted money
+sets the plan; extra money is shown separately and goes to the windfall split.
+
+### 4.20 Tips and saving advice (N22)
+
+**Need.** "Tell me how much I should be saving, and help me save more, in a way
+that fits my situation, without lecturing."
+
+**Design.**
+- One tip at a time on Home, at most one a week. Each tip shows its reason with
+  the person's own numbers and offers one action. "Not now" hides it for a
+  month; "Don't show this kind" mutes it. Tips wait for enough data (three
+  entries, about a month).
+- Tone: kind and neutral. No scolding, no streak guilt, no comparison with
+  other people unless the person turns it on.
+- General guidance only, not personal financial advice. The line is in Settings
+  and on every tip sheet.
+
+**Suggested saving by situation** (starting points the person can change, with
+the reasoning shown; widely used rules of thumb, such as about 50% needs, 30%
+wants and 20% saving):
+
+| Situation | Starting point | Common aim | Emergency fund |
+|---|---|---|---|
+| Job, regular pay | 10% | 20% | 3 months of essentials (6 with dependants or one income) |
+| Own business, income varies | 10% of the lowest month | 20 to 30% in good months | 6 months of personal essentials |
+| Side work or gigs | 20% of each payment | 30% | Counted on the steady part only |
+| Learner on an allowance | 10% | 20% | About 4 weeks of spending |
+| Supported by family | A small regular amount | 5 to 10% | 1 month of spending |
+| Pension or fixed benefit | Keep a buffer rather than a rate | 1 to 3 months of bills in reserve | 3 months of essentials |
+
+**Features.** A saving-rate benchmark meter (the person's rate against the
+starting point and aim); a "What if I saved more?" slider that shows the effect
+on goal dates and where the money could come from, changing nothing until
+Apply; a windfall split when extra money arrives (suggested split, editable);
+"pay yourself first" on payday. Localised later, since cost of living and
+unstable currencies change what is sensible.
+
+**Data**: `Tips` (kind, shownAt, snoozedUntil, muted), `Settings.TipsEnabled`.
+
 ---
 
 ## 5. UI and UX
@@ -471,8 +640,12 @@ including the account holder.
 ### 5.3 Visual language
 
 - Colour carries one meaning each: green money in, neutral money out,
-  amber near the plan, red over, blue saving. Never rely on colour alone:
-  add icons or text.
+  amber stretching, red over plan or an error, indigo saving, cyan a move
+  between accounts; copper is kept for the "+" button only. Icons are
+  one line-icon family, never emoji. Never rely on colour alone: add
+  icons or text. The
+  full look is in `docs/style-direction/MyFinances-Style-Direction.html`
+  and the rollout in `docs/UX-IMPROVEMENT-PLAN.md`.
 - Large tap targets, numbers aligned for scanning, thousands separators,
   right-aligned amounts.
 - Skeleton loaders (already used) everywhere; no spinner-only screens.
@@ -526,6 +699,11 @@ working while the app updates itself.
 | `Categories.Group` | new column, default derived from the name |
 | `Plans`, `PlanIncomes`, `PlanLines`, `PlanAdjustments` | new |
 | `Goals.Order`, `.Kind` (Standard, Emergency, SinkingFund), `.DueDate` | new columns |
+| `Goals.OpeningAmount`, `.OpeningAsOf`, `Accounts.OpeningAsOf` | new columns (starting position) |
+| `GoalEarmarks` (goal, account, amount) | new |
+| `Ledger.StartDate` (per user) | new setting |
+| `Transactions.CoveredBy` (None, Line, Goal, NextCycle), `.CoveredByGoalId`, `.CoveredByLineId`, `.CoveredAmount` | new nullable columns |
+| `GoalMovements` (goal, date, amount, kind: Deposit, Withdrawal, Repayment, entry link) | new |
 | `Projects`, `ProjectItems` | new |
 | `Holdings.CostBasis` or contributions list | new |
 | `RecurringEntries` | new |
@@ -574,6 +752,11 @@ mobile and reports.
 | Net with a person | Σ owed to me − Σ I owe, per currency |
 | Plan currency conversion | amount × rate on the transaction date; missing rates listed, never guessed |
 | Emergency fund target | months of cover × planned essential spending (needs, household, debt repayment) |
+| Months of cover | emergency fund balance ÷ planned monthly essentials |
+| Net saving | planned or actual saving minus drawdowns (and plus repayments) in the cycle |
+| Saved so far | Σ goal balances (earmarks) plus unearmarked savings, from the start date, drawdowns deducted |
+| Drawdown effect | goal date moves by amount ÷ monthly saving (shown in days or weeks) |
+| Uncovered overspend | line spent minus ceiling minus the drawdowns assigned to it |
 
 Edge cases to define and test: zero or negative saving (dates show
 "not reachable at this pace"), income in several currencies, a cycle
@@ -611,6 +794,8 @@ Each phase is releasable on its own.
 ### Phase 4: Savings and goal timelines
 - Savings screen, ordered goals, plan and pace dates, cost-of-choice in
   days, emergency fund, sinking funds, payday transfer.
+- Starting position (opening balances, "already saved", earmarks, ledger
+  start date) and the "covered from" choice with drawdowns (4.18).
 - **Done when**: changing planned saving or spending beyond plan moves
   the goal dates immediately, and totals do not double count.
 
@@ -734,7 +919,7 @@ section 7 behave. They describe no real person.
 
 ### The plan
 
-Take-home pay from one employer: **1,500** per month.
+Take-home pay from one job: **1,500** per month. (The same plan works for a business owner paying themselves, a learner on an allowance, or someone helped by relatives: only the source changes, see 4.19.)
 
 | Line | Mode | Planned |
 |---|---|---|

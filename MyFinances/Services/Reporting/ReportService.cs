@@ -20,7 +20,7 @@ namespace MyFinances.Services.Reporting
             new("spending-by-category", "Spending by category", "pie-chart", "Where your money went, compared with the period before."),
             new("spending-by-group", "Spending by group", "diagram-3", "Needs, family support, giving, wants and the rest, compared with the period before."),
             new("income-by-source", "Income by source", "person-down", "Who your money came from: employers, clients, family."),
-            new("spending-by-recipient", "Spending by recipient", "person-up", "Who your money went to: shops, family, church, landlords."),
+            new("spending-by-recipient", "Spending by recipient", "shop", "Who your money went to: shops, family, church, landlords."),
             new("spending-by-member", "Spending by member", "people", "What each person in the household spent, the account holder included, by group."),
             new("habit-spending", "Habit spending", "cup-hot", "Each habit category month by month, against its limit."),
             new("account-balances", "Account balances", "bank", "What each account held on a day, in its own currency and yours.", UsesRange: false),

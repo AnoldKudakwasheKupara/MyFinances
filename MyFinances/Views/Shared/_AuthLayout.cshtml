@@ -6,11 +6,11 @@
     <title>@ViewData["Title"] - MyFinances</title>
     <link rel="icon" type="image/svg+xml" href="~/images/icon.svg" />
 
-    <link rel="stylesheet" href="~/fonts/montserrat/montserrat.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/fonts/manrope/manrope.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/fonts/bricolage/bricolage.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/lib/bootstrap-icons/font/bootstrap-icons.min.css" />
-    <link rel="stylesheet" href="~/lib/fontawesome/css/solid.min.css" />
     <link rel="stylesheet" href="~/css/icons.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/myfinances.tokens.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/app-core.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/app-shell.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
@@ -30,51 +30,27 @@
 
             <div class="auth-feature-inner">
 
-                <div class="auth-feature-brand">
-                    <i class="bi bi-wallet2" aria-hidden="true"></i>
-                    <span class="brand-text">
-                        <span class="brand-name">MyFinances</span>
-                        <span class="brand-sub">Personal finance</span>
-                    </span>
+                <div class="auth-feature-brand">My<b>Finances</b></div>
+
+                <div class="auth-feature-body">
+                    <h1 class="auth-feature-title">
+                        All your money,<br />
+                        in one clear view.
+                    </h1>
+
+                    <p class="auth-feature-lede">
+                        Plan your month. Know what is left to spend. Reach your goals.
+                    </p>
+
+                    <div class="auth-glimpse" role="img" aria-label="Example: 412.00 US dollars left to spend">
+                        <span class="auth-glimpse-label">Left to spend</span>
+                        <span class="auth-glimpse-figure">412.00<small>USD</small></span>
+                        <span class="auth-glimpse-note">An example, not your money</span>
+                    </div>
                 </div>
 
-                <h1 class="auth-feature-title">
-                    All your money,
-                    <span>in one clear view.</span>
-                </h1>
-
-                <p class="auth-feature-lede">
-                    Bank, mobile money and cash in every currency you use,
-                    with budgets, goals and bills kept in step.
-                </p>
-
-                <ul class="auth-points">
-                    <li>
-                        <span class="auth-point-icon"><i class="bi bi-bank" aria-hidden="true"></i></span>
-                        <span class="auth-point-text">
-                            <strong>Every account, every currency</strong>
-                            USD, ZWG, ZAR, GBP and EUR, converted only at rates you record.
-                        </span>
-                    </li>
-                    <li>
-                        <span class="auth-point-icon"><i class="bi bi-pie-chart" aria-hidden="true"></i></span>
-                        <span class="auth-point-text">
-                            <strong>Know where it goes</strong>
-                            Spending by category, budgets that warn you early, and clear reports.
-                        </span>
-                    </li>
-                    <li>
-                        <span class="auth-point-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
-                        <span class="auth-point-text">
-                            <strong>Private by design</strong>
-                            Your records are yours alone, behind a secure sign-in.
-                        </span>
-                    </li>
-                </ul>
-
                 <div class="auth-feature-foot">
-                    <span class="auth-feature-name">MyFinances</span>
-                    <span class="auth-feature-tagline">Track &nbsp;|&nbsp; Plan &nbsp;|&nbsp; Grow</span>
+                    Private to you. Your records stay behind your own sign-in.
                 </div>
 
             </div>
@@ -85,10 +61,7 @@
 
             <div class="auth-card">
 
-                <div class="auth-brand">
-                    <i class="bi bi-wallet2" aria-hidden="true"></i>
-                    MyFinances
-                </div>
+                <div class="auth-brand">My<b>Finances</b></div>
 
                 @RenderBody()
 

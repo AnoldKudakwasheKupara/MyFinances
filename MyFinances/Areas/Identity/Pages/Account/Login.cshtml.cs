@@ -1,5 +1,3 @@
-
-
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -11,43 +9,70 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using MyFinances.Data;
 
 namespace MyFinances.Areas.Identity.Pages.Account;
 
+/// <summary>Where the one door is: email first, then the password to sign in or the details to create an account.</summary>
+public enum DoorStep
+{
+    Email,
+    Password,
+    Create
+}
+
+/// <summary>
+/// One door for new and returning people. The first screen asks for an email
+/// (or offers Google and the other providers); the email says which way the
+/// person goes next: a password to sign in, or a name and a password to open
+/// an account. Creating the account is done by the Register page.
+/// </summary>
 public class LoginModel : PageModel
 {
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<LoginModel> _logger;
 
-    public LoginModel(SignInManager<ApplicationUser> signInManager, ILogger<LoginModel> logger)
+    public LoginModel(
+        SignInManager<ApplicationUser> signInManager,
+        UserManager<ApplicationUser> userManager,
+        IConfiguration configuration,
+        ILogger<LoginModel> logger)
     {
         _signInManager = signInManager;
+        _userManager = userManager;
+        _configuration = configuration;
         _logger = logger;
     }
 
     [BindProperty]
-    public InputModel Input { get; set; } = default!;
+    public InputModel Input { get; set; } = new();
 
     public IList<AuthenticationScheme>? ExternalLogins { get; set; }
 
     public string? ReturnUrl { get; set; }
+
+    public DoorStep Step { get; set; } = DoorStep.Email;
+
+    public bool SignUpOpen => _configuration.GetValue("Registration:Enabled", true);
 
     [TempData]
     public string? ErrorMessage { get; set; }
 
     public class InputModel
     {
-        [Required]
-        [EmailAddress]
-        public string Email { get; set; } = default!;
+        [Required(ErrorMessage = "Enter your email address.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = string.Empty;
 
-        [Required]
+        [Required(ErrorMessage = "Enter your password.")]
         [DataType(DataType.Password)]
-        public string Password { get; set; } = default!;
+        public string Password { get; set; } = string.Empty;
 
-        [Display(Name = "Remember me?")]
+        [Display(Name = "Remember me")]
         public bool RememberMe { get; set; }
     }
 
@@ -67,9 +92,50 @@ public class LoginModel : PageModel
         ReturnUrl = returnUrl;
     }
 
+    /// <summary>The email step: decide between signing in and creating an account.</summary>
+    public async Task<IActionResult> OnPostContinueAsync(string? returnUrl = null)
+    {
+        returnUrl ??= Url.Content("~/");
+        ReturnUrl = returnUrl;
+        ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
+
+        // Only the email is being asked for on this step.
+        ModelState.Remove("Input.Password");
+        ModelState.Remove("Input.RememberMe");
+
+        var email = Input.Email?.Trim() ?? string.Empty;
+
+        if (!ModelState.IsValid || email.Length == 0)
+        {
+            return Page();
+        }
+
+        Input.Email = email;
+
+        if (await _userManager.FindByEmailAsync(email) is not null)
+        {
+            Step = DoorStep.Password;
+            return Page();
+        }
+
+        if (!SignUpOpen)
+        {
+            ModelState.AddModelError(
+                string.Empty,
+                "We could not find an account for that email, and new accounts are not being opened at the moment.");
+            return Page();
+        }
+
+        Step = DoorStep.Create;
+        return Page();
+    }
+
+    /// <summary>The password step: sign in.</summary>
     public async Task<IActionResult> OnPostAsync(string? returnUrl = null)
     {
         returnUrl ??= Url.Content("~/");
+        ReturnUrl = returnUrl;
+        Step = DoorStep.Password;
 
         ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
 
@@ -97,7 +163,7 @@ public class LoginModel : PageModel
             }
             else
             {
-                ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+                ModelState.AddModelError(string.Empty, "That password does not match. Try again, or reset your password.");
                 return Page();
             }
         }

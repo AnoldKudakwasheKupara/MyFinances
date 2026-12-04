@@ -37,7 +37,7 @@
                     @foreach (var m in rows)
                     {
                         <li class="list-row @(m.IsActive ? "" : "opacity-75")">
-                            <span class="cat-icon tone-teal"><i class="bi bi-@(m.IsAccountHolder ? "person-check" : "person")" aria-hidden="true"></i></span>
+                            <span class="cat-icon tone-teal"><i class="bi bi-@(m.IsAccountHolder ? "person-circle" : "person")" aria-hidden="true"></i></span>
                             <div class="list-row-main">
                                 <span class="list-row-title">@m.Name</span>
                                 <span class="list-row-sub">

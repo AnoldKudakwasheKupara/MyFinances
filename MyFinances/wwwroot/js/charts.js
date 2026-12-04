@@ -12,23 +12,26 @@
         return;
     }
 
-    var dark = document.documentElement.getAttribute("data-theme") === "dark";
-
-    var palette = dark
-        ? ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"]
-        : ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];
-
-    // Income and spending are two identities, drawn from adjacent slots.
-    var income = palette[2];
-    var expense = palette[1];
-    var other = dark ? "#5b6b85" : "#a3adbb";
-
     var styles = getComputedStyle(document.documentElement);
+
+    function token(name) {
+        return styles.getPropertyValue(name).trim();
+    }
+
+    // Categorical slots come from the design tokens (docs/design-tokens), so
+    // the charts follow the light and dark themes with the rest of the page.
+    var palette = ["--c1", "--c2", "--c3", "--c4", "--c5", "--q3", "--q5", "--other"].map(token);
+
+    // Income is green; spending is the first categorical slot, never red.
+    var income = token("--in");
+    var expense = palette[0];
+    var other = token("--other");
+
     var ink = styles.getPropertyValue("--text-secondary").trim();
     var grid = styles.getPropertyValue("--border").trim();
     var surface = styles.getPropertyValue("--bg-card").trim();
 
-    Chart.defaults.font.family = "Montserrat, system-ui, sans-serif";
+    Chart.defaults.font.family = "Manrope, system-ui, sans-serif";
     Chart.defaults.font.size = 12;
     Chart.defaults.color = ink;
 
