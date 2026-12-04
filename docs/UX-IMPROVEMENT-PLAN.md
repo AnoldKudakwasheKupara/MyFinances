@@ -7,7 +7,7 @@ Status: in progress on branch `ui-revamp`. The web is being built first; the pho
 | Phase | State | What exists | What is still open |
 |---|---|---|---|
 | UX-0 Baseline | Not done | | Five-person test, tap counts, before screenshots |
-| UX-1 Foundations (web) | Done, light theme checked | Tokens (`wwwroot/css/myfinances.tokens.css`), Manrope and Bricolage self-hosted, ivory and indigo theme, spend shown in ink not red, one line-icon set (Lucide, built by `scripts/build-icons.py`, also added to the style guide), copper used only for the "+" actions, charts read their palette from the tokens, FontAwesome, Bootstrap Icons and Montserrat removed | Dark theme not walked through page by page; remaining one-off colours in `app.css`; the rest of the pages still use Bootstrap cards and tables |
+| UX-1 Foundations (web) | Done, light theme checked | Tokens (`wwwroot/css/myfinances.tokens.css`), Manrope and Bricolage self-hosted, ivory and indigo theme, spend shown in ink not red, one line-icon set (Lucide, built by `scripts/build-icons.py`, also added to the style guide), copper used only for the "+" actions, charts read their palette from the tokens, FontAwesome and Bootstrap Icons removed; the Montserrat web font removed but the three Montserrat TTF files are kept because the PDF reports load them (`Services/Reporting/ReportExport.cs`) | Dark theme not walked through page by page; remaining one-off colours in `app.css`; the rest of the pages still use Bootstrap cards and tables |
 | UX-1 Foundations (phone) | Not started | | Tokens XAML, fonts, `Icon` component |
 | UX-2a Account and sign in (web screens) | Partly done | One door (email first, then password or create), Google first when configured, other providers as outline pills, show/hide eye, no confirm box, left panel as in W1 | Leaked-password check and the 10-character rule, emailed sign-in code, Google linking with a code, email confirmation no longer blocking, devices list, new-device alerts, lockout wording, error banners with an icon, the other Identity pages (forgot, reset, two-step) still use the old forms |
 | UX-2b Security settings | Not started | | |
@@ -15,6 +15,32 @@ Status: in progress on branch `ui-revamp`. The web is being built first; the pho
 | UX-2 Shell and navigation (web) | Built, not fully checked | Light sidebar with the copper New entry button, Home, Activity, Plan, People, then Accounts, Bills, Reports, Settings; top line with search and the avatar menu; selector pill for Plan (Month, Save, Invest) and People (Payers and payees, Debts and loans); icon rail under 1024 px; bottom bar with a docked "+" under 600 px; keyboard shortcuts (N, /, G then H, A, P or L, ?) | Wide layout checked in a browser; the icon rail and the phone bar were not seen on a real viewport; cycle selector and hide-amounts eye not built (they need the monthly plan); New entry opens the full form, not a dialog; search covers entries only; Plan and People hold the older pages, not the rebuilt Plan and People screens |
 | UX-4 to UX-8 | Not started | | |
 | UX-9 Web | Started | The shell above | Tables with bulk actions, master and detail, dialogs, print and export, web onboarding split view |
+
+### Handover: where we stopped and how to continue
+
+**Release state.** Everything above for the web was merged to `master` on 4 December 2026 (fast-forward, `6b84616`) so colleagues could see the new UI. Render redeploys on every push to `master`. Work continues on the branch `ui-revamp`, which currently equals `master`. Nothing in this release changed the database, the API or the shared Contracts; the only backend changes are in `Areas/Identity/Pages/Account/Login.cshtml.cs` and `Register.cshtml.cs`.
+
+**To check on the live site (not seen in a browser yet):** the create-account step of the one-door page; the PDF report download; the icon rail (600 to 1023 px) and the phone bottom bar (under 600 px); the dark theme across pages; Google sign in (only appears when the keys are set on Render). Report anything off and fix it on `ui-revamp` first.
+
+**Known trade-off to decide:** the one-door page shows whether an email has an account (the plan accepts this). The existing sign-in rate limit covers the extra step.
+
+**Rules for any session working here** (also in `CLAUDE.md`):
+- No `Co-Authored-By` or "Generated with" lines in commits or pull requests.
+- Every new page, component, chart and icon comes from the style direction and the tokens; add to the style direction first if something is missing.
+- Work on `ui-revamp`; merging to `master` deploys, so merge only when asked.
+- Before merging: run `dotnet test MyFinances.Tests/MyFinances.Tests.csproj` (129 tests passed at the last merge), and search C# files as well as views for anything before deleting a file (the Montserrat TTFs were removed by mistake once and restored).
+
+**Local setup.** Local PostgreSQL database `myfinances` (user `postgres`); the connection string and a test account (`test.local@example.com`, password under `TestAccount:Password`) are in user secrets: `dotnet user-secrets list --project MyFinances`. Run the site with `dotnet run --project MyFinances --launch-profile http` (http://localhost:5180) or F5 in Visual Studio (open `MyFinances.slnx`). A Razor view only changes after a rebuild.
+
+**Icons.** `scripts/build-icons.py <path to lucide-static/icons>` regenerates `wwwroot/css/icons.css`, `docs/design-tokens/myfinances.icons.json` and the style guide's symbols. Get the Lucide files with `npm pack lucide-static` and unpack it. Views keep using `<i class="bi bi-name">`; add a new name to the `MAP` in the script.
+
+**Suggested next steps, in order**
+1. Fix whatever the live check turns up.
+2. Rebuild Home against the web example in the style guide. The hero card needs the monthly plan, so build an interim version on budgets and goals first (UX-4).
+3. The remaining backend side of sign in (UX-2a): leaked-password check and 10-character rule, emailed sign-in code, Google linking with a code, email confirmation not blocking, devices list. This touches the database and production sign in, so it needs its own testing.
+4. Feature plan Phase 2, the monthly plan (new tables and migrations; migrations run on production at startup, so keep every change additive and keep older phone app versions working).
+5. The phone app: tokens XAML, fonts, `Icon` component, then the docked-"+" tab bar spike (UX-1 phone, UX-2).
+6. Rebuild the other pages one at a time against the guide: Activity, forms and dialogs (UX-6), then tables with bulk actions and master and detail (UX-9).
 
 Differences from this plan that are deliberate for now: Plan opens on Budgets and People on Payers and payees, because the month plan and the people ledger do not exist yet; the avatar menu also holds Notifications and the shortcuts list.
 Companion documents:

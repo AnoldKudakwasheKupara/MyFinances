@@ -4,6 +4,10 @@
 
 - Never add a `Co-Authored-By` trailer (or any "Generated with Claude Code" attribution line) to commit messages or PR bodies in this repo.
 
+## Where the work stands
+
+The UI revamp is tracked in `docs/UX-IMPROVEMENT-PLAN.md` (see "Build progress" and "Handover: where we stopped and how to continue") and the feature plan in `docs/IMPROVEMENT-PLAN.md`. Work happens on the `ui-revamp` branch. Merging to `master` deploys to production on Render, so only merge when the user asks.
+
 ## UI and style direction
 
 The style direction in `docs/` is the single source of truth for how the app looks. It applies to every new feature, page, component and chart, on web and mobile.
