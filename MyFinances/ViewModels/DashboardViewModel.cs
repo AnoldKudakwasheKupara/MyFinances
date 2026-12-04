@@ -56,6 +56,9 @@ namespace MyFinances.ViewModels
         /// <summary>The plan's cycle running today, for the "This cycle" card; null with no plan.</summary>
         public MyFinances.Contracts.PlanCycleSummary? Cycle { get; set; }
 
+        /// <summary>The same cycle in full (income, saving, every line), for Home's hero, plan and attention cards.</summary>
+        public MyFinances.Contracts.PlanMonthResponse? Month { get; set; }
+
         /// <summary>Share of income kept, when there was income.</summary>
         public decimal? SavingsRate =>
             Flows.Income > 0 ? Math.Round(Flows.Net / Flows.Income * 100, 1) : null;

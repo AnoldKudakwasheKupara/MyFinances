@@ -1,0 +1,152 @@
+@model DashboardViewModel
+@using System.Globalization
+@using MyFinances.Contracts
+@using MyFinances.Entities
+@using MyFinances.Services
+@using MyFinances.ViewModels
+@inject UserPreferences Preferences
+@* Home, web: the answer first. Copied from the style guide's "Web · Home" example: a hero with
+   what is left to spend, income and saving beside it, then the plan's lines next to what needs
+   attention and the latest entries. It needs the monthly plan; with none, Home shows the
+   "Set up your monthly plan" card instead (_ThisCycle). *@
+@{
+    var m = Model.Month!;
+    var nl = CultureInfo.InvariantCulture;
+
+    string Num(decimal v) => v.ToString("N2", nl);
+    string M(decimal v) => Money.Format(v, m.Currency);
+
+    // Over first, then lines heading that way, then the fullest bars; the top four.
+    int Risk(PlanMonthLine l) =>
+        l.Status == PlanLineStatus.Over ? 0
+        : l.Status == PlanLineStatus.Stretch ? 1
+        : l.ProjectedStatus is PlanLineStatus.Over or PlanLineStatus.Stretch ? 2
+        : 3;
+
+    var lines = m.Lines.Where(l => l.Amount > 0 || l.Spent > 0)
+        .OrderBy(Risk).ThenByDescending(l => l.Percent).Take(4).ToList();
+
+    var attention = m.Lines.Where(l => Risk(l) < 3).OrderBy(Risk).ThenByDescending(l => l.Over).Take(3).ToList();
+}
+
+<div class="mf-grid-3">
+    <section class="mf-hero" aria-labelledby="home-left-label">
+        <div class="mf-hero__label" id="home-left-label">@(m.IsCurrent ? "Left to spend" : "Left at the end")</div>
+        <div class="mf-hero__figure num">@Num(m.LeftToSpend)<small>@m.Currency</small></div>
+        <div class="mf-hero__meta">
+            <span>@m.DaysLeft @(m.DaysLeft == 1 ? "day" : "days") left@(m.PerDay is { } perDay ? " · " + Num(perDay) + " a day" : "")</span>
+            <span class="mf-badge">@Plans.Text(m.Verdict)</span>
+        </div>
+    </section>
+
+    <section class="mf-card" aria-labelledby="home-income-title">
+        <h2 class="mf-card__title" id="home-income-title">Income</h2>
+        <div class="mf-kpi mf-amt mf-amt--in num">@M(m.Income.Received)</div>
+        <div class="mf-kpi__sub">of @M(m.Income.Expected) expected</div>
+    </section>
+
+    <section class="mf-card" aria-labelledby="home-saving-title">
+        <h2 class="mf-card__title" id="home-saving-title">Saving</h2>
+        <div class="mf-kpi mf-amt mf-amt--save num">@(m.Saving.Planned is { } planned ? M(planned) : "—")</div>
+        <div class="mf-kpi__sub">planned · @M(m.Saving.SoFar) so far</div>
+    </section>
+</div>
+
+<div class="mf-grid-2">
+    <section class="mf-card" aria-labelledby="home-plan-title">
+        <div class="mf-card__head">
+            <h2 class="mf-card__title" id="home-plan-title">Plan this cycle</h2>
+            <a class="mf-btn mf-btn--ghost mf-btn--sm" asp-controller="Plan" asp-action="Index">Open plan <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        </div>
+
+        @if (lines.Count == 0)
+        {
+            <p class="small text-muted mb-0">No lines in the plan yet. <a asp-controller="Plan" asp-action="Edit">Add what you plan to spend</a>.</p>
+        }
+
+        @foreach (var line in lines)
+        {
+            // The bar runs to the ceiling when the line may stretch, with a tick where the plan sits.
+            var stretches = line.Ceiling is { } ceiling && ceiling > line.Amount;
+            var scale = stretches ? line.Ceiling!.Value : line.Amount;
+            var fill = scale <= 0 ? (line.Spent > 0 ? 100m : 0m) : Math.Min(line.Spent / scale * 100m, 100m);
+            var tick = stretches ? line.Amount / scale * 100m : (decimal?)null;
+            var tone = line.Status == PlanLineStatus.Over ? " mf-plan--over" : line.Status == PlanLineStatus.Stretch ? " mf-plan--stretch" : "";
+
+            <div class="mf-plan@tone">
+                <div class="mf-plan__top">
+                    <span>@line.Name</span>
+                    <span class="mf-plan__fig">@Num(line.Spent) of @Num(line.Amount)@(stretches ? " · ceiling " + Num(line.Ceiling!.Value) : "")</span>
+                </div>
+                <div class="mf-plan__bar" role="progressbar" aria-valuenow="@((int)fill)" aria-valuemin="0" aria-valuemax="100" aria-label="@line.Name">
+                    <i style="--pct:@fill.ToString("0.#", nl)"></i>@if (tick is { } at){<u style="--plan:@at.ToString("0.#", nl)"></u>}
+                </div>
+            </div>
+        }
+    </section>
+
+    <div class="mf-stack">
+        <section class="mf-card" aria-labelledby="home-attn-title">
+            <h2 class="mf-card__title" id="home-attn-title">Needs attention</h2>
+
+            @if (attention.Count == 0)
+            {
+                <div class="mf-attn">
+                    <span class="mf-attn__dot mf-attn__dot--ok"><i class="bi bi-check-circle" aria-hidden="true"></i></span>
+                    <span>Nothing needs attention. Every line is on track.</span>
+                </div>
+            }
+
+            @foreach (var line in attention)
+            {
+                var over = line.Status == PlanLineStatus.Over;
+
+                <div class="mf-attn">
+                    <span class="mf-attn__dot @(over ? "mf-attn__dot--over" : "mf-attn__dot--stretch")"><i class="bi bi-@(over ? "exclamation-octagon" : "exclamation-triangle")" aria-hidden="true"></i></span>
+                    <span>
+                        @if (over)
+                        {
+                            <b>@line.Name</b><text> is @Num(line.Over) over its limit</text>
+                        }
+                        else if (line.ProjectedStatus is PlanLineStatus.Over)
+                        {
+                            <b>@line.Name</b><text> is on pace to finish over</text>
+                        }
+                        else
+                        {
+                            <b>@line.Name</b><text> is stretching past its plan</text>
+                        }
+                    </span>
+                </div>
+            }
+        </section>
+
+        <section class="mf-card" aria-labelledby="home-recent-title">
+            <div class="mf-card__head">
+                <h2 class="mf-card__title" id="home-recent-title">Recent</h2>
+                <a class="mf-btn mf-btn--ghost mf-btn--sm" asp-controller="Transactions" asp-action="Index">See all</a>
+            </div>
+
+            @if (!Model.Recent.Any())
+            {
+                <p class="small text-muted mb-0">Nothing recorded yet.</p>
+            }
+
+            <table class="mf-recent">
+                @foreach (var t in Model.Recent.Take(5))
+                {
+                    var (effect, currency) = Display.Effect(t);
+                    var signed = t.Type == TransactionType.Transfer ? Money.Format(effect, currency) : Money.Signed(effect, currency);
+
+                    <tr>
+                        <td>
+                            <a class="mf-recent__title" asp-controller="Transactions" asp-action="Details" asp-route-id="@t.Id">@t.Description</a>
+                            <span class="mf-kpi__sub d-block">@(t.Category?.Name ?? (t.Type == TransactionType.Transfer ? "Between accounts" : t.Type.Text())) · @Preferences.Date(t.Date)</span>
+                        </td>
+                        <td class="text-end"><span class="mf-amt @(t.Type is TransactionType.Income or TransactionType.DebtIn ? "mf-amt--in" : "mf-amt--out") num">@signed</span></td>
+                    </tr>
+                }
+            </table>
+        </section>
+    </div>
+</div>

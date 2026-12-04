@@ -147,7 +147,14 @@
 @if (Model.HasAccounts)
 {
 
-<partial name="_ThisCycle" model="Model.Cycle" />
+@if (Model.Month != null)
+{
+    <partial name="_HomeToday" model="Model" />
+}
+else
+{
+    <partial name="_ThisCycle" model="Model.Cycle" />
+}
 
 <h2 class="visually-hidden">Key figures</h2>
 <div class="stat-grid" data-count="4">

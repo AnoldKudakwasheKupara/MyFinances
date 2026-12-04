@@ -1,6 +1,6 @@
 # MyFinances: Improvement Plan
 
-Status: Phase 1 built (shipped on master as "App 2.0" and "App 2.1"); Phase 2 built on the mobile-app branch; everything else is still a proposal. Last updated 4 December 2026. The look and navigation work is tracked in [`UX-IMPROVEMENT-PLAN.md`](UX-IMPROVEMENT-PLAN.md).
+Status: Phase 1 built (shipped on master as "App 2.0" and "App 2.1"); Phase 2 built (shipped on master as "App 2.2", also on the mobile-app branch); everything else is still a proposal. Last updated 4 December 2026. The look and navigation work is tracked in [`UX-IMPROVEMENT-PLAN.md`](UX-IMPROVEMENT-PLAN.md).
 
 ### Build progress
 

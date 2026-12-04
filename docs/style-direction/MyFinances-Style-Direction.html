@@ -2047,12 +2047,17 @@ main.doc{min-width:0}
   </div>
   <div class="panel" style="margin-top:16px"><h3>Components</h3>
     <table class="spec"><tr><th>Component</th><th>Web</th><th>MAUI</th><th>Props</th><th>States</th></tr>
-      <tr><td>Button</td><td><code class="k">.mf-btn--primary</code> and others</td><td><code class="k">MfButtonPrimary</code>, Soft, Danger, Add</td><td>text, icon, style, loading</td><td>default, hover, pressed, focus, disabled, loading</td></tr>
+      <tr><td>Button</td><td><code class="k">.mf-btn--primary</code> and others; <code class="k">.mf-btn--sm</code> for the small size</td><td><code class="k">MfButtonPrimary</code>, Soft, Danger, Add</td><td>text, icon, style, loading</td><td>default, hover, pressed, focus, disabled, loading</td></tr>
       <tr><td>Field and PasswordField</td><td><code class="k">.mf-field</code>, <code class="k">.mf-eye</code></td><td><code class="k">MfField</code> with Entry</td><td>label, value, helper, error, secure</td><td>default, focus, filled, error, disabled, shown</td></tr>
       <tr><td>AmountInput</td><td>field with big figure</td><td>Entry with number pad</td><td>value, currency, quick adders</td><td>empty, typing, error</td></tr>
       <tr><td>Chip and ChipRow</td><td><code class="k">.mf-chip</code>, <code class="k">.mf-chip--add</code>, <code class="k">.mf-chips</code></td><td>Border with Label</td><td>text, selected, add</td><td>default, selected, pressed</td></tr>
       <tr><td>SelectorPill, Segmented</td><td>seg</td><td>custom</td><td>options, selected</td><td>default, selected, focus</td></tr>
       <tr><td>Card, HeroCard</td><td><code class="k">.mf-card</code></td><td><code class="k">MfCard</code>, <code class="k">MfHeroCard</code></td><td>content</td><td>resting, pressed</td></tr>
+      <tr><td>HeroCard</td><td><code class="k">.mf-hero</code> (<code class="k">__label</code>, <code class="k">__figure</code>, <code class="k">__meta</code>)</td><td><code class="k">MfHeroCard</code></td><td>label, figure, currency, meta, badge</td><td>resting</td></tr>
+      <tr><td>KpiCard</td><td><code class="k">.mf-card</code> with <code class="k">.mf-card__title</code>, <code class="k">.mf-kpi</code>, <code class="k">.mf-kpi__sub</code></td><td><code class="k">MfCard</code></td><td>title, figure, sub line</td><td>resting</td></tr>
+      <tr><td>AttentionRow</td><td><code class="k">.mf-attn</code>, <code class="k">.mf-attn__dot--over</code>, <code class="k">--stretch</code></td><td>custom view</td><td>icon, sentence, tone</td><td>over, stretch</td></tr>
+      <tr><td>RecentList</td><td><code class="k">.mf-recent</code>, <code class="k">.mf-recent__title</code></td><td>list item</td><td>title, sub line, signed amount</td><td>resting</td></tr>
+      <tr><td>SummaryGrid</td><td><code class="k">.mf-grid-3</code>, <code class="k">.mf-grid-2</code>, <code class="k">.mf-stack</code></td><td>Grid</td><td>cards</td><td>stacks under 900 px</td></tr>
       <tr><td>PlanLine</td><td><code class="k">.mf-plan</code></td><td>custom view</td><td>name, spent, planned, ceiling, status, hint</td><td>on track, stretch, over, paused</td></tr>
       <tr><td>StatusBadge</td><td><code class="k">.mf-badge--*</code></td><td><code class="k">MfBadge*</code></td><td>word, kind</td><td>ok, stretch, over, save, info</td></tr>
       <tr><td>LedgerLine</td><td>table row</td><td>list item</td><td>icon, title, subtitle, amount, status</td><td>resting, selected, swiped, waiting</td></tr>

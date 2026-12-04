@@ -148,7 +148,8 @@ namespace MyFinances.Services
                 .ToList();
 
             model.Habits = await _habits.ThisMonthAsync(today);
-            model.Cycle = await _plans.SummaryAsync(today);
+            model.Month = await _plans.CurrentMonthAsync(today);
+            model.Cycle = model.Month == null ? null : PlanService.Summarise(model.Month);
 
             var expenses = flows.Of(TransactionType.Expense).ToList();
             var elapsed = Math.Max(1, (today < range.End ? today : range.End).DayNumber - range.Start.DayNumber + 1);

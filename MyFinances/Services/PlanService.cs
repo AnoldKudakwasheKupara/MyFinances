@@ -496,16 +496,24 @@ namespace MyFinances.Services
         /// <summary>Left to spend and the verdict for the dashboard; null with no plan running.</summary>
         public async Task<PlanCycleSummary?> SummaryAsync(DateOnly today)
         {
+            var month = await CurrentMonthAsync(today);
+
+            return month == null ? null : Summarise(month);
+        }
+
+        /// <summary>The month view for the cycle running today; null with no plan running. Home draws its cards from it.</summary>
+        public async Task<PlanMonthResponse?> CurrentMonthAsync(DateOnly today)
+        {
             if (!await _context.Plans.AnyAsync())
                 return null;
 
             var month = await MonthAsync(today, today);
 
-            if (!month.HasPlan)
-                return null;
-
-            return new PlanCycleSummary(month.CycleStart, month.CycleEnd, month.DaysLeft, month.Currency, month.LeftToSpend, month.Verdict, month.Reasons.FirstOrDefault());
+            return month.HasPlan ? month : null;
         }
+
+        public static PlanCycleSummary Summarise(PlanMonthResponse month) =>
+            new(month.CycleStart, month.CycleEnd, month.DaysLeft, month.Currency, month.LeftToSpend, month.Verdict, month.Reasons.FirstOrDefault());
 
         /// <summary>Every cycle that overlaps a range, oldest first, for the plan-vs-actual report.</summary>
         public async Task<List<PlanMonthResponse>> CyclesAsync(DateRange range, DateOnly today, int max = 36)
