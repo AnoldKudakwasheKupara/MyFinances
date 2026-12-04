@@ -28,11 +28,13 @@ namespace MyFinances.Controllers.Api
 
         private readonly ApplicationDbContext _context;
         private readonly NetWorthService _netWorth;
+        private readonly ProjectService _projects;
 
-        public HoldingsApiController(ApplicationDbContext context, NetWorthService netWorth)
+        public HoldingsApiController(ApplicationDbContext context, NetWorthService netWorth, ProjectService projects)
         {
             _context = context;
             _netWorth = netWorth;
+            _projects = projects;
         }
 
         /// <summary>The statement at the top of the website's page: today, in the reporting currency.</summary>
@@ -52,7 +54,24 @@ namespace MyFinances.Controllers.Api
                 groups, s.Unconverted.Select(Line).ToList());
         }
 
-        /// <summary>Open ones first, then by kind and name, each with its latest value.</summary>
+        /// <summary>
+        /// Net worth at the end of each of the last few months (12 unless
+        /// asked), oldest first, each with what had no rate on its day.
+        /// </summary>
+        [HttpGet("net-worth/trend")]
+        public async Task<NetWorthTrendResponse> Trend([FromQuery] int months = 12)
+        {
+            var ends = await _netWorth.MonthEndsAsync(months);
+            var currency = ends.Count > 0 ? ends[^1].Statement.Currency : default;
+
+            return new NetWorthTrendResponse(currency, ends
+                .Select(e => new NetWorthMonthResponse(
+                    e.Month, e.Statement.AsOf, e.Statement.Assets, e.Statement.Liabilities, e.Statement.NetWorth,
+                    e.Statement.Unconverted.Select(Line).ToList()))
+                .ToList());
+        }
+
+        /// <summary>Open ones first, then by kind and name, each with its latest value and, for an asset, its cost and gain or loss.</summary>
         [HttpGet]
         public async Task<List<HoldingResponse>> List()
         {
@@ -63,7 +82,9 @@ namespace MyFinances.Controllers.Api
                 .ThenBy(h => h.Name)
                 .ToListAsync();
 
-            return holdings.Select(Map).ToList();
+            var costs = await _projects.CostsAsync();
+
+            return holdings.Select(h => Map(h, costs.GetValueOrDefault(h.Id))).ToList();
         }
 
         [HttpGet("{id:int}")]
@@ -73,7 +94,12 @@ namespace MyFinances.Controllers.Api
                 .Include(h => h.Valuations)
                 .FirstOrDefaultAsync(h => h.Id == id);
 
-            return holding == null ? NotFound() : Detail(holding);
+            if (holding == null)
+                return NotFound();
+
+            var costs = await _projects.CostsAsync();
+
+            return Detail(holding, costs.GetValueOrDefault(id), await _projects.ForHoldingAsync(id));
         }
 
         /// <summary>A new asset or liability with its first valuation.</summary>
@@ -91,7 +117,7 @@ namespace MyFinances.Controllers.Api
             var holding = new Holding();
             Copy(form, holding);
             holding.IsClosed = false;
-            holding.AmountPutIn = request.AmountPutIn is > 0 ? Money.Round(request.AmountPutIn.Value) : null;
+            holding.AmountPutIn = request.Kind == HoldingKind.Asset && request.AmountPutIn is > 0 ? Money.Round(request.AmountPutIn.Value) : null;
             holding.Valuations.Add(new HoldingValuation { Date = form.ValuedOn, Value = Money.Round(form.Value!.Value), Notes = "First valuation" });
 
             _context.Holdings.Add(holding);
@@ -121,6 +147,10 @@ namespace MyFinances.Controllers.Api
             // Empty keeps the amount put in (older apps send none); 0 takes it away.
             if (request.AmountPutIn != null)
                 holding.AmountPutIn = request.AmountPutIn > 0 ? Money.Round(request.AmountPutIn.Value) : null;
+
+            // A liability has nothing put in.
+            if (holding.Kind != HoldingKind.Asset)
+                holding.AmountPutIn = null;
 
             await _context.SaveChangesAsync();
 
@@ -240,16 +270,17 @@ namespace MyFinances.Controllers.Api
         private static List<HoldingValuation> Newest(Holding h) =>
             h.Valuations.OrderByDescending(v => v.Date).ThenByDescending(v => v.Id).ToList();
 
-        private static HoldingResponse Map(Holding h)
+        private static HoldingResponse Map(Holding h, HoldingCost? cost)
         {
             var latest = Newest(h).FirstOrDefault();
 
             return new HoldingResponse(
                 h.Id, h.Kind, h.Name, h.Category, h.Currency, h.AcquiredOn, h.Notes, h.IsClosed,
-                latest?.Value, latest?.Date, h.AmountPutIn);
+                latest?.Value, latest?.Date, h.AmountPutIn,
+                ProjectService.Gain(h, cost, latest?.Value));
         }
 
-        private static HoldingDetailResponse Detail(Holding h)
+        private static HoldingDetailResponse Detail(Holding h, HoldingCost? cost, List<ProjectResponse> projects)
         {
             var valuations = Newest(h);
             var latest = valuations.FirstOrDefault();
@@ -265,11 +296,12 @@ namespace MyFinances.Controllers.Api
             }
 
             return new HoldingDetailResponse(
-                Map(h),
+                Map(h, cost),
                 valuations.Select(v => new ValuationResponse(v.Id, v.Date, v.Value, v.Notes)).ToList(),
                 first?.Date,
                 change,
-                percent);
+                percent,
+                projects);
         }
 
         /// <summary>"/Accounts/Details/5" from the statement as ("account", 5).</summary>

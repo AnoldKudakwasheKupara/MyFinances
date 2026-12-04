@@ -67,6 +67,14 @@ namespace MyFinances.Entities
         public HouseholdMember? Spender { get; set; }
 
         /// <summary>
+        /// The project this belongs to: spending, or a business project's
+        /// sales. Never a transfer. Empty: none.
+        /// </summary>
+        public int? ProjectId { get; set; }
+
+        public Project? Project { get; set; }
+
+        /// <summary>
         /// For an expense to someone with a standing arrangement: true when
         /// the person marked it as a request outside the usual arrangement,
         /// so all of it counts outside. Empty or false: worked out from the

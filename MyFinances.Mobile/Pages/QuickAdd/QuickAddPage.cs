@@ -95,6 +95,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private readonly VerticalStackLayout _spenderSection = new() { Spacing = 8 };
 	private readonly HorizontalStackLayout _spenderRow = new() { Spacing = 8 };
 
+	private readonly VerticalStackLayout _projectSection = new() { Spacing = 8, IsVisible = false };
+	private readonly HorizontalStackLayout _projectRow = new() { Spacing = 8 };
+
 	private readonly VerticalStackLayout _categorySection = new() { Spacing = 8 };
 	private readonly Grid _categoryGrid = new() { ColumnSpacing = 8, RowSpacing = 8 };
 	private readonly Label _noCategories = new() { Style = Parts.Style("Muted"), IsVisible = false };
@@ -141,6 +144,12 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 	/// <summary>Set once someone is picked or cleared, so the account holder is not put back.</summary>
 	private bool _spenderChosen;
+
+	/// <summary>Active projects, for the optional chip row.</summary>
+	private List<ProjectResponse> _projects = [];
+
+	/// <summary>The project picked: spending, or a business project's sales. Null is none.</summary>
+	private ProjectResponse? _project;
 	private TransactionType _kind = TransactionType.Expense;
 	private int? _accountId;
 	private int? _toAccountId;
@@ -266,6 +275,11 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		_spenderSection.Children.Add(Caption("Spent by"));
 		_spenderSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _spenderRow });
+
+		// ----- Project: optional, active projects only -----
+
+		_projectSection.Children.Add(Caption("Project (optional)"));
+		_projectSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _projectRow });
 
 		// ----- Category, or where a transfer goes -----
 
@@ -413,6 +427,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_body.Children.Add(accountSection);
 		_body.Children.Add(_payerSection);
 		_body.Children.Add(_spenderSection);
+		_body.Children.Add(_projectSection);
 		_body.Children.Add(_categorySection);
 		_body.Children.Add(_toSection);
 		_body.Children.Add(_lendSection);
@@ -547,6 +562,18 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		{
 			_members = members;
 			ShowSpenders();
+		}
+
+		if (await _data.CachedAsync<List<ProjectResponse>>(ProjectsRoutes.ActiveKey) is { } cachedProjects)
+		{
+			_projects = cachedProjects;
+			ShowProjects();
+		}
+
+		if ((await _data.LoadAsync(ProjectsRoutes.ActiveKey, () => _api.GetAsync<List<ProjectResponse>>("projects?active=true"))).Value is { } projects)
+		{
+			_projects = projects;
+			ShowProjects();
 		}
 	}
 
@@ -704,6 +731,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		ShowAccounts();
 		ShowPayers();
 		ShowSpenders();
+		ShowProjects();
 		ShowCategories();
 		ShowRepeat();
 		ShowLend();
@@ -910,6 +938,35 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		}
 
 		_spenderRow.Children.Add(Chip("New…", false, () => _ = NewSpenderAsync(), Icons.Plus, description: "Add someone to the household"));
+	}
+
+	/// <summary>
+	/// Active projects as chips: any for spending, business ones for money
+	/// coming in (their sales). Tap the chosen one again to leave it out.
+	/// Hidden when none fit, and for transfers, which never take one.
+	/// </summary>
+	private void ShowProjects()
+	{
+		_projectRow.Children.Clear();
+
+		var fits = _projects.Where(p => Projects.Takes(p.Kind, _kind)).ToList();
+
+		if (_project != null && !fits.Any(p => p.Id == _project.Id))
+			_project = null;
+
+		_projectSection.IsVisible = fits.Count > 0;
+
+		foreach (var p in fits)
+		{
+			var chosen = _project?.Id == p.Id;
+			var it = p;
+
+			_projectRow.Children.Add(Chip(p.Name, chosen, () =>
+			{
+				_project = chosen ? null : it;
+				ShowProjects();
+			}, description: chosen ? $"Project {p.Name}, chosen. Tap to leave it out." : $"Project {p.Name}"));
+		}
 	}
 
 	private async Task NewSpenderAsync()
@@ -1208,6 +1265,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		// An expense repeats its spender (or its "not recorded"); anything else leaves the default.
 		_spender = last.Type == TransactionType.Expense ? last.Spender : null;
 		_spenderChosen = last.Type == TransactionType.Expense;
+		// The same project, while it is still active.
+		_project = _projects.FirstOrDefault(p => p.Id == last.ProjectId);
 		_allCategories = false;
 
 		if (_categoryId != null && !Choosable().Any(c => c.Id == _categoryId))
@@ -1284,6 +1343,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		// Empty says "not recorded", so the form does not pick the account holder again.
 		if (_kind == TransactionType.Expense)
 			query["spender"] = _spender ?? string.Empty;
+
+		if (_kind != TransactionType.Transfer && _project != null)
+			query["projectId"] = _project.Id;
 
 		query["date"] = _date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -1486,7 +1548,10 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			CategoryId = category?.Id,
 			Counterparty = _kind == TransactionType.Transfer ? null : _payer,
 			Spender = _kind == TransactionType.Expense ? _spender : null,
-			OutsideArrangement = _outsideSection.IsVisible ? _outside.IsToggled : null
+			OutsideArrangement = _outsideSection.IsVisible ? _outside.IsToggled : null,
+			// The name goes too, in case the project's id changed while this waited offline.
+			ProjectId = _projectSection.IsVisible ? _project?.Id : null,
+			Project = _projectSection.IsVisible ? _project?.Name : null
 		};
 	}
 
@@ -1576,7 +1641,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 				request.ToAmount,
 				string.IsNullOrWhiteSpace(_description.Text) ? null : request.Description,
 				request.Counterparty,
-				request.Spender));
+				request.Spender,
+				request.ProjectId));
 
 			// The entry went in; only its receipt was turned down.
 			if (refused.Count > 0)

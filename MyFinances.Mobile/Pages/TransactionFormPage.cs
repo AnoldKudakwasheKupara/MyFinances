@@ -43,6 +43,13 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 	private readonly Picker _spender = new() { Title = "Who spent it" };
 	private readonly VerticalStackLayout _spenderField;
 	private List<MemberResponse> _members = [];
+	private readonly Picker _project = new() { Title = "Project" };
+	private readonly VerticalStackLayout _projectField;
+	private List<ProjectResponse> _projects = [];
+	private List<(int Id, string Name)> _projectChoices = [];
+
+	/// <summary>The project the entry has (id and name), kept even when the list is not to hand.</summary>
+	private (int Id, string Name)? _projectKeep;
 	private readonly Editor _notes = new() { Placeholder = "Optional", AutoSize = EditorAutoSizeOption.TextChanges, MinimumHeightRequest = 70 };
 
 	private readonly Label _amountError = Parts.ErrorLabel();
@@ -172,6 +179,12 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			}
 		};
 		_spenderField = Parts.Field("Spent by", _spender, "Who in the household spent it. Manage the list under More, Household.");
+		_projectField = Parts.Field("Project (optional)", _project, "Spending can go to any project; money coming in only to a business one, as its sales.");
+		_project.SelectedIndexChanged += (_, _) =>
+		{
+			if (_project.SelectedIndex >= 0)
+				_projectKeep = _project.SelectedIndex == 0 ? null : _projectChoices[_project.SelectedIndex - 1];
+		};
 		_toAccountField = Parts.Field("To account", _toAccount, error: _toAccountError);
 		_receivedField = Parts.Field("Amount received", _received,
 			"The two accounts are in different currencies: enter what arrived.", _receivedError);
@@ -214,6 +227,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 								_categoryField,
 								_payerField,
 								_spenderField,
+								_projectField,
 								_toAccountField,
 								_receivedField,
 								Parts.Field("Notes", _notes),
@@ -331,6 +345,12 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 
 			if (_query.TryGetValue("date", out var date) && DateOnly.TryParse(date?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d))
 				_date.Date = d.ToDateTime(TimeOnly.MinValue);
+
+			// The project quick add had picked.
+			_projectKeep = Number("projectId") is { } projectId && _projects.FirstOrDefault(p => p.Id == projectId) is { } picked
+				? (picked.Id, picked.Name)
+				: null;
+			FillProjects();
 		}
 	}
 
@@ -342,6 +362,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_categories = (await _data.LoadAsync("categories", _api.CategoriesAsync)).Value ?? _categories;
 		_payers = (await _data.LoadAsync(PayerParts.CacheKey, () => _api.GetAsync<List<CounterpartyResponse>>("counterparties"))).Value ?? _payers;
 		_members = (await _data.LoadAsync(HouseholdParts.CacheKey, () => _api.GetAsync<List<MemberResponse>>("members"))).Value ?? _members;
+		_projects = (await _data.LoadAsync(ProjectsRoutes.ListKey, () => _api.GetAsync<List<ProjectResponse>>("projects"))).Value ?? _projects;
 
 		if (_accounts.Count == 0)
 		{
@@ -402,6 +423,8 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			CategoryId = t.CategoryId,
 			Counterparty = t.CounterpartyName,
 			Spender = t.SpenderName,
+			ProjectId = t.ProjectId,
+			Project = t.ProjectName,
 			Notes = t.Notes
 		});
 	}
@@ -441,6 +464,10 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_payer.Text = r.Counterparty ?? _payers.FirstOrDefault(p => p.Id == r.CounterpartyId)?.Name;
 		_received.Text = r.ToAmount == null ? null : Parts.AmountText(r.ToAmount.Value);
 		FillSpenders(r.Spender ?? _members.FirstOrDefault(m => m.Id == r.SpenderId)?.Name);
+		_projectKeep = r.ProjectId is { } projectId and > 0
+			? (projectId, r.Project ?? _projects.FirstOrDefault(p => p.Id == projectId)?.Name ?? "This entry's project")
+			: null;
+		FillProjects();
 
 		FillAccounts(r.AccountId, r.ToAccountId);
 		FillCategories(r.CategoryId);
@@ -523,6 +550,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_spenderField.IsVisible = kind == TransactionType.Expense;
 		_toAccountField.IsVisible = kind == TransactionType.Transfer;
 
+		FillProjects();
 		FillCategories(keep);
 		AccountChanged();
 	}
@@ -617,8 +645,51 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			CategoryId = _kind == TransactionType.Transfer ? null : categoryId,
 			Counterparty = _kind == TransactionType.Transfer || Counterparties.Clean(_payer.Text).Length == 0 ? null : Counterparties.Clean(_payer.Text),
 			Spender = _kind == TransactionType.Expense && _spender.SelectedIndex > 0 ? _spender.Items[_spender.SelectedIndex] : null,
+			// None picked says so (0); a hidden picker leaves it as it was.
+			ProjectId = !_projectField.IsVisible ? null : _projectKeep?.Id ?? 0,
+			Project = _projectField.IsVisible ? _projectKeep?.Name : null,
 			Notes = string.IsNullOrWhiteSpace(_notes.Text) ? null : _notes.Text.Trim()
 		};
+	}
+
+	/// <summary>
+	/// "None", then the projects that fit the kind of entry (any for
+	/// spending, business ones for money coming in) and are not done,
+	/// and the one the entry already has. Hidden for transfers and when
+	/// there is nothing to pick.
+	/// </summary>
+	private void FillProjects()
+	{
+		if (_kind == TransactionType.Transfer)
+		{
+			_projectField.IsVisible = false;
+			return;
+		}
+
+		var keep = _projectKeep;
+		var known = _projects.FirstOrDefault(p => p.Id == keep?.Id);
+
+		// A personal project does not take money in.
+		if (known != null && !Projects.Takes(known.Kind, _kind))
+			keep = null;
+
+		_projectChoices = _projects
+			.Where(p => Projects.Takes(p.Kind, _kind) && (p.Status != ProjectStatus.Done || p.Id == keep?.Id))
+			.Select(p => (p.Id, p.Name))
+			.ToList();
+
+		if (keep is { } k && !_projectChoices.Any(c => c.Id == k.Id))
+			_projectChoices.Add(k);
+
+		_project.Items.Clear();
+		_project.Items.Add("None");
+
+		foreach (var (_, name) in _projectChoices)
+			_project.Items.Add(name);
+
+		_projectKeep = keep;
+		_project.SelectedIndex = keep is { } chosen ? _projectChoices.FindIndex(c => c.Id == chosen.Id) + 1 : 0;
+		_projectField.IsVisible = _projectChoices.Count > 0;
 	}
 
 	/// <summary>

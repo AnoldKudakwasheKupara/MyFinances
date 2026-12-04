@@ -49,6 +49,10 @@ namespace MyFinances.ViewModels
         [StringLength(100)]
         public string? SpenderName { get; set; }
 
+        /// <summary>The project it belongs to: spending, or a business project's sales. Empty: none.</summary>
+        [Display(Name = "Project")]
+        public int? ProjectId { get; set; }
+
         /// <summary>For an expense to someone with a standing arrangement: a request outside it.</summary>
         [Display(Name = "Outside the usual arrangement")]
         public bool OutsideArrangement { get; set; }
@@ -105,6 +109,9 @@ namespace MyFinances.ViewModels
         /// <summary>The household, account holder first, for "Spent by".</summary>
         public List<MyFinances.Contracts.MemberResponse> Members { get; set; } = new();
 
+        /// <summary>Projects not done yet, and the entry's own, for the project picker.</summary>
+        public List<Project> Projects { get; set; } = new();
+
         /// <summary>Payees with a standing arrangement, by name in capitals: what is left inside it this period, for the "outside" tap.</summary>
         public Dictionary<string, ArrangementHint> Arrangements { get; set; } = new();
 
@@ -128,6 +135,8 @@ namespace MyFinances.ViewModels
             SpenderId = Type == TransactionType.Expense && string.IsNullOrWhiteSpace(SpenderName) ? SpenderId : null,
             Spender = Type == TransactionType.Expense ? SpenderName : null,
             OutsideArrangement = Type == TransactionType.Expense ? OutsideArrangement : null,
+            // The form always says: none picked takes it off its project.
+            ProjectId = Type is TransactionType.Income or TransactionType.Expense ? ProjectId ?? 0 : null,
             Notes = Notes
         };
     }
@@ -154,6 +163,9 @@ namespace MyFinances.ViewModels
         public int Unconverted { get; init; }
 
         public bool HasAccounts { get; init; }
+
+        /// <summary>For the project filter.</summary>
+        public List<Project> Projects { get; init; } = new();
 
         /// <summary>Set when the list shows one payer or payee's entries only.</summary>
         public string? CounterpartyName { get; init; }

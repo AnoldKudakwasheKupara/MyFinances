@@ -89,6 +89,19 @@
                     </select>
                 </div>
             }
+            @if (Model.Projects.Any() || f.ProjectId != null)
+            {
+                <div>
+                    <label class="form-label" for="projectId">Project</label>
+                    <select class="form-select" id="projectId" name="projectId">
+                        <option value="">Any</option>
+                        @foreach (var p in Model.Projects)
+                        {
+                            <option value="@p.Id" selected="@(p.Id == f.ProjectId)">@p.Name</option>
+                        }
+                    </select>
+                </div>
+            }
             @if (f.CounterpartyId != null)
             {
                 <input type="hidden" name="counterpartyId" value="@f.CounterpartyId" />

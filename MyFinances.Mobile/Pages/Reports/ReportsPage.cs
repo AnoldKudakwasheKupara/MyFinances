@@ -170,6 +170,8 @@ public static class ReportIcons
 		"savings-goals" => Icons.PiggyBank,
 		"debt-summary" => Icons.Debts,
 		"people" => Icons.Handshake,
+		"projects" => ProjectsRoutes.Hammer,
+		"investments" => HoldingsParts.ChartLine,
 		"net-worth" => Icons.TrendUp,
 		_ => Icons.Reports
 	};

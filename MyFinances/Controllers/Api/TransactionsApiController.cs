@@ -44,6 +44,7 @@ namespace MyFinances.Controllers.Api
                 CategoryId = query.CategoryId,
                 CounterpartyId = query.CounterpartyId,
                 SpenderId = query.SpenderId,
+                ProjectId = query.ProjectId,
                 Type = query.Type,
                 Sort = query.Sort,
                 Asc = query.Asc,
@@ -163,6 +164,7 @@ namespace MyFinances.Controllers.Api
                 .Include(t => t.Category)
                 .Include(t => t.Party)
                 .Include(t => t.Spender)
+                .Include(t => t.Project)
                 .FirstOrDefaultAsync(t => t.Id == id);
 
         /// <summary>The website's form, so the same field rules are checked.</summary>
@@ -194,6 +196,8 @@ namespace MyFinances.Controllers.Api
             SpenderId = r.Type == TransactionType.Expense ? r.SpenderId : null,
             Spender = r.Type == TransactionType.Expense ? r.Spender : null,
             OutsideArrangement = r.Type == TransactionType.Expense ? r.OutsideArrangement : null,
+            ProjectId = r.Type == TransactionType.Transfer ? null : r.ProjectId,
+            Project = r.Type == TransactionType.Transfer ? null : r.Project,
             Notes = r.Notes
         };
 
@@ -210,6 +214,7 @@ namespace MyFinances.Controllers.Api
             CategoryId = t.CategoryId,
             CounterpartyId = t.CounterpartyId,
             SpenderId = t.SpenderId,
+            ProjectId = t.ProjectId,
             Notes = t.Notes
         };
 

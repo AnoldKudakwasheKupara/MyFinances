@@ -12,6 +12,7 @@ namespace MyFinances.Controllers.Api
             t.ReportingCurrency, t.ReportingAmount, t.IsLinked,
             t.CounterpartyId, t.Party?.Name,
             t.SpenderId, t.Spender?.Name,
-            t.OutsideArrangement);
+            t.OutsideArrangement,
+            t.ProjectId, t.Project?.Name);
     }
 }

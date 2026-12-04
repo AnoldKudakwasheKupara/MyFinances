@@ -32,6 +32,8 @@ namespace MyFinances.Services.Reporting
             new("savings-goals", "Savings goals", "piggy-bank", "Progress on every goal and what was put aside in the period."),
             new("debt-summary", "Debt summary", "cash-coin", "What is owed each way, repaid, and paid in interest."),
             new("people", "People", "person", "Who owes whom on a day, per person and currency, from your debts and loans.", UsesRange: false),
+            new("projects", "Projects", "tools", "Spent on each project month by month against its budget, with a business project's sales."),
+            new("investments", "Investments", "bar-chart-line", "Money put into each asset over time, from the amount put in and its projects, against what it is worth."),
             new("net-worth", "Net worth", "graph-up-arrow", "Everything you own less everything you owe, and how it has moved.", UsesRange: false)
         ];
 
@@ -48,6 +50,7 @@ namespace MyFinances.Services.Reporting
         private readonly PlanService _plans;
         private readonly ArrangementService _arrangements;
         private readonly PeopleService _people;
+        private readonly ProjectService _projects;
 
         public ReportService(
             ApplicationDbContext context,
@@ -62,9 +65,11 @@ namespace MyFinances.Services.Reporting
             HabitService habits,
             PlanService plans,
             ArrangementService arrangements,
-            PeopleService people)
+            PeopleService people,
+            ProjectService projects)
         {
             _people = people;
+            _projects = projects;
             _plans = plans;
             _arrangements = arrangements;
             _habits = habits;
@@ -150,6 +155,8 @@ namespace MyFinances.Services.Reporting
                 case "savings-goals": await GoalsAsync(report); break;
                 case "debt-summary": await DebtsAsync(report); break;
                 case "people": await PeopleAsync(report); break;
+                case "projects": await ProjectsAsync(report); break;
+                case "investments": await InvestmentsAsync(report); break;
                 case "net-worth": await NetWorthAsync(report); break;
             }
 
@@ -914,6 +921,188 @@ namespace MyFinances.Services.Reporting
                 report.Notes.Add("Nobody owed you, and you owed nobody, on this day.");
 
             report.Notes.Add("Each debt counts from its start date, less principal repaid by this day. Debts written off are left out. Each currency is totalled on its own.");
+        }
+
+        /// <summary>
+        /// Each project month by month: spending tagged to it in the month,
+        /// a business project's sales, everything spent to the end of the
+        /// month, and the budget left. Straight from the ledger, in each
+        /// project's own currency, so a project's months add up to its
+        /// tagged spending. Months with nothing tagged are left out.
+        /// </summary>
+        private async Task ProjectsAsync(Report report)
+        {
+            var projects = await _context.Projects.AsNoTracking().OrderBy(p => p.Name).ToListAsync();
+            var entries = await _context.Transactions.AsNoTracking()
+                .Where(t => t.ProjectId != null && t.Date <= report.Range.End
+                    && (t.Type == TransactionType.Expense || t.Type == TransactionType.Income))
+                .ToListAsync();
+            var rates = await _currency.LoadAsync();
+
+            report.Columns.AddRange([new("Project"), new("Month"), new("Spent", true), new("Sales in", true), new("Spent to date", true), new("Budget", true), new("Left", true)]);
+
+            var spentIn = new Dictionary<Currency, decimal>();
+            var salesIn = new Dictionary<Currency, decimal>();
+
+            foreach (var p in projects)
+            {
+                var c = p.Currency;
+                var unconverted = 0;
+                var mine = new List<(Transaction Entry, decimal Amount)>();
+
+                foreach (var t in entries.Where(e => e.ProjectId == p.Id))
+                {
+                    if (ProjectService.In(t, c, rates) is { } amount)
+                        mine.Add((t, amount));
+                    else if (t.Date >= report.Range.Start)
+                        unconverted++;
+                }
+
+                var toDate = mine.Where(x => x.Entry.Type == TransactionType.Expense && x.Entry.Date < report.Range.Start).Sum(x => x.Amount);
+
+                foreach (var month in mine.Where(x => x.Entry.Date >= report.Range.Start).GroupBy(x => Periods.MonthStart(x.Entry.Date)).OrderBy(g => g.Key))
+                {
+                    var spent = month.Where(x => x.Entry.Type == TransactionType.Expense).Sum(x => x.Amount);
+                    var sales = month.Where(x => x.Entry.Type == TransactionType.Income).Sum(x => x.Amount);
+                    toDate += spent;
+
+                    spentIn[c] = spentIn.GetValueOrDefault(c) + spent;
+
+                    if (p.IsBusiness)
+                        salesIn[c] = salesIn.GetValueOrDefault(c) + sales;
+
+                    report.Add(
+                        p.Name,
+                        month.Key.ToString("MMM yyyy"),
+                        ReportCell.Money(spent, c),
+                        p.IsBusiness ? ReportCell.Money(sales, c) : "—",
+                        ReportCell.Money(toDate, c),
+                        p.Budget > 0 ? ReportCell.Money(p.Budget, c) : "—",
+                        p.Budget > 0 ? ReportCell.Money(p.Budget - toDate, c) : "—");
+                }
+
+                if (unconverted > 0)
+                    report.Notes.Add($"{p.Name}: {unconverted} entr{(unconverted == 1 ? "y has" : "ies have")} no rate to {c} and {(unconverted == 1 ? "is" : "are")} not counted.");
+            }
+
+            if (spentIn.Count == 1)
+            {
+                var c = spentIn.Keys.Single();
+                report.Totals = ["Total", "", ReportCell.Money(spentIn[c], c), salesIn.Count > 0 ? ReportCell.Money(salesIn.GetValueOrDefault(c), c) : "—", "", "", ""];
+            }
+            else
+            {
+                foreach (var (c, spent) in spentIn.OrderBy(x => x.Key))
+                    report.Notes.Add($"In {c}: spent {Money.Format(spent, c)}{(salesIn.TryGetValue(c, out var sales) ? $", sales in {Money.Format(sales, c)}" : "")}.");
+            }
+
+            if (report.Rows.Count == 0)
+                report.Notes.Add(projects.Count == 0 ? "No projects yet. Add one under Plan, Invest." : "Nothing was tagged to a project in this period.");
+
+            report.Notes.Add("Spent is the spending tagged to each project, in the project's own currency; an entry in another currency counts at its stored conversion or the rate on its date. " +
+                "Sales in is a business project's income. What an owner takes out is a transfer, so it is in neither. Left is the budget less everything spent to the end of that month.");
+        }
+
+        /// <summary>
+        /// Each asset with money put in, month by month: what went in (the
+        /// amount put in, counted from the day it was acquired, and the
+        /// spending of the projects that build it), the total to the end of
+        /// the month, the value then, and the gain or loss. On the last day
+        /// the total equals the asset's cost on the Invest view.
+        /// </summary>
+        private async Task InvestmentsAsync(Report report)
+        {
+            var holdings = await _context.Holdings.AsNoTracking()
+                .Include(h => h.Valuations)
+                .Where(h => h.Kind == HoldingKind.Asset)
+                .OrderBy(h => h.Name)
+                .ToListAsync();
+            var spending = await _context.Transactions.AsNoTracking()
+                .Where(t => t.Type == TransactionType.Expense && t.Project != null && t.Project.HoldingId != null && t.Date <= report.Range.End)
+                .Select(t => new { HoldingId = t.Project!.HoldingId!.Value, Entry = t })
+                .ToListAsync();
+            var rates = await _currency.LoadAsync();
+
+            report.Columns.AddRange([new("Asset"), new("Month"), new("Put in", true), new("From projects", true), new("Invested to date", true), new("Value", true), new("Gain or loss", true)]);
+
+            var months = new List<DateOnly>();
+
+            for (var m = Periods.MonthStart(report.Range.Start); m <= report.Range.End; m = m.AddMonths(1))
+                months.Add(m);
+
+            var chart = new Dictionary<Currency, decimal[]>();
+
+            foreach (var h in holdings)
+            {
+                var c = h.Currency;
+                var since = ProjectService.PutInOn(h.AcquiredOn, h.Valuations.Min(v => (DateOnly?)v.Date), h.CreatedAt);
+                var unconverted = 0;
+                var projects = new List<(DateOnly Date, decimal Amount)>();
+
+                foreach (var t in spending.Where(s => s.HoldingId == h.Id).Select(s => s.Entry))
+                {
+                    if (ProjectService.In(t, c, rates) is { } amount)
+                        projects.Add((t.Date, amount));
+                    else
+                        unconverted++;
+                }
+
+                if (h.AmountPutIn == null && projects.Count == 0)
+                    continue;
+
+                for (var i = 0; i < months.Count; i++)
+                {
+                    var start = months[i] < report.Range.Start ? report.Range.Start : months[i];
+                    var end = months[i].AddMonths(1).AddDays(-1);
+
+                    if (end > report.Range.End)
+                        end = report.Range.End;
+
+                    var putIn = h.AmountPutIn != null && since >= start && since <= end ? h.AmountPutIn.Value : 0;
+                    var fromProjects = projects.Where(x => x.Date >= start && x.Date <= end).Sum(x => x.Amount);
+                    var toDate = (h.AmountPutIn != null && since <= end ? h.AmountPutIn.Value : 0) + projects.Where(x => x.Date <= end).Sum(x => x.Amount);
+                    var value = h.Valuations.Where(v => v.Date <= end).OrderByDescending(v => v.Date).ThenByDescending(v => v.Id).Select(v => (decimal?)v.Value).FirstOrDefault();
+
+                    // Nothing in yet and nothing to value: the asset had not started.
+                    if (toDate == 0 && value == null)
+                        continue;
+
+                    report.Add(
+                        h.Name,
+                        months[i].ToString("MMM yyyy"),
+                        ReportCell.Money(putIn + fromProjects, c),
+                        ReportCell.Money(fromProjects, c),
+                        ReportCell.Money(toDate, c),
+                        value == null ? "—" : ReportCell.Money(value.Value, c),
+                        value == null || toDate == 0 ? "—" : ReportCell.Money(value.Value - toDate, c));
+
+                    if (!chart.TryGetValue(c, out var line))
+                        chart[c] = line = new decimal[months.Count];
+
+                    line[i] += toDate;
+                }
+
+                if (unconverted > 0)
+                    report.Notes.Add($"{h.Name}: {unconverted} project entr{(unconverted == 1 ? "y has" : "ies have")} no rate to {c} and {(unconverted == 1 ? "is" : "are")} left out.");
+            }
+
+            if (chart.Count == 1 && chart.Keys.Single() == report.Currency && report.Rows.Count > 0)
+            {
+                var (c, values) = chart.Single();
+                report.Chart = new ReportChart("line", new
+                {
+                    label = "Invested to date",
+                    labels = months.Select(m => m.ToString("MMM yyyy")).ToList(),
+                    values = values.ToList(),
+                    currency = c.ToString()
+                });
+            }
+
+            if (report.Rows.Count == 0)
+                report.Notes.Add("No asset has an amount put in or a project building it yet.");
+
+            report.Notes.Add("Put in is the amount put in, counted in the month the asset was acquired (or first valued), plus the spending of the projects that build it. " +
+                "Each asset is in its own currency. Value is the latest valuation on or before the month end; gain or loss is the value less what was invested to date.");
         }
 
         private async Task NetWorthAsync(Report report)

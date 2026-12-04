@@ -180,7 +180,9 @@ namespace MyFinances.Contracts
         string? CounterpartyName = null,
         int? SpenderId = null,
         string? SpenderName = null,
-        bool? OutsideArrangement = null)
+        bool? OutsideArrangement = null,
+        int? ProjectId = null,
+        string? ProjectName = null)
     {
         public bool HasReceipt => ReceiptFileName != null;
     }
@@ -238,6 +240,20 @@ namespace MyFinances.Contracts
         /// </summary>
         public bool? OutsideArrangement { get; set; }
 
+        /// <summary>
+        /// The project it belongs to: spending, or a business project's
+        /// sales; never a transfer. Empty leaves an entry as it was (older
+        /// apps send none); 0 takes it off its project.
+        /// </summary>
+        public int? ProjectId { get; set; }
+
+        /// <summary>
+        /// Or by name, when the id is unknown or was removed: the project
+        /// of that name. Projects are made online, so a name that matches
+        /// none leaves the entry without one rather than refusing it.
+        /// </summary>
+        public string? Project { get; set; }
+
         public string? Notes { get; set; }
     }
 
@@ -258,6 +274,9 @@ namespace MyFinances.Contracts
 
         /// <summary>Only expenses this household member spent.</summary>
         public int? SpenderId { get; set; }
+
+        /// <summary>Only entries tagged to this project.</summary>
+        public int? ProjectId { get; set; }
 
         public TransactionType? Type { get; set; }
 

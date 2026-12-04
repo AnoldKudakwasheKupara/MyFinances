@@ -192,6 +192,7 @@ builder.Services.AddScoped<DebtService>();
 builder.Services.AddScoped<PeopleService>();
 builder.Services.AddScoped<BillService>();
 builder.Services.AddScoped<NetWorthService>();
+builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<ReminderService>();
 builder.Services.AddScoped<MyFinances.Services.Reporting.Analytics>();
 builder.Services.AddScoped<DashboardService>();

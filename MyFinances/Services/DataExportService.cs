@@ -49,7 +49,7 @@ namespace MyFinances.Services
             var data = new
             {
                 ExportedAt = DateTime.UtcNow,
-                Format = "MyFinances export, version 7",
+                Format = "MyFinances export, version 8",
                 User = user,
                 Settings = await _context.UserSettings.AsNoTracking().FirstOrDefaultAsync(),
                 Accounts = await _context.Accounts.AsNoTracking().OrderBy(a => a.Id).ToListAsync(),
@@ -68,7 +68,8 @@ namespace MyFinances.Services
                 Drawdowns = await _context.Drawdowns.AsNoTracking().OrderBy(d => d.Id).ToListAsync(),
                 Debts = await _context.Debts.AsNoTracking().Include(d => d.Payments).OrderBy(d => d.Id).ToListAsync(),
                 Bills = await _context.Bills.AsNoTracking().Include(b => b.Payments).OrderBy(b => b.Id).ToListAsync(),
-                AssetsAndLiabilities = await _context.Holdings.AsNoTracking().Include(h => h.Valuations).OrderBy(h => h.Id).ToListAsync()
+                AssetsAndLiabilities = await _context.Holdings.AsNoTracking().Include(h => h.Valuations).OrderBy(h => h.Id).ToListAsync(),
+                Projects = await _context.Projects.AsNoTracking().Include(p => p.Items).OrderBy(p => p.Id).ToListAsync()
             };
 
             using var buffer = new MemoryStream();

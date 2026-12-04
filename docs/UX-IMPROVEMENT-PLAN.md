@@ -245,6 +245,7 @@ the More tab.
 | Budgets (list, detail, form) | Plan, Month (merged into the plan lines) |
 | Goals | Plan, Save |
 | Holdings | Plan, Invest |
+| Projects (list, detail, form) | Plan, Invest (a Projects card on Invest; phone More › Projects) |
 | Debts | People |
 | Bills | Profile menu, and the Home attention list |
 | Accounts | Profile menu |

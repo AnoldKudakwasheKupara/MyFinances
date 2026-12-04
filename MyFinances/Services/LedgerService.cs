@@ -43,6 +43,15 @@ namespace MyFinances.Services
         /// </summary>
         public bool? OutsideArrangement { get; set; }
 
+        /// <summary>
+        /// The project it belongs to (expenses, and a business project's
+        /// income). Empty leaves an entry as it was; 0 takes it off.
+        /// </summary>
+        public int? ProjectId { get; set; }
+
+        /// <summary>Or by name, when the id is unknown: a project of that name, else none.</summary>
+        public string? Project { get; set; }
+
         public string? Notes { get; set; }
 
         /// <summary>Made by the Android app; see <see cref="Transaction.ClientId"/>.</summary>
@@ -345,6 +354,8 @@ namespace MyFinances.Services
                 target.OutsideArrangement = null;
                 target.SpenderId = null;
                 target.Spender = null;
+                target.ProjectId = null;
+                target.Project = null;
 
                 if (to.Currency == account.Currency)
                 {
@@ -452,12 +463,25 @@ namespace MyFinances.Services
                         target.Spender = null;
                         target.SpenderId = null;
                     }
+
+                    // Spending, or a business project's sales; only on entries typed in.
+                    if (allowSystemTypes)
+                    {
+                        target.Project = null;
+                        target.ProjectId = null;
+                    }
+                    else if (await ProjectAsync(target, input) is { } problem)
+                    {
+                        return problem;
+                    }
                 }
                 else
                 {
                     target.CategoryId = input.CategoryId;
                     target.Spender = null;
                     target.SpenderId = null;
+                    target.Project = null;
+                    target.ProjectId = null;
                 }
             }
 
@@ -465,6 +489,71 @@ namespace MyFinances.Services
 
             CurrencyService.Snapshot(target, settings.ReportingCurrency, await _currency.LoadAsync());
 
+            return null;
+        }
+
+        /// <summary>
+        /// Puts an income or expense on its project, keeps the one it had
+        /// when none is named, or takes it off (0). A name is used when the
+        /// id is unknown (an entry the phone kept while a project was
+        /// renamed or removed); a name that matches none leaves it off,
+        /// so an entry made offline is never lost over its tag.
+        /// </summary>
+        private async Task<string?> ProjectAsync(Transaction target, TransactionInput input)
+        {
+            Project? project = null;
+            var name = input.Project?.Trim();
+
+            if (input.ProjectId == 0)
+            {
+                target.Project = null;
+                target.ProjectId = null;
+                return null;
+            }
+
+            if (input.ProjectId != null)
+            {
+                project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == input.ProjectId);
+
+                if (project == null && string.IsNullOrEmpty(name))
+                    return "Pick one of your projects.";
+            }
+
+            if (project == null && !string.IsNullOrEmpty(name))
+            {
+                var key = name.ToLower();
+                project = await _context.Projects.FirstOrDefaultAsync(p => p.Name.ToLower() == key);
+
+                if (project == null)
+                {
+                    target.Project = null;
+                    target.ProjectId = null;
+                    return null;
+                }
+            }
+
+            if (project == null)
+            {
+                // Nothing named: an edit keeps its project, while it still fits the type.
+                if (target.ProjectId is { } kept)
+                {
+                    var kind = await _context.Projects.Where(p => p.Id == kept).Select(p => p.Kind).FirstOrDefaultAsync();
+
+                    if (!Contracts.Projects.Takes(kind ?? ProjectKind.Personal, input.Type))
+                    {
+                        target.Project = null;
+                        target.ProjectId = null;
+                    }
+                }
+
+                return null;
+            }
+
+            if (!Contracts.Projects.Takes(project.Kind ?? ProjectKind.Personal, input.Type))
+                return $"{project.Name} is a personal project, so it only takes spending. Make it a business project to record its sales, or leave the project out.";
+
+            target.Project = project;
+            target.ProjectId = project.Id;
             return null;
         }
 

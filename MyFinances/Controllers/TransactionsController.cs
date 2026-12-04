@@ -71,7 +71,8 @@ namespace MyFinances.Controllers
                 HasAccounts = await _context.Accounts.AnyAsync(),
                 CounterpartyName = filter.CounterpartyId == null ? null
                     : await _context.Counterparties.Where(c => c.Id == filter.CounterpartyId).Select(c => c.Name).FirstOrDefaultAsync(),
-                Members = await _household.ListAsync()
+                Members = await _household.ListAsync(),
+                Projects = await _context.Projects.AsNoTracking().OrderBy(p => p.Status == ProjectStatus.Done).ThenBy(p => p.Name).ToListAsync()
             });
         }
 
@@ -91,6 +92,7 @@ namespace MyFinances.Controllers
                 .Include(t => t.Category)
                 .Include(t => t.Party)
                 .Include(t => t.Spender)
+                .Include(t => t.Project)
                 .FirstOrDefaultAsync(t => t.Id == id);
 
             if (transaction == null)
@@ -258,6 +260,7 @@ namespace MyFinances.Controllers
                 ExpenseCategoryId = t.Type == TransactionType.Expense ? t.CategoryId : null,
                 Counterparty = t.Party?.Name,
                 SpenderId = t.Type == TransactionType.Expense ? t.SpenderId : null,
+                ProjectId = t.ProjectId,
                 OutsideArrangement = t.OutsideArrangement == true,
                 Notes = t.Notes,
                 ExistingReceiptName = t.ReceiptFileName
@@ -395,6 +398,14 @@ namespace MyFinances.Controllers
             form.Members = (await _household.ListAsync())
                 .Where(m => m.IsActive || m.Id == existing?.SpenderId || m.Id == form.SpenderId)
                 .ToList();
+
+            // Projects still going, and the one the entry has.
+            var keepProject = existing?.ProjectId ?? form.ProjectId;
+            form.Projects = await _context.Projects
+                .AsNoTracking()
+                .Where(p => p.Status != ProjectStatus.Done || p.Id == keepProject)
+                .OrderBy(p => p.Name)
+                .ToListAsync();
 
             var settings = await _preferences.GetAsync();
             form.LendCurrency ??= settings.ReportingCurrency;

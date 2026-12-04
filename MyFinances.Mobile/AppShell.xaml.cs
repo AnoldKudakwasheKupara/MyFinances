@@ -80,6 +80,9 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(HoldingsRoutes.HoldingForm, typeof(HoldingFormPage));
 		Routing.RegisterRoute(PeopleRoutes.People, typeof(PeoplePage));
 		Routing.RegisterRoute(PeopleRoutes.Person, typeof(PersonPage));
+		Routing.RegisterRoute(ProjectsRoutes.Projects, typeof(ProjectsPage));
+		Routing.RegisterRoute(ProjectsRoutes.Project, typeof(ProjectPage));
+		Routing.RegisterRoute(ProjectsRoutes.ProjectForm, typeof(ProjectFormPage));
 		Routing.RegisterRoute(PayerRoutes.Payers, typeof(PayersPage));
 		Routing.RegisterRoute(PayerRoutes.Form, typeof(PayerFormPage));
 		Routing.RegisterRoute(HouseholdRoutes.Household, typeof(HouseholdPage));

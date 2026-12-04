@@ -196,6 +196,22 @@
                     <span asp-validation-for="SpenderName" class="text-danger"></span>
                 </div>
 
+                @if (Model.Projects.Any())
+                {
+                    <div class="col-md-6" data-show-for="Expense,Income">
+                        <label asp-for="ProjectId" class="form-label">Project <span class="text-muted fw-normal">(optional)</span></label>
+                        <select asp-for="ProjectId" class="form-select" aria-describedby="project-help">
+                            <option value="">None</option>
+                            @foreach (var p in Model.Projects)
+                            {
+                                <option value="@p.Id" selected="@(p.Id == Model.ProjectId)">@p.Name@(p.Kind == ProjectKind.Business ? " (business)" : "")@(p.Status == ProjectStatus.Done ? " — done" : "")</option>
+                            }
+                        </select>
+                        <div id="project-help" class="form-text">Spending can go to any project; money coming in only to a business one, as its sales.</div>
+                        <span asp-validation-for="ProjectId" class="text-danger"></span>
+                    </div>
+                }
+
                 <div class="col-md-6" data-show-for="Transfer">
                     <label asp-for="ToAccountId" class="form-label"></label>
                     <select asp-for="ToAccountId" class="form-select" data-account-select>

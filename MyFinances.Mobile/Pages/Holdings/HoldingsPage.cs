@@ -27,6 +27,7 @@ public sealed class HoldingsPage : ContentPage
 {
 	public const string Group = "holdings";
 	private const string NetWorthKey = "holdings-net-worth";
+	private const string TrendKey = "holdings-net-worth-trend";
 
 	private static readonly Dictionary<string, string> GroupIcons = new()
 	{
@@ -47,6 +48,8 @@ public sealed class HoldingsPage : ContentPage
 	private readonly VerticalStackLayout _statement = new() { Spacing = 12 };
 	private readonly VerticalStackLayout _pending = new() { Spacing = 10, IsVisible = false };
 	private readonly VerticalStackLayout _holdings = new();
+	private readonly VerticalStackLayout _trend = new();
+	private readonly VerticalStackLayout _projects = new();
 	private readonly Label _count = new() { Style = Parts.Style("Muted"), VerticalOptions = LayoutOptions.Center };
 	private readonly VerticalStackLayout _busy = PlanParts.Placeholder();
 	private readonly Action _onSent;
@@ -101,7 +104,9 @@ public sealed class HoldingsPage : ContentPage
 					Padding = 0,
 					Content = new VerticalStackLayout { Children = { listHead, _holdings } }
 				},
-				HoldingsParts.Pair(addLiability, addAsset)
+				HoldingsParts.Pair(addLiability, addAsset),
+				_trend,
+				_projects
 			}
 		}, ReloadAsync), AddAsync, "Add an asset or liability");
 
@@ -132,6 +137,12 @@ public sealed class HoldingsPage : ContentPage
 
 			if (holdings != null)
 				DrawHoldings(holdings);
+
+			if (await _data.CachedAsync<NetWorthTrendResponse>(TrendKey) is { } trend)
+				DrawTrend(trend);
+
+			if (await _data.CachedAsync<List<ProjectResponse>>(ProjectsRoutes.ListKey) is { } projects)
+				DrawProjects(projects);
 		}
 
 		await LoadAsync();
@@ -164,6 +175,96 @@ public sealed class HoldingsPage : ContentPage
 
 		if (holdings.Value != null)
 			DrawHoldings(holdings.Value);
+
+		var trend = await _data.LoadAsync(TrendKey, () => _api.GetAsync<NetWorthTrendResponse>("holdings/net-worth/trend?months=12"));
+
+		if (trend.Value != null)
+			DrawTrend(trend.Value);
+
+		var projects = await _data.LoadAsync(ProjectsRoutes.ListKey, () => _api.GetAsync<List<ProjectResponse>>("projects"));
+
+		if (projects.Value != null)
+			DrawProjects(projects.Value);
+	}
+
+	/// <summary>Net worth at each month end: a line, then the figures, newest first, with what had no rate.</summary>
+	private void DrawTrend(NetWorthTrendResponse trend)
+	{
+		var format = _session.Me?.DateFormat;
+		var c = trend.Currency;
+		var body = new VerticalStackLayout { Padding = new Thickness(16, 0, 16, 14), Spacing = 8 };
+
+		_trend.Children.Clear();
+
+		if (trend.Months.Count == 0)
+			return;
+
+		body.Children.Add(new GraphicsView
+		{
+			HeightRequest = 170,
+			Drawable = new ReportChart
+			{
+				Chart = new ReportChartResponse("line",
+					trend.Months.Select(m => m.Month.ToString("MMM yy", System.Globalization.CultureInfo.InvariantCulture)).ToList(),
+					[new ReportSeries("Net worth", trend.Months.Select(m => m.NetWorth).ToList())],
+					c)
+			}
+		}.Let(v => SemanticProperties.SetDescription(v, "Net worth at the end of each month; the same figures are listed below.")));
+
+		foreach (var m in trend.Months.Reverse())
+		{
+			var label = Display.Date(m.AsOf, format) + (m.AsOf == HoldingsParts.Today ? " (today)" : "") + (m.Unconverted.Count > 0 ? " *" : "");
+
+			body.Children.Add(new Grid
+			{
+				ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+				Children =
+				{
+					PlanParts.Detail(label),
+					PlanParts.Detail(Amounts.Format(m.NetWorth, c), m.NetWorth < 0 ? Palette.Expense : null).Column(1)
+				}
+			});
+		}
+
+		var gaps = trend.Months.Where(m => m.Unconverted.Count > 0).ToList();
+
+		if (gaps.Count > 0)
+		{
+			body.Children.Add(PlanParts.Muted("* Left out for want of a rate to " + c + ": " + string.Join("; ", gaps.Select(g =>
+				g.Month.ToString("MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) + ": " +
+				string.Join(", ", g.Unconverted.Select(u => $"{u.Name} ({Amounts.Format(u.Original, u.Currency)})")))) + ".", Palette.Warning));
+		}
+
+		body.Children.Add(PlanParts.Muted("Each month uses the balances, debts and latest valuations on its last day, at the rates recorded by then."));
+
+		_trend.Children.Add(HoldingsParts.Panel(HoldingsParts.ChartLine, "Net worth by month", $"In {c}", body));
+	}
+
+	/// <summary>Projects that are not done, each with its meter; all of them a tap away.</summary>
+	private void DrawProjects(List<ProjectResponse> projects)
+	{
+		var running = projects.Where(p => p.Status != ProjectStatus.Done).ToList();
+		var rows = new VerticalStackLayout();
+
+		_projects.Children.Clear();
+
+		if (running.Count == 0)
+		{
+			rows.Children.Add(HoldingsParts.Empty(ProjectsRoutes.Hammer, "No projects running",
+				"Building, a wedding or a small business: give it a budget and tag its spending in quick add."));
+		}
+		else
+		{
+			HoldingsParts.AddRows(rows, running.Select(p => ProjectsRoutes.Row(p, () => Shell.Current.GoToAsync($"{ProjectsRoutes.Project}?id={p.Id}"))));
+		}
+
+		var all = Parts.SmallButton(projects.Count == 0 ? "New project" : $"All projects ({projects.Count})",
+			() => Shell.Current.GoToAsync(projects.Count == 0 ? ProjectsRoutes.ProjectForm : ProjectsRoutes.Projects));
+		all.HorizontalOptions = LayoutOptions.Start;
+		all.Margin = new Thickness(16, 4, 16, 14);
+		rows.Children.Add(all);
+
+		_projects.Children.Add(HoldingsParts.Panel(ProjectsRoutes.Hammer, "Projects", null, rows));
 	}
 
 	private Task AddAsync() => AddAsync(this);
@@ -302,15 +403,31 @@ public sealed class HoldingsPage : ContentPage
 			Parts.IconTile(h.Kind.Icon(), h.Kind.Ink(), 34),
 			h.Name,
 			h.Category.Text() + (h.IsClosed ? " · sold or settled" : "") +
-				" · valued " + (h.ValuedOn is { } on ? Display.Date(on, format) : "never"),
-			new Label
-			{
-				Text = Amounts.Format(h.LatestValue ?? 0, h.Currency),
-				Style = Parts.Style("Amount"),
-				VerticalOptions = LayoutOptions.Center
-			},
+				" · valued " + (h.ValuedOn is { } on ? Display.Date(on, format) : "never") +
+				(h.Cost?.Cost is { } cost ? " · cost " + Amounts.Format(cost, h.Currency) : ""),
+			Value(h),
 			() => Shell.Current.GoToAsync($"{HoldingsRoutes.Holding}?id={h.Id}"),
 			h.IsClosed ? 0.7 : 1)));
+	}
+
+	/// <summary>What it is worth, and under it the gain or loss on what it cost, when a cost is known.</summary>
+	private static View Value(HoldingResponse h)
+	{
+		var end = new VerticalStackLayout { Spacing = 1, VerticalOptions = LayoutOptions.Center };
+		end.Children.Add(new Label { Text = Amounts.Format(h.LatestValue ?? 0, h.Currency), Style = Parts.Style("Amount"), HorizontalOptions = LayoutOptions.End });
+
+		if (h.Cost?.Gain is { } gain)
+		{
+			end.Children.Add(new Label
+			{
+				Text = HoldingsParts.Gain(gain, h.Cost.GainPercent, h.Currency),
+				Style = Parts.Style("Muted"),
+				TextColor = gain < 0 ? Palette.Expense : Palette.Income,
+				HorizontalOptions = LayoutOptions.End
+			});
+		}
+
+		return end;
 	}
 }
 

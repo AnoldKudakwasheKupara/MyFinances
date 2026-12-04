@@ -64,14 +64,18 @@ The architecture, schema and money rules are in
 - **Budgets, savings goals, debts & loans, bills** — budgets stay as
   budget history; goals, debts and bills with warnings,
   progress, principal/interest split, pay-once bills and reminders.
-- **Assets & liabilities** — valuations over time and net worth.
+- **Assets & liabilities** — valuations over time, what each asset cost (the amount put in plus
+  the spending of the projects that build it) with its gain or loss, and net worth month by month.
+- **Projects** — a budget for building, an event or a small business: spent and left, items
+  needed and bought, spending by category, and for a business its sales, costs and result.
+  Spending is tagged to a project in quick add or on the entry form.
 - **People** — who owes you and whom you owe, one row per person with the
   net in each currency, due dates and an overdue badge; lend and borrow
   from quick add, a repayment in one tap (or part of it with a note), a
   reminder to ask for repayment, a gentle note when lending again to
   someone who still owes you, and "Was this a gift or a loan?" when the
   same person is paid again and again.
-- **Reports** — nineteen reports, including plan vs actual, family support and giving, spending by group (needs, family
+- **Reports** — twenty-one reports, including plan vs actual, project spending, investments (put in, value, gain or loss), family support and giving, spending by group (needs, family
   support, giving…), income by source, spending by recipient, spending by
   household member, habit spending, the saving rate and who owes whom, each exportable to CSV and PDF with exactly
   the figures shown.

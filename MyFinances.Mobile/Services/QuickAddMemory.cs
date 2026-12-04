@@ -13,7 +13,8 @@ public sealed record QuickAddEntry(
 	decimal? ToAmount,
 	string? Description,
 	string? Counterparty = null,
-	string? Spender = null);
+	string? Spender = null,
+	int? ProjectId = null);
 
 /// <summary>
 /// What quick add remembers on this phone, so the next entry takes

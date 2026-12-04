@@ -106,6 +106,12 @@
                         </dd>
                     }
 
+                    @if (t.Project != null)
+                    {
+                        <dt>Project</dt>
+                        <dd><a asp-controller="Projects" asp-action="Details" asp-route-id="@t.Project.Id">@t.Project.Name</a></dd>
+                    }
+
                     @if (!string.IsNullOrWhiteSpace(t.Notes))
                     {
                         <dt>Notes</dt>

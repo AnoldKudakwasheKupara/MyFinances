@@ -50,6 +50,8 @@ namespace MyFinances.Data
         public DbSet<BillPayment> BillPayments => Set<BillPayment>();
         public DbSet<Holding> Holdings => Set<Holding>();
         public DbSet<HoldingValuation> HoldingValuations => Set<HoldingValuation>();
+        public DbSet<Project> Projects => Set<Project>();
+        public DbSet<ProjectItem> ProjectItems => Set<ProjectItem>();
         public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
 
         /// <summary>
@@ -179,6 +181,12 @@ namespace MyFinances.Data
                     .HasForeignKey(t => t.SpenderId)
                     .OnDelete(DeleteBehavior.SetNull);
 
+                // Deleting a project keeps its entries and their money; they lose only the tag.
+                e.HasOne(t => t.Project)
+                    .WithMany()
+                    .HasForeignKey(t => t.ProjectId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 // Rows another module wrote go when that record goes. The
                 // owning service removes them itself; SQL Server allows
                 // only one cascade path to a table, so the database does
@@ -205,6 +213,7 @@ namespace MyFinances.Data
                 e.HasIndex(t => new { t.UserId, t.CategoryId });
                 e.HasIndex(t => new { t.UserId, t.CounterpartyId });
                 e.HasIndex(t => new { t.UserId, t.SpenderId });
+                e.HasIndex(t => new { t.UserId, t.ProjectId });
                 e.HasIndex(t => new { t.UserId, t.ClientId }).IsUnique();
                 Owned(e, cascade: false);
             });
@@ -479,6 +488,32 @@ namespace MyFinances.Data
                 e.HasOne(v => v.Holding)
                     .WithMany(h => h.Valuations)
                     .HasForeignKey(v => v.HoldingId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                Owned(e);
+            });
+
+            builder.Entity<Project>(e =>
+            {
+                e.Property(p => p.Name).HasMaxLength(100);
+                e.Property(p => p.Notes).HasMaxLength(1000);
+                e.Property(p => p.Status).HasConversion<string>().HasMaxLength(10);
+                e.Property(p => p.Kind).HasConversion<string>().HasMaxLength(10);
+
+                // Deleting the asset keeps the project; it no longer adds to a cost.
+                e.HasOne(p => p.Holding)
+                    .WithMany()
+                    .HasForeignKey(p => p.HoldingId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(p => new { p.UserId, p.Status });
+                Owned(e);
+            });
+
+            builder.Entity<ProjectItem>(e =>
+            {
+                e.Property(i => i.Description).HasMaxLength(200);
+                e.HasOne(i => i.Project)
+                    .WithMany(p => p.Items)
+                    .HasForeignKey(i => i.ProjectId)
                     .OnDelete(DeleteBehavior.Cascade);
                 Owned(e);
             });

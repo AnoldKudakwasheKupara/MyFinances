@@ -93,6 +93,8 @@ Enums are stored as text so the database stays readable.
 | `BillPayments` | `BillId`, `DueDate`, `PaidDate`, `Amount`, `TransactionId` | unique (`BillId`, `DueDate`) — an occurrence can be paid once |
 | `Assets` | `Kind` (Asset/Liability), `Name`, `Category`, `Currency`, `AcquiredOn`, `Notes` | |
 | `AssetValuations` | `AssetId`, `Date`, `Value` | current value = latest valuation |
+| `Projects` | `Name`, `Budget`, `Currency`, `Status` (Planning/Active/Paused/Done), `Kind` (Personal/Business), `HoldingId` (the asset it builds; set null if the holding goes), `Notes`, `CreatedAt`, `UpdatedAt` | name unique per user (case ignored, checked by the service); index (`UserId`, `Status`) |
+| `ProjectItems` | `ProjectId`, `Description`, `PlannedAmount` (the whole quantity, project currency), `Quantity`, `QuantityOnHand`, `Done` (empty = bought when on hand ≥ quantity) | cascades from the project |
 
 Foreign keys from the ledger to accounts and categories are `NO ACTION`
 and the services refuse the delete: an account or category with history
@@ -106,8 +108,11 @@ parent); the ledger cascades from nothing. Closing an account therefore deletes
 the person's ledger and then their sign-in, in one database
 transaction, and everything else follows.
 
+`Transactions.ProjectId` is nullable with `SET NULL`: deleting a project
+keeps its entries and only takes the tag off.
+
 Indexes: (`UserId`, `Date`) and (`UserId`, `AccountId`) and
-(`UserId`, `CategoryId`) on `Transactions`; (`UserId`, `NextDueDate`) on
+(`UserId`, `CategoryId`) and (`UserId`, `ProjectId`) on `Transactions`; (`UserId`, `NextDueDate`) on
 `Bills`; the unique keys above.
 
 ## Financial rules
@@ -491,6 +496,36 @@ latest payment removes it and its expense and restores the due date.
 Accounts and debts are counted from their own modules; the Assets &
 Liabilities module is for everything else (a car, a house, a store
 account not tracked as a debt), and its screens say so.
+
+**Projects** (`ProjectService`; contracts in `Contracts.Projects`). A
+project's money is the ledger entries tagged to it (`Transactions.ProjectId`),
+never a stored total. Spent = its expenses, converted to the project's
+currency at each entry's own snapshot or the rate on its date (the budget
+rule); entries with no rate are counted and listed, not guessed. Left =
+budget − spent. An item is bought when ticked, or when the quantity on hand
+reaches the quantity; still to buy = planned amount × still needed ÷
+quantity, shown as an estimate. A personal project takes expenses only; a
+business project also takes income (sales in), and its result = sales in −
+spent. The owner's draw is a transfer, which never carries a project, so it
+counts as neither. Tagging: `TransactionRequest.ProjectId` empty keeps the
+tag (older apps), 0 takes it off, an unknown id with `Project` (the name)
+set finds it by name (an entry made offline), and a type that cannot carry
+it (transfers, debt and system rows) clears it. A business project with
+sales cannot become personal.
+
+**Holding cost and gain** (`ProjectService.CostsAsync`). An asset's cost =
+`AmountPutIn` (any asset; counted from its acquired date, or its first
+valuation or creation if none) + the expenses of the projects linked to it,
+converted to the holding's currency. Business sales are not part of the
+cost. Gain = latest value − cost, and the percentage is on the cost;
+both are empty with no cost. Liabilities have no cost. There is no separate
+contributions table: the tagged ledger entries are the dated list of what
+went in, and the investments report shows them month by month.
+
+**Net worth by month** (`NetWorthService.MonthEndsAsync`). The net worth
+statement at the last day of each of the last 12 months (today for the
+running month), each at the rates recorded by then; holdings without a rate
+are listed per month (`GET api/v1/holdings/net-worth/trend`).
 
 **Periods.** Income and expenses for a period use transaction dates. The
 financial year starts in the month chosen in settings.

@@ -1,0 +1,232 @@
+@model MyFinances.ViewModels.ProjectDetailsViewModel
+@using MyFinances.Services
+@inject UserPreferences Preferences
+@{
+    var d = Model.Detail;
+    var p = d.Project;
+    var c = p.Currency;
+    ViewData["Title"] = p.Name;
+    ViewData["Crumbs"] = new List<(string, string)> { ("Projects", Url.Action("Index")!) };
+    await Preferences.GetAsync();
+    var over = p.Budget > 0 && p.Left < 0;
+    var business = p.Kind == ProjectKind.Business;
+    string Qty(decimal q) => q.ToString("0.##");
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">@p.Name</h1>
+        <p class="page-lede mt-1">
+            <span class="status-pill @(p.Status switch { ProjectStatus.Active => "tone-green", ProjectStatus.Planning => "tone-blue", ProjectStatus.Paused => "tone-amber", _ => "tone-slate" })">@p.Status</span>
+            @(business ? "Business project" : "Personal project") · in @c
+            @if (p.HoldingId != null)
+            {
+                <span>· builds <a asp-controller="Holdings" asp-action="Details" asp-route-id="@p.HoldingId">@p.HoldingName</a>, so its spending is part of that asset's cost</span>
+            }
+        </p>
+    </div>
+    <div class="page-actions">
+        <form asp-action="Status" asp-route-id="@p.Id" method="post" class="d-inline-flex gap-2 align-items-center">
+            <label class="mf-sr-only" for="status">Status</label>
+            <select id="status" name="status" class="form-select form-select-sm" style="width:auto" onchange="this.form.requestSubmit()">
+                @foreach (var s in Enum.GetValues<ProjectStatus>())
+                {
+                    <option value="@s" selected="@(s == p.Status)">@s</option>
+                }
+            </select>
+            <noscript><button class="btn btn-light btn-sm" type="submit">Set</button></noscript>
+        </form>
+        <a class="btn btn-light" asp-action="Edit" asp-route-id="@p.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" data-confirm="Delete @p.Name and its items? Its entries are kept, without the project.">
+            <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+        </form>
+    </div>
+</div>
+
+<div class="stat-grid">
+    <div class="stat-card is-hero">
+        <div class="stat-top"><span class="stat-label">@(p.Budget > 0 ? (over ? "Over budget" : "Left") : "Spent")</span><span class="stat-icon"><i class="bi bi-tools" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@Money.Format(p.Budget > 0 ? Math.Abs(p.Left) : p.Spent, c)</div>
+        <div class="stat-note">@(p.Budget > 0 ? $"{Money.Format(p.Spent, c)} spent of {Money.Format(p.Budget, c)}" : "No budget set")</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Budget</span><span class="stat-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@(p.Budget > 0 ? Money.Format(p.Budget, c) : "—")</div>
+        <div class="stat-note">@(p.Percent is { } pct ? $"{pct:0.#}% used" : "Set one on Edit")</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Spent</span><span class="stat-icon tone-rose"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@Money.Format(p.Spent, c)</div>
+        <div class="stat-note">@p.EntryCount @(p.EntryCount == 1 ? "entry" : "entries") tagged</div>
+    </div>
+    @if (p.ItemCount > 0)
+    {
+        <div class="stat-card">
+            <div class="stat-top"><span class="stat-label">Still to buy</span><span class="stat-icon"><i class="bi bi-cart" aria-hidden="true"></i></span></div>
+            <div class="stat-value num">@Money.Format(p.StillToBuy, c)</div>
+            <div class="stat-note">Estimate from the planned costs · @p.ItemsDone of @p.ItemCount items bought</div>
+        </div>
+    }
+</div>
+
+@if (p.Budget > 0)
+{
+    <div class="card mb-3"><div class="card-body"><partial name="_Meter" model="p" /></div></div>
+}
+
+@if (p.Unconverted > 0)
+{
+    <div class="alert alert-warning" role="status">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <span>@p.Unconverted @(p.Unconverted == 1 ? "entry has" : "entries have") no exchange rate to @c and @(p.Unconverted == 1 ? "is" : "are") left out of these figures. <a asp-controller="ExchangeRates" asp-action="Index">Record a rate</a>.</span>
+    </div>
+}
+
+@if (business)
+{
+    <div class="card mb-3">
+        <div class="card-header"><span class="panel-title">Sales and costs</span><span class="panel-note">What you take out for yourself is a transfer, so it is not counted here</span></div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-sm-4"><div class="eyebrow">Sales in</div><div class="fs-5 fw-bold num">@Money.Format(p.SalesIn ?? 0, c)</div></div>
+                <div class="col-sm-4"><div class="eyebrow">Costs out</div><div class="fs-5 fw-bold num">@Money.Format(p.Spent, c)</div></div>
+                <div class="col-sm-4"><div class="eyebrow">Result</div><div class="fs-5 fw-bold num @((p.Result ?? 0) < 0 ? "text-danger" : "")">@Money.Signed(p.Result ?? 0, c)</div></div>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-xl-7">
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Items needed and bought</span><span class="panel-note">@p.ItemsDone of @p.ItemCount bought</span></div>
+            @if (!d.Items.Any())
+            {
+                <div class="empty-state is-compact">
+                    <div class="empty-title">No items yet</div>
+                    <p class="empty-text">List what the project needs, how many, and what you already have. What is still to buy shows here.</p>
+                </div>
+            }
+            <ul class="list-rows">
+                @foreach (var i in d.Items)
+                {
+                    <li class="list-row d-block @(i.IsDone ? "opacity-75" : "")">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="list-row-main">
+                                <span class="list-row-title">@if (i.IsDone) {<i class="bi bi-check2-circle text-success me-1" aria-hidden="true"></i>}@i.Description</span>
+                                <span class="list-row-sub">
+                                    @Qty(i.QuantityOnHand) of @Qty(i.Quantity) on hand@(i.IsDone ? " · done" : $" · {Qty(i.StillNeeded)} still needed")
+                                    · planned @Money.Format(i.PlannedAmount, c)
+                                </span>
+                            </div>
+                            <div class="list-row-end">
+                                @if (!i.IsDone)
+                                {
+                                    <span class="num fw-semibold">@Money.Format(i.StillToBuy, c)</span>
+                                    <span class="amount-sub">still to buy</span>
+                                }
+                            </div>
+                        </div>
+                        <details class="mt-2 small">
+                            <summary class="text-muted">Change</summary>
+                            <form asp-action="EditItem" asp-route-id="@p.Id" asp-route-itemId="@i.Id" method="post" class="row g-2 mt-1 align-items-end">
+                                <div class="col-12 col-md-5"><label class="form-label" for="d-@i.Id">What</label><input class="form-control form-control-sm" id="d-@i.Id" name="Description" value="@i.Description" maxlength="200" required /></div>
+                                <div class="col-4 col-md-2"><label class="form-label" for="q-@i.Id">Needed</label><input class="form-control form-control-sm num" id="q-@i.Id" name="Quantity" type="number" step="0.01" min="0.01" value="@i.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" /></div>
+                                <div class="col-4 col-md-2"><label class="form-label" for="h-@i.Id">On hand</label><input class="form-control form-control-sm num" id="h-@i.Id" name="QuantityOnHand" type="number" step="0.01" min="0" value="@i.QuantityOnHand.ToString(System.Globalization.CultureInfo.InvariantCulture)" /></div>
+                                <div class="col-4 col-md-3"><label class="form-label" for="a-@i.Id">Planned (@c)</label><input class="form-control form-control-sm num" id="a-@i.Id" name="PlannedAmount" type="number" step="0.01" min="0" value="@i.PlannedAmount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" /></div>
+                                <div class="col-12 d-flex gap-3 align-items-center">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" id="x-@i.Id" name="Done" value="true" checked="@(i.Done == true)" />
+                                        <label class="form-check-label" for="x-@i.Id">Done, whatever the numbers say</label>
+                                    </div>
+                                    <button class="btn btn-sm btn-primary ms-auto" type="submit">Save</button>
+                                </div>
+                            </form>
+                            <form asp-action="RemoveItem" asp-route-id="@p.Id" asp-route-itemId="@i.Id" method="post" class="mt-2" data-confirm="Remove @i.Description?">
+                                <button class="btn btn-sm btn-light" type="submit"><i class="bi bi-x-lg" aria-hidden="true"></i> Remove</button>
+                            </form>
+                        </details>
+                    </li>
+                }
+            </ul>
+            <div class="card-body border-top">
+                <form asp-action="AddItem" asp-route-id="@p.Id" method="post" class="row g-2 align-items-end">
+                    <div class="col-12 col-md-5">
+                        <label asp-for="ItemForm.Description" class="form-label">Add an item</label>
+                        <input asp-for="ItemForm.Description" class="form-control" placeholder="e.g. Bags of cement" maxlength="200" />
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <label asp-for="ItemForm.Quantity" class="form-label"></label>
+                        <input asp-for="ItemForm.Quantity" class="form-control num" type="number" step="0.01" min="0.01" />
+                    </div>
+                    <div class="col-4 col-md-2">
+                        <label asp-for="ItemForm.QuantityOnHand" class="form-label"></label>
+                        <input asp-for="ItemForm.QuantityOnHand" class="form-control num" type="number" step="0.01" min="0" />
+                    </div>
+                    <div class="col-4 col-md-3">
+                        <label asp-for="ItemForm.PlannedAmount" class="form-label">Planned (@c)</label>
+                        <input asp-for="ItemForm.PlannedAmount" class="form-control num" type="number" step="0.01" min="0" />
+                    </div>
+                    <div class="col-12 d-flex justify-content-between align-items-center">
+                        <span class="form-text m-0">The planned cost is for the whole number needed.</span>
+                        <button class="btn btn-light" type="submit"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add item</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="panel-title">Entries</span>
+                <a class="panel-note" asp-controller="Transactions" asp-action="Index" asp-route-projectId="@p.Id">See them all in Activity</a>
+            </div>
+            @if (!Model.Entries.Any())
+            {
+                <div class="empty-state is-compact">
+                    <div class="empty-title">Nothing tagged yet</div>
+                    <p class="empty-text">Pick this project in quick add or on the entry form@(business ? ", for spending and for sales" : "") and it shows here.</p>
+                </div>
+            }
+            else
+            {
+                <partial name="_TransactionTable" model="Model.Entries" />
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-5">
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Spending by category</span></div>
+            @if (!d.SpendingByCategory.Any())
+            {
+                <div class="empty-state is-compact"><p class="empty-text">No spending tagged yet.</p></div>
+            }
+            <ul class="list-rows">
+                @foreach (var cat in d.SpendingByCategory)
+                {
+                    var share = p.Spent > 0 ? cat.Amount / p.Spent * 100 : 0;
+                    <li class="list-row d-block">
+                        <div class="d-flex justify-content-between"><span class="list-row-title">@cat.Name</span><span class="num fw-semibold">@Money.Format(cat.Amount, c)</span></div>
+                        <div class="meter mt-1" aria-hidden="true"><span style="width:@(Math.Min(100, share).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span></div>
+                    </li>
+                }
+            </ul>
+        </div>
+        @if (business && d.SalesByCategory.Any())
+        {
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">Sales by category</span></div>
+                <ul class="list-rows">
+                    @foreach (var cat in d.SalesByCategory)
+                    {
+                        <li class="list-row"><div class="list-row-main"><span class="list-row-title">@cat.Name</span></div><div class="list-row-end num fw-semibold">@Money.Format(cat.Amount, c)</div></li>
+                    }
+                </ul>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(p.Notes))
+        {
+            <p class="text-muted">@p.Notes</p>
+        }
+    </div>
+</div>

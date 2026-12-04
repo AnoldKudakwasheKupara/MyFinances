@@ -121,11 +121,19 @@
             <ul class="list-rows">
                 @foreach (var (h, latest) in Model.Holdings)
                 {
+                    var cost = Model.Costs.GetValueOrDefault(h.Id);
                     <li class="list-row @(h.IsClosed ? "opacity-75" : "")">
                         <span class="cat-icon @(h.Kind == HoldingKind.Asset ? "tone-green" : "tone-rose")"><i class="bi bi-@(h.Kind == HoldingKind.Asset ? "box-seam" : "credit-card")" aria-hidden="true"></i></span>
                         <div class="list-row-main">
                             <a class="list-row-title" asp-action="Details" asp-route-id="@h.Id">@h.Name</a>
                             <span class="list-row-sub">@h.Category.Text()@(h.IsClosed ? " · sold or settled" : "") · valued @Preferences.Date(latest?.Date)</span>
+                            @if (cost?.Cost is { } total)
+                            {
+                                <span class="list-row-sub">Cost <span class="num">@Money.Format(total, h.Currency)</span>@if (cost.Gain is { } gain)
+                                {
+                                    <text> · </text><span class="num @(gain < 0 ? "text-danger" : "")">@Money.Signed(gain, h.Currency)@(cost.GainPercent is { } pct ? $" ({pct.ToString("+0.0;-0.0")}%)" : "")</span> @(gain < 0 ? "lost" : "gained")
+                                }</span>
+                            }
                         </div>
                         <div class="list-row-end num fw-semibold">@Money.Format(latest?.Value ?? 0, h.Currency)</div>
                     </li>
@@ -134,3 +142,97 @@
         </div>
     </div>
 </div>
+
+<div class="row g-3 mt-0">
+    <div class="col-xl-7">
+        @{
+            var trend = Model.Trend;
+            var trendJson = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                label = "Net worth",
+                labels = trend.Select(t => t.Month.ToString("MMM yyyy")),
+                values = trend.Select(t => t.Statement.NetWorth),
+                currency = s.Currency.ToString()
+            });
+            var gaps = trend.Where(t => t.Statement.Unconverted.Any()).ToList();
+        }
+        <section class="card" aria-labelledby="trend-title">
+            <div class="card-header"><h2 class="panel-title" id="trend-title">Net worth by month</h2><span class="panel-note">At each month end, in @s.Currency</span></div>
+            <div class="card-body">
+                <div class="chart-box is-small">
+                    <canvas id="net-worth-chart" data-chart="line" data-values="@trendJson" role="img" aria-label="Net worth at the end of each month; the same figures are in the table below"></canvas>
+                </div>
+                <details class="mt-2 small">
+                    <summary class="text-muted">Show as a table</summary>
+                    <table class="table table-sm mt-2">
+                        <thead><tr><th>Month end</th><th class="text-end">Assets</th><th class="text-end">Liabilities</th><th class="text-end">Net worth</th></tr></thead>
+                        <tbody>
+                            @foreach (var (month, st) in trend.AsEnumerable().Reverse())
+                            {
+                                <tr>
+                                    <td>@Preferences.Date(st.AsOf)@(st.AsOf == UserPreferences.Today ? " (today)" : "")@(st.Unconverted.Any() ? " *" : "")</td>
+                                    <td class="text-end num">@Money.Format(st.Assets, s.Currency)</td>
+                                    <td class="text-end num">@Money.Format(st.Liabilities, s.Currency)</td>
+                                    <td class="text-end num">@Money.Format(st.NetWorth, s.Currency)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </details>
+                @if (gaps.Any())
+                {
+                    <p class="form-text mb-0 mt-2">
+                        * Left out for want of a rate to @s.Currency:
+                        @string.Join("; ", gaps.Select(g => $"{g.Month:MMM yyyy}: " + string.Join(", ", g.Statement.Unconverted.Select(u => $"{u.Name} ({Money.Format(u.Original, u.Currency)})")))).
+                        <a asp-controller="ExchangeRates" asp-action="Index">Record a rate</a>.
+                    </p>
+                }
+                <p class="form-text mb-0 mt-2">Each month uses the balances, debts and latest valuations on its last day, at the rates recorded by then.</p>
+            </div>
+        </section>
+    </div>
+
+    <div class="col-xl-5">
+        <section class="card" aria-labelledby="projects-title">
+            <div class="card-header">
+                <h2 class="panel-title" id="projects-title">Projects</h2>
+                <a class="panel-note" asp-controller="Projects" asp-action="Index">All @Model.ProjectCount</a>
+            </div>
+            @if (!Model.Projects.Any())
+            {
+                <div class="empty-state is-compact">
+                    <div class="empty-icon"><i class="bi bi-tools" aria-hidden="true"></i></div>
+                    <div class="empty-title">No projects running</div>
+                    <p class="empty-text">Building, a wedding or a small business: give it a budget and tag its spending in quick add.</p>
+                    <a class="btn btn-light btn-sm" asp-controller="Projects" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New project</a>
+                </div>
+            }
+            <ul class="list-rows">
+                @foreach (var p in Model.Projects)
+                {
+                    var over = p.Budget > 0 && p.Left < 0;
+                    <li class="list-row d-block">
+                        <div class="d-flex justify-content-between gap-2">
+                            <a class="list-row-title" asp-controller="Projects" asp-action="Details" asp-route-id="@p.Id">@p.Name</a>
+                            <span class="list-row-sub">@p.Status</span>
+                        </div>
+                        @if (p.Budget > 0)
+                        {
+                            <div class="meter mt-2 @(over ? "is-over" : "")" role="progressbar" aria-valuenow="@((int)Math.Min(100, p.Percent ?? 0))" aria-valuemin="0" aria-valuemax="100" aria-label="@p.Name: @Money.Format(p.Spent, p.Currency) of @Money.Format(p.Budget, p.Currency)"><span style="width:@(Math.Min(100, p.Percent ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span></div>
+                            <div class="meter-row"><span class="num">@Money.Format(p.Spent, p.Currency) of @Money.Format(p.Budget, p.Currency)</span><span class="num @(over ? "text-danger" : "")">@(over ? Money.Format(-p.Left, p.Currency) + " over" : Money.Format(p.Left, p.Currency) + " left")</span></div>
+                        }
+                        else
+                        {
+                            <div class="meter-row"><span class="num">@Money.Format(p.Spent, p.Currency) spent</span><span>No budget set</span></div>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+}

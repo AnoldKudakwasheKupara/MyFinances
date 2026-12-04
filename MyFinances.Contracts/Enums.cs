@@ -421,4 +421,28 @@ namespace MyFinances.Entities
         [Display(Name = "From the next cycle")]
         NextCycle
     }
+
+    /// <summary>Where a project stands. Only active ones are offered in quick add.</summary>
+    public enum ProjectStatus
+    {
+        Planning,
+
+        Active,
+
+        Paused,
+
+        Done
+    }
+
+    /// <summary>
+    /// A personal project only spends. A business project also takes
+    /// sales in, so it shows a result; what the owner takes out is a
+    /// transfer and counts as neither.
+    /// </summary>
+    public enum ProjectKind
+    {
+        Personal,
+
+        Business
+    }
 }

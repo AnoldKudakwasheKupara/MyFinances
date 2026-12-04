@@ -257,6 +257,7 @@ public sealed class ApiClient
 		Add("categoryId", q.CategoryId);
 		Add("counterpartyId", q.CounterpartyId);
 		Add("spenderId", q.SpenderId);
+		Add("projectId", q.ProjectId);
 		Add("type", q.Type);
 		Add("sort", q.Sort == "date" ? null : q.Sort);
 		Add("asc", q.Asc ? "true" : null);

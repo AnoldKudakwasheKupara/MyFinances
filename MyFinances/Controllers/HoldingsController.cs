@@ -12,12 +12,14 @@ namespace MyFinances.Controllers
         private readonly ApplicationDbContext _context;
         private readonly NetWorthService _netWorth;
         private readonly UserPreferences _preferences;
+        private readonly ProjectService _projects;
 
-        public HoldingsController(ApplicationDbContext context, NetWorthService netWorth, UserPreferences preferences)
+        public HoldingsController(ApplicationDbContext context, NetWorthService netWorth, UserPreferences preferences, ProjectService projects)
         {
             _context = context;
             _netWorth = netWorth;
             _preferences = preferences;
+            _projects = projects;
         }
 
         public async Task<IActionResult> Index()
@@ -29,12 +31,23 @@ namespace MyFinances.Controllers
                 .ThenBy(h => h.Name)
                 .ToListAsync();
 
+            var rows = holdings
+                .Select(h => (h, h.Valuations.OrderByDescending(v => v.Date).ThenByDescending(v => v.Id).FirstOrDefault()))
+                .ToList();
+            var costs = await _projects.CostsAsync();
+            var projects = await _projects.ListAsync();
+
             return View(new HoldingsIndexViewModel
             {
                 Statement = await _netWorth.StatementAsync(),
-                Holdings = holdings
-                    .Select(h => (h, h.Valuations.OrderByDescending(v => v.Date).ThenByDescending(v => v.Id).FirstOrDefault()))
-                    .ToList()
+                Holdings = rows,
+                Costs = rows
+                    .Select(r => (r.h.Id, Cost: ProjectService.Gain(r.h, costs.GetValueOrDefault(r.h.Id), r.Item2?.Value)))
+                    .Where(x => x.Cost != null)
+                    .ToDictionary(x => x.Id, x => x.Cost!),
+                Projects = projects.Where(p => p.Status != ProjectStatus.Done).ToList(),
+                ProjectCount = projects.Count,
+                Trend = await _netWorth.MonthEndsAsync(12)
             });
         }
 
@@ -47,12 +60,21 @@ namespace MyFinances.Controllers
             if (holding == null)
                 return NotFound();
 
+            var latest = holding.Valuations.OrderByDescending(v => v.Date).ThenByDescending(v => v.Id).FirstOrDefault();
+
             ViewData["Valuation"] = new ValuationFormViewModel
             {
-                Value = holding.Valuations.OrderByDescending(v => v.Date).FirstOrDefault()?.Value ?? 0
+                Value = latest?.Value ?? 0
             };
 
-            return View(holding);
+            var costs = await _projects.CostsAsync();
+
+            return View(new HoldingDetailsViewModel
+            {
+                Holding = holding,
+                Cost = ProjectService.Gain(holding, costs.GetValueOrDefault(id), latest?.Value),
+                Projects = await _projects.ForHoldingAsync(id)
+            });
         }
 
         public async Task<IActionResult> Create(HoldingKind kind = HoldingKind.Asset)
@@ -212,8 +234,8 @@ namespace MyFinances.Controllers
             holding.Category = form.Category;
             holding.Currency = form.Currency;
             holding.AcquiredOn = form.AcquiredOn;
-            // Only an investment keeps what was put in; empty or 0 means not known.
-            holding.AmountPutIn = form.Kind == HoldingKind.Asset && form.Category == HoldingCategory.Investment && form.AmountPutIn is > 0
+            // Only an asset keeps what was put in; empty or 0 means not known.
+            holding.AmountPutIn = form.Kind == HoldingKind.Asset && form.AmountPutIn is > 0
                 ? Money.Round(form.AmountPutIn.Value)
                 : null;
             holding.IsClosed = form.IsClosed;

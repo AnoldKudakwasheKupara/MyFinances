@@ -146,6 +146,9 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 		if (t.Type == TransactionType.Expense)
 			Line("Spent by", t.SpenderName ?? MyFinances.Contracts.Household.NotRecorded);
 
+		if (t.ProjectName != null)
+			Line("Project", t.ProjectName);
+
 		if (t.ReportingCurrency != null && t.ReportingCurrency != t.Currency)
 		{
 			Line($"In {t.ReportingCurrency}", t.ReportingAmount == null

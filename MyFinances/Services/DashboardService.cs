@@ -135,6 +135,7 @@ namespace MyFinances.Services
                 .Include(t => t.Category)
                 .Include(t => t.Party)
                 .Include(t => t.Spender)
+                .Include(t => t.Project)
                 .OrderByDescending(t => t.Date)
                 .ThenByDescending(t => t.Id)
                 .Take(8)
