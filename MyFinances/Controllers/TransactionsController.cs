@@ -53,7 +53,9 @@ namespace MyFinances.Controllers
                 TotalIn = totals.In,
                 TotalOut = totals.Out,
                 Unconverted = totals.Unconverted,
-                HasAccounts = await _context.Accounts.AnyAsync()
+                HasAccounts = await _context.Accounts.AnyAsync(),
+                CounterpartyName = filter.CounterpartyId == null ? null
+                    : await _context.Counterparties.Where(c => c.Id == filter.CounterpartyId).Select(c => c.Name).FirstOrDefaultAsync()
             });
         }
 
@@ -71,6 +73,7 @@ namespace MyFinances.Controllers
                 .Include(t => t.Account)
                 .Include(t => t.ToAccount)
                 .Include(t => t.Category)
+                .Include(t => t.Party)
                 .FirstOrDefaultAsync(t => t.Id == id);
 
             return transaction == null ? NotFound() : View(transaction);
@@ -127,7 +130,7 @@ namespace MyFinances.Controllers
 
         public async Task<IActionResult> Edit(int id)
         {
-            var t = await _context.Transactions.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+            var t = await _context.Transactions.AsNoTracking().Include(x => x.Party).FirstOrDefaultAsync(x => x.Id == id);
 
             if (t == null)
                 return NotFound();
@@ -150,6 +153,7 @@ namespace MyFinances.Controllers
                 ToAmount = t.ToAmount,
                 IncomeCategoryId = t.Type == TransactionType.Income ? t.CategoryId : null,
                 ExpenseCategoryId = t.Type == TransactionType.Expense ? t.CategoryId : null,
+                Counterparty = t.Party?.Name,
                 Notes = t.Notes,
                 ExistingReceiptName = t.ReceiptFileName
             };
@@ -259,6 +263,15 @@ namespace MyFinances.Controllers
 
             form.IncomeCategories = await _categories.ActiveAsync(CategoryKind.Income, existing?.CategoryId);
             form.ExpenseCategories = await _categories.ActiveAsync(CategoryKind.Expense, existing?.CategoryId);
+
+            form.CounterpartyNames = await _context.Counterparties
+                .AsNoTracking()
+                .Where(c => c.IsActive)
+                .OrderByDescending(c => _context.Transactions.Count(t => t.CounterpartyId == c.Id))
+                .ThenBy(c => c.Name)
+                .Select(c => c.Name)
+                .Take(500)
+                .ToListAsync();
 
             return form;
         }

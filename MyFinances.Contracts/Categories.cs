@@ -11,7 +11,9 @@ namespace MyFinances.Contracts
         CategoryKind Kind,
         string Icon,
         bool IsActive,
-        int TransactionCount);
+        int TransactionCount,
+        CategoryGroup? Group = null,
+        bool GroupChosen = false);
 
     /// <summary>
     /// A new category or a change to one. Icon is one of the website's
@@ -24,5 +26,8 @@ namespace MyFinances.Contracts
         public CategoryKind Kind { get; set; } = CategoryKind.Expense;
 
         public string? Icon { get; set; } = "tag";
+
+        /// <summary>For an expense category. Left empty on a change, the group stays as it was.</summary>
+        public CategoryGroup? Group { get; set; }
     }
 }

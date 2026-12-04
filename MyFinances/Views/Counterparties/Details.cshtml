@@ -1,0 +1,137 @@
+@model CounterpartyDetailsViewModel
+@using MyFinances.Services
+@{
+    var c = Model.Party;
+    ViewData["Title"] = c.Name;
+    ViewData["Crumbs"] = new List<(string, string)> { ("Payers & payees", Url.Action("Index")!) };
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">@c.Name</h1>
+        <p class="page-lede">
+            @c.Kind.Text()@(c.Relationship != null ? " · " + c.Relationship : "")
+            @if (!c.IsActive)
+            {
+                <span class="status-pill tone-slate ms-1">Hidden from the pickers</span>
+            }
+        </p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-light" asp-controller="Transactions" asp-action="Index" asp-route-counterpartyId="@c.Id"><i class="bi bi-list-ul" aria-hidden="true"></i> All their entries</a>
+    </div>
+</div>
+
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Received from them</span><span class="stat-icon tone-green"><i class="bi bi-arrow-down-left" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@Money.Format(c.Received, c.ReportingCurrency)</div>
+        <div class="stat-note">@(c.IncomeCount == 1 ? "1 income entry" : $"{c.IncomeCount} income entries")</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Paid to them</span><span class="stat-icon tone-rose"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@Money.Format(c.Paid, c.ReportingCurrency)</div>
+        <div class="stat-note">@(c.ExpenseCount == 1 ? "1 expense" : $"{c.ExpenseCount} expenses")</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Debts</span><span class="stat-icon tone-amber"><i class="bi bi-cash-coin" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@c.DebtCount</div>
+        <div class="stat-note">Lending and borrowing are not counted as income or spending</div>
+    </div>
+</div>
+
+<div class="row g-3 mt-1">
+
+    <div class="col-xl-8">
+        <div class="card mb-3">
+            <div class="card-header">
+                <span class="panel-title">Latest entries</span>
+                @if (Model.Recent.Count == 10)
+                {
+                    <a class="panel-note" asp-controller="Transactions" asp-action="Index" asp-route-counterpartyId="@c.Id">See all</a>
+                }
+            </div>
+            @if (Model.Recent.Any())
+            {
+                <partial name="_TransactionTable" model="Model.Recent" />
+            }
+            else
+            {
+                <div class="empty-state">
+                    <p class="empty-text">No entries name @c.Name yet.</p>
+                </div>
+            }
+        </div>
+
+        @if (Model.Debts.Any())
+        {
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">Debts</span></div>
+                <ul class="list-rows">
+                    @foreach (var d in Model.Debts)
+                    {
+                        <li class="list-row">
+                            <div class="list-row-main">
+                                <a class="list-row-title" asp-controller="Debts" asp-action="Details" asp-route-id="@d.Id">@d.Description</a>
+                                <span class="list-row-sub">@(d.Direction == DebtDirection.IOwe ? "You owe" : "Owed to you") · @d.Status.Text()</span>
+                            </div>
+                            <div class="list-row-end amount num">@Money.Format(d.OriginalAmount, d.Currency)</div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Details</span></div>
+            <div class="card-body">
+                <form asp-action="Edit" asp-route-id="@c.Id" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                    <partial name="_Form" for="Form" />
+                    <div class="form-check mb-3">
+                        <input asp-for="Form.IsActive" class="form-check-input" />
+                        <label asp-for="Form.IsActive" class="form-check-label"></label>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-primary" type="submit">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        @if (Model.Others.Any())
+        {
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">Entered twice?</span></div>
+                <div class="card-body">
+                    <form asp-action="Merge" asp-route-id="@c.Id" method="post" data-confirm="Move everything of @c.Name to the one you picked, and remove @c.Name?">
+                        <label class="form-label" for="intoId">Merge into</label>
+                        <select class="form-select mb-2" id="intoId" name="intoId" required>
+                            <option value="">Choose who</option>
+                            @foreach (var o in Model.Others)
+                            {
+                                <option value="@o.Key">@o.Value</option>
+                            }
+                        </select>
+                        <div class="form-text mb-2">Every entry and debt moves across; no amounts change.</div>
+                        <button class="btn btn-light" type="submit">Merge</button>
+                    </form>
+                </div>
+            </div>
+        }
+
+        @if (c.UseCount == 0)
+        {
+            <form asp-action="Delete" asp-route-id="@c.Id" method="post" data-confirm="Delete @c.Name?">
+                <button class="btn btn-light text-danger" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+            </form>
+        }
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

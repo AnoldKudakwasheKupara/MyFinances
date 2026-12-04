@@ -70,7 +70,9 @@ public static class Display
 	public static string Where(MyFinances.Contracts.TransactionResponse t, string? dateFormat) =>
 		$"{Date(t.Date, dateFormat)} · " + (t.Type == TransactionType.Transfer
 			? $"{t.AccountName} → {t.ToAccountName}"
-			: t.CategoryName ?? t.AccountName ?? string.Empty);
+			: (t.CategoryName ?? t.AccountName ?? string.Empty) + (t.CounterpartyName is { } who
+				? (t.Type is TransactionType.Income or TransactionType.DebtIn ? " · from " : " · to ") + who
+				: string.Empty));
 
 	public static string Icon(this AccountType type) => type switch
 	{
@@ -139,6 +141,13 @@ public static class Icons
 	public const string File = "";
 	public const string Retry = "";
 	public const string Bars = "\uf0c9";
+	public const string Users = "\uf0c0";
+	public const string Briefcase = "\uf0b1";
+	public const string Building = "\uf1ad";
+	public const string Store = "\uf54e";
+	public const string Layers = "\uf5fd";
+	public const string HandCoins = "\uf4c0";
+	public const string Cart = "\uf07a";
 	public const string Bolt = "\uf0e7";
 	public const string Fingerprint = "\uf577";
 	public const string Bell = "";

@@ -1,4 +1,5 @@
 @model CategoriesViewModel
+@using MyFinances.Contracts
 @{
     ViewData["Title"] = "Categories";
     ViewData["Crumbs"] = new List<(string, string)> { ("Settings", Url.Action("Index", "Settings")!) };
@@ -11,9 +12,25 @@
         <p class="page-lede">
             Income and expense categories are kept apart, so spending can never be filed as income.
             A category in use can be deactivated: its history stays, but new transactions cannot pick it.
+            Each spending category sits in a group, such as Needs or Family support, so reports can show the big picture first.
         </p>
     </div>
 </div>
+
+@if (Model.GuessedGroups > 0)
+{
+    <div class="alert alert-info d-flex flex-wrap align-items-center gap-3" role="status">
+        <i class="bi bi-diagram-3 fs-4" aria-hidden="true"></i>
+        <div class="flex-grow-1">
+            <strong>Check your spending groups.</strong>
+            @Model.GuessedGroups spending @(Model.GuessedGroups == 1 ? "category was" : "categories were") put in a group from @(Model.GuessedGroups == 1 ? "its" : "their") name, marked <em>suggested</em> below.
+            Edit any that are wrong, then confirm.
+        </div>
+        <form asp-action="ConfirmGroups" method="post">
+            <button class="btn btn-primary" type="submit">The groups are right</button>
+        </form>
+    </div>
+}
 
 <div class="row g-3">
 
@@ -26,7 +43,7 @@
                     <span class="panel-note">@rows.Count(r => r.Category.IsActive) active</span>
                 </div>
                 <ul class="list-rows">
-                    @foreach (var row in rows)
+                    @foreach (var row in rows.OrderBy(r => r.Group).ThenBy(r => r.Category.Name))
                     {
                         var c = row.Category;
                         <li class="list-row @(c.IsActive ? "" : "opacity-75")">
@@ -34,6 +51,10 @@
                             <div class="list-row-main">
                                 <span class="list-row-title">@c.Name</span>
                                 <span class="list-row-sub">
+                                    @if (row.Group is { } group)
+                                    {
+                                        <span class="status-pill tone-teal me-1" title="@(row.GroupChosen ? "Group" : "Suggested from the name")">@CategoryGroups.Text(group)@(row.GroupChosen ? "" : " · suggested")</span>
+                                    }
                                     @(row.TransactionCount == 0 ? "Not used yet" : $"{row.TransactionCount} transaction(s)")
                                     @if (!c.IsActive)
                                     {
@@ -80,6 +101,17 @@
                     <div class="mb-3">
                         <label asp-for="Form.Kind" class="form-label">Kind</label>
                         <select asp-for="Form.Kind" class="form-select" asp-items="MyFinances.Services.EnumText.Options<CategoryKind>(Model.Form.Kind)"></select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Form.Group" class="form-label">Group <span class="text-muted fw-normal">(spending only)</span></label>
+                        <select asp-for="Form.Group" class="form-select">
+                            <option value="">Work it out from the name</option>
+                            @foreach (var g in CategoryGroups.All)
+                            {
+                                <option value="@g" selected="@(Model.Form.Group == g)">@CategoryGroups.Text(g)</option>
+                            }
+                        </select>
                     </div>
 
                     <div class="mb-3">

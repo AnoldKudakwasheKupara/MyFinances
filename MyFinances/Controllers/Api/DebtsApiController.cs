@@ -182,7 +182,8 @@ namespace MyFinances.Controllers.Api
             return new DebtResponse(
                 d.Id, d.Direction, d.Description, d.Counterparty, d.Type, d.OriginalAmount, d.Currency,
                 d.StartDate, d.DueDate, d.InterestRate, d.RepaymentFrequency, d.RepaymentAmount, d.Notes,
-                d.Status, s.PrincipalPaid, s.InterestPaid, s.Outstanding, s.Percent, s.IsOverdue);
+                d.Status, s.PrincipalPaid, s.InterestPaid, s.Outstanding, s.Percent, s.IsOverdue,
+                d.CounterpartyId);
         }
     }
 }

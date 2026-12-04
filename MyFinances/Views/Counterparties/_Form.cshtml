@@ -1,0 +1,33 @@
+@model CounterpartyFormViewModel
+@using MyFinances.Services
+
+<div class="mb-3">
+    <label asp-for="Name" class="form-label">Name</label>
+    <input asp-for="Name" class="form-control" placeholder="e.g. a shop, your employer or a relative" />
+    <span asp-validation-for="Name" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Kind" class="form-label">Kind</label>
+    <select asp-for="Kind" class="form-select" asp-items="EnumText.Options<CounterpartyKind>(Model.Kind)"></select>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Relationship" class="form-label">Relationship <span class="text-muted fw-normal">(optional)</span></label>
+    <input asp-for="Relationship" class="form-control" list="relationships" placeholder="e.g. family, friend, church, work" />
+    <datalist id="relationships">
+        <option value="Family"></option>
+        <option value="Friend"></option>
+        <option value="Church"></option>
+        <option value="Work"></option>
+        <option value="Landlord"></option>
+        <option value="School"></option>
+    </datalist>
+    <span asp-validation-for="Relationship" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Notes" class="form-label">Notes <span class="text-muted fw-normal">(optional)</span></label>
+    <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
+    <span asp-validation-for="Notes" class="text-danger"></span>
+</div>

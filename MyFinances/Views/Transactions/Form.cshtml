@@ -104,6 +104,24 @@
                     </select>
                 </div>
 
+                <div class="col-md-6" data-show-for="Expense,Income">
+                    <label asp-for="Counterparty" class="form-label">
+                        <span data-show-for="Expense">Paid to</span>
+                        <span data-show-for="Income">Received from</span>
+                        <span class="text-muted fw-normal">(optional)</span>
+                    </label>
+                    <input asp-for="Counterparty" class="form-control" list="counterparty-names" autocomplete="off"
+                           placeholder="e.g. a shop, your employer or a relative" />
+                    <datalist id="counterparty-names">
+                        @foreach (var name in Model.CounterpartyNames)
+                        {
+                            <option value="@name"></option>
+                        }
+                    </datalist>
+                    <div class="form-text">Pick a name or type a new one; it is added to <a asp-controller="Counterparties" asp-action="Index">Payers &amp; payees</a>.</div>
+                    <span asp-validation-for="Counterparty" class="text-danger"></span>
+                </div>
+
                 <div class="col-md-6" data-show-for="Transfer">
                     <label asp-for="ToAccountId" class="form-label"></label>
                     <select asp-for="ToAccountId" class="form-select" data-account-select>

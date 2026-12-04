@@ -84,6 +84,12 @@
                         </dd>
                     }
 
+                    @if (t.Party != null)
+                    {
+                        <dt>@(t.Type is TransactionType.Income or TransactionType.DebtIn ? "Received from" : "Paid to")</dt>
+                        <dd><a asp-controller="Counterparties" asp-action="Details" asp-route-id="@t.Party.Id">@t.Party.Name</a></dd>
+                    }
+
                     @if (!string.IsNullOrWhiteSpace(t.Notes))
                     {
                         <dt>Notes</dt>

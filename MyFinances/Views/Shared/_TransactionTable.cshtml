@@ -47,6 +47,10 @@
                         {
                             <i class="bi bi-paperclip text-muted" title="Has a receipt" aria-label="Has a receipt"></i>
                         }
+                        @if (t.Party != null)
+                        {
+                            <span class="row-sub">@(t.Type is TransactionType.Income or TransactionType.DebtIn ? "from" : "to") @t.Party.Name</span>
+                        }
                     </td>
                     <td data-label="Category">
                         @if (t.Category != null)

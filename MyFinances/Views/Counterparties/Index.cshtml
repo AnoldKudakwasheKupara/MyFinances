@@ -1,0 +1,110 @@
+@model CounterpartiesIndexViewModel
+@using MyFinances.Services
+@{
+    ViewData["Title"] = "Payers & payees";
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Payers &amp; payees</h1>
+        <p class="page-lede">
+            Who your money comes from and goes to: employers, relatives, your church, shops.
+            Name them on an entry and the totals add up per person here and in the reports.
+        </p>
+    </div>
+</div>
+
+<div class="row g-3">
+
+    <div class="col-xl-8">
+        <div class="card mb-3">
+            <div class="card-body">
+                <form method="get" class="d-flex gap-2" role="search" aria-label="Find a payer or payee">
+                    <input class="form-control" name="q" value="@Model.Q" placeholder="Find by name or relationship" aria-label="Name or relationship" />
+                    @if (Model.ShowHidden)
+                    {
+                        <input type="hidden" name="hidden" value="true" />
+                    }
+                    <button class="btn btn-light" type="submit"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Find</span></button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="panel-title">@(Model.ShowHidden ? "Hidden from the pickers" : "In use")</span>
+                <span class="panel-note">
+                    @if (Model.ShowHidden)
+                    {
+                        <a asp-action="Index">Back to the list</a>
+                    }
+                    else if (Model.HiddenCount > 0)
+                    {
+                        <a asp-action="Index" asp-route-hidden="true">@Model.HiddenCount hidden</a>
+                    }
+                </span>
+            </div>
+
+            @if (!Model.Rows.Any())
+            {
+                <div class="empty-state">
+                    <div class="empty-icon"><i class="bi bi-people" aria-hidden="true"></i></div>
+                    <div class="empty-title">@(Model.Q.Length > 0 ? "Nobody by that name" : "Nobody here yet")</div>
+                    <p class="empty-text">Type a name in "Paid to" or "Received from" when you add an entry, or add someone here.</p>
+                </div>
+            }
+            else
+            {
+                <ul class="list-rows">
+                    @foreach (var c in Model.Rows)
+                    {
+                        <li class="list-row">
+                            <span class="cat-icon tone-teal"><i class="bi bi-@(c.Kind switch { CounterpartyKind.Employer => "briefcase", CounterpartyKind.Organisation => "building", CounterpartyKind.Merchant => "shop", _ => "person" })" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <a class="list-row-title" asp-action="Details" asp-route-id="@c.Id">@c.Name</a>
+                                <span class="list-row-sub">
+                                    @c.Kind.Text()@(c.Relationship != null ? " · " + c.Relationship : "")
+                                    · @(c.UseCount == 0 ? "not used yet" : c.UseCount == 1 ? "1 entry" : $"{c.UseCount} entries")
+                                </span>
+                            </div>
+                            <div class="list-row-end text-end">
+                                @if (c.Received > 0)
+                                {
+                                    <div class="amount num text-success">+@Money.Format(c.Received, c.ReportingCurrency)</div>
+                                }
+                                @if (c.Paid > 0)
+                                {
+                                    <div class="amount num">−@Money.Format(c.Paid, c.ReportingCurrency)</div>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header"><span class="panel-title">Add someone</span></div>
+            <div class="card-body">
+                <form asp-action="Create" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                    <partial name="_Form" for="Form" />
+                    <div class="form-actions">
+                        <button class="btn btn-primary" type="submit">Add</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <p class="small text-muted mt-3">
+            <i class="bi bi-shield-lock" aria-hidden="true"></i>
+            Names and notes about people are private to you. They are included in your data download and removed when you close your account.
+        </p>
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

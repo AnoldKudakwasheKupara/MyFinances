@@ -111,6 +111,11 @@ namespace MyFinances.Entities
 
         public string Counterparty { get; set; } = string.Empty;
 
+        /// <summary>The payer or payee record for <see cref="Counterparty"/>, so debts and entries line up per person.</summary>
+        public int? CounterpartyId { get; set; }
+
+        public Counterparty? Party { get; set; }
+
         public DebtType Type { get; set; }
 
         public decimal OriginalAmount { get; set; }

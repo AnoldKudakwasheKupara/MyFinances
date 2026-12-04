@@ -45,6 +45,15 @@ namespace MyFinances.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConfirmGroups()
+        {
+            TempData["Flash"] = (await _categories.ConfirmGroupsAsync()).Message;
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Active(int id, bool active)
         {
             var result = await _categories.SetActiveAsync(id, active);
@@ -86,7 +95,8 @@ namespace MyFinances.Controllers
                         Id = row.Category.Id,
                         Name = row.Category.Name,
                         Kind = row.Category.Kind,
-                        Icon = row.Category.Icon
+                        Icon = row.Category.Icon,
+                        Group = row.Category.Group
                     };
                 }
             }

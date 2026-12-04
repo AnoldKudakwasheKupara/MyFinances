@@ -28,7 +28,8 @@ namespace MyFinances.Contracts
         decimal InterestPaid,
         decimal Outstanding,
         decimal Percent,
-        bool IsOverdue);
+        bool IsOverdue,
+        int? CounterpartyId = null);
 
     /// <summary>
     /// What is outstanding on active debts in the reporting currency at

@@ -11,7 +11,8 @@ public sealed record QuickAddEntry(
 	int? CategoryId,
 	int? ToAccountId,
 	decimal? ToAmount,
-	string? Description);
+	string? Description,
+	string? Counterparty = null);
 
 /// <summary>
 /// What quick add remembers on this phone, so the next entry takes

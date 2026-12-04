@@ -4,7 +4,7 @@ using MyFinances.Mobile.Services;
 namespace MyFinances.Mobile.Pages;
 
 /// <summary>
-/// The ten reports, as the website's Reports &amp; analytics page lists
+/// The reports, as the website's Reports &amp; analytics page lists
 /// them. Each opens on its own screen with dates, figures, a chart, the
 /// table and CSV/PDF downloads.
 /// </summary>
@@ -156,6 +156,9 @@ public static class ReportIcons
 		"expenses" => Icons.ArrowUp,
 		"income-vs-expenses" => ChartColumn,
 		"spending-by-category" => ChartPie,
+		"spending-by-group" => Icons.Layers,
+		"income-by-source" => Icons.HandCoins,
+		"spending-by-recipient" => Icons.Cart,
 		"account-balances" => Icons.Bank,
 		"cash-flow" => Water,
 		"budget-performance" => Gauge,

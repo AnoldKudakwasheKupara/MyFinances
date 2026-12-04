@@ -196,6 +196,32 @@ namespace MyFinances.Tests
 		}
 
 		[Fact]
+		public async Task A_new_name_typed_offline_becomes_one_payee_once_sent()
+		{
+			var app = await SignedInAppAsync();
+			var bank = await app.AccountAsync("Bank", 100);
+			var food = await app.CategoryAsync(CategoryKind.Expense);
+
+			app.Line.Mode = LineMode.Down;
+
+			var bread = Expense(bank, food, 2, "Bread");
+			bread.Counterparty = "Corner Shop";
+			var milk = Expense(bank, food, 1, "Milk");
+			milk.Counterparty = "corner  shop";
+
+			await app.Outbox.QueueCreateAsync(bread, "Bread");
+			await app.Outbox.QueueCreateAsync(milk, "Milk");
+			Assert.Equal(SyncOutcome.Offline, await app.Sync.RunAsync());
+
+			app.Line.Mode = LineMode.Up;
+			Assert.Equal(SyncOutcome.Done, await app.Sync.RunAsync());
+
+			var shop = Assert.Single(await app.Api.GetAsync<List<CounterpartyResponse>>("counterparties"));
+			Assert.Equal("Corner Shop", shop.Name);
+			Assert.Equal(2, shop.ExpenseCount);
+		}
+
+		[Fact]
 		public async Task The_queue_survives_the_app_closing()
 		{
 			var app = await SignedInAppAsync();

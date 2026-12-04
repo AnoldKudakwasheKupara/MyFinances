@@ -9,7 +9,7 @@ using MyFinances.Services.Reporting;
 namespace MyFinances.Controllers.Api
 {
     /// <summary>
-    /// The ten reports, built by the same <see cref="ReportService"/> as
+    /// The reports, built by the same <see cref="ReportService"/> as
     /// the website's reports pages, and downloaded as the same CSV and
     /// PDF files.
     /// </summary>

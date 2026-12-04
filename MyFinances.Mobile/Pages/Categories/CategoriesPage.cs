@@ -137,9 +137,20 @@ public sealed class CategoriesPage : ContentPage
 		_drawn = true;
 		_lists.Children.Clear();
 
+		// The one-time check of the groups worked out from the names.
+		var guessed = rows.Count(r => r.Kind == CategoryKind.Expense && !r.GroupChosen);
+
+		if (guessed > 0)
+		{
+			_lists.Children.Add(HoldingsParts.Alert(
+				$"Check your spending groups. {guessed} {(guessed == 1 ? "category was" : "categories were")} put in a group from the name, " +
+				"marked \"suggested\". Change any that are wrong, then confirm.",
+				warning: false, ConfirmGroupsAsync, "The groups are right"));
+		}
+
 		foreach (var (title, kind) in new[] { ("Expense categories", CategoryKind.Expense), ("Income categories", CategoryKind.Income) })
 		{
-			var mine = rows.Where(r => r.Kind == kind).OrderBy(r => r.Name).ToList();
+			var mine = rows.Where(r => r.Kind == kind).OrderBy(r => r.Group).ThenBy(r => r.Name).ToList();
 			var body = new VerticalStackLayout();
 
 			if (mine.Count == 0)
@@ -163,9 +174,10 @@ public sealed class CategoriesPage : ContentPage
 	private Grid Row(CategoryRowResponse c)
 	{
 		var sub = new HorizontalStackLayout { Spacing = 6 };
+		var group = c.Group is { } g ? CategoryGroups.Text(g) + (c.GroupChosen ? "" : " (suggested)") + " · " : "";
 		sub.Children.Add(new Label
 		{
-			Text = c.TransactionCount == 0 ? "Not used yet" : $"{c.TransactionCount} transaction(s)",
+			Text = group + (c.TransactionCount == 0 ? "Not used yet" : $"{c.TransactionCount} transaction(s)"),
 			Style = Parts.Style("Muted"),
 			VerticalOptions = LayoutOptions.Center
 		});
@@ -234,6 +246,21 @@ public sealed class CategoriesPage : ContentPage
 				PlanParts.Saved(queued, "Category deleted");
 				await AfterAsync(queued);
 			}
+		}
+		catch (ApiException ex)
+		{
+			await DisplayAlertAsync("Not changed", ex.Message, "OK");
+		}
+	}
+
+	private async Task ConfirmGroupsAsync()
+	{
+		try
+		{
+			var queued = await _changes.SendAsync(HttpMethod.Post, "categories/groups/confirm", null, "Confirming the spending groups", Group);
+
+			PlanParts.Saved(queued, "Groups confirmed");
+			await AfterAsync(queued);
 		}
 		catch (ApiException ex)
 		{

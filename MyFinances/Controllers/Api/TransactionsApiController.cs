@@ -42,6 +42,7 @@ namespace MyFinances.Controllers.Api
                 To = query.To,
                 AccountId = query.AccountId,
                 CategoryId = query.CategoryId,
+                CounterpartyId = query.CounterpartyId,
                 Type = query.Type,
                 Sort = query.Sort,
                 Asc = query.Asc,
@@ -159,6 +160,7 @@ namespace MyFinances.Controllers.Api
                 .Include(t => t.Account)
                 .Include(t => t.ToAccount)
                 .Include(t => t.Category)
+                .Include(t => t.Party)
                 .FirstOrDefaultAsync(t => t.Id == id);
 
         /// <summary>The website's form, so the same field rules are checked.</summary>
@@ -185,6 +187,8 @@ namespace MyFinances.Controllers.Api
             ToAccountId = r.Type == TransactionType.Transfer ? r.ToAccountId : null,
             ToAmount = r.Type == TransactionType.Transfer ? r.ToAmount : null,
             CategoryId = r.Type == TransactionType.Transfer ? null : r.CategoryId,
+            CounterpartyId = r.Type == TransactionType.Transfer ? null : r.CounterpartyId,
+            Counterparty = r.Type == TransactionType.Transfer ? null : r.Counterparty,
             Notes = r.Notes
         };
 
@@ -199,6 +203,7 @@ namespace MyFinances.Controllers.Api
             ToAccountId = t.ToAccountId,
             ToAmount = t.ToAmount,
             CategoryId = t.CategoryId,
+            CounterpartyId = t.CounterpartyId,
             Notes = t.Notes
         };
 

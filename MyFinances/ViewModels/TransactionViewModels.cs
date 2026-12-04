@@ -35,6 +35,11 @@ namespace MyFinances.ViewModels
         [Display(Name = "Category")]
         public int? ExpenseCategoryId { get; set; }
 
+        /// <summary>Who paid or was paid, by name: an existing one, or a new one added on save.</summary>
+        [Display(Name = "Paid to or received from")]
+        [StringLength(100)]
+        public string? Counterparty { get; set; }
+
         [StringLength(1000)]
         public string? Notes { get; set; }
 
@@ -51,6 +56,9 @@ namespace MyFinances.ViewModels
 
         public List<Category> ExpenseCategories { get; set; } = new();
 
+        /// <summary>Names offered as the person types, most used first.</summary>
+        public List<string> CounterpartyNames { get; set; } = new();
+
         public TransactionInput ToInput() => new()
         {
             Type = Type,
@@ -66,6 +74,7 @@ namespace MyFinances.ViewModels
                 TransactionType.Expense => ExpenseCategoryId,
                 _ => null
             },
+            Counterparty = Type is TransactionType.Income or TransactionType.Expense ? Counterparty : null,
             Notes = Notes
         };
     }
@@ -89,5 +98,8 @@ namespace MyFinances.ViewModels
         public int Unconverted { get; init; }
 
         public bool HasAccounts { get; init; }
+
+        /// <summary>Set when the list shows one payer or payee's entries only.</summary>
+        public string? CounterpartyName { get; init; }
     }
 }

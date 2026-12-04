@@ -36,6 +36,10 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 	private readonly Picker _category = new() { Title = "Choose a category" };
 	private readonly Picker _toAccount = new() { Title = "Choose an account" };
 	private readonly Entry _received = new() { Keyboard = Keyboard.Numeric, Placeholder = "0.00" };
+	private readonly Entry _payer = new() { Placeholder = "Optional: a shop, employer or relative", MaxLength = Counterparties.MaxName };
+	private readonly Label _payerLabel = new() { Text = "Paid to", Style = Parts.Style("FieldLabel") };
+	private readonly VerticalStackLayout _payerField;
+	private List<CounterpartyResponse> _payers = [];
 	private readonly Editor _notes = new() { Placeholder = "Optional", AutoSize = EditorAutoSizeOption.TextChanges, MinimumHeightRequest = 70 };
 
 	private readonly Label _amountError = Parts.ErrorLabel();
@@ -133,6 +137,37 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		cancel.Clicked += async (_, _) => await Shell.Current.GoToAsync("..");
 
 		_categoryField = Parts.Field("Category", _category, error: _categoryError);
+
+		// Typed, or picked from the list; a new name is added when the entry is saved.
+		var pickPayer = new Button
+		{
+			Text = Icons.Users,
+			FontFamily = "FA",
+			FontSize = 15,
+			WidthRequest = 48,
+			Padding = 0,
+			Style = Parts.Style("LinkButton")
+		};
+
+		SemanticProperties.SetDescription(pickPayer, "Choose from your payers and payees");
+		pickPayer.Clicked += async (_, _) => await PickPayerAsync();
+
+		_payerField = new VerticalStackLayout
+		{
+			Children =
+			{
+				_payerLabel,
+				new Border
+				{
+					Style = Parts.Style("Field"),
+					Content = new Grid
+					{
+						ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+						Children = { _payer, pickPayer.Column(1) }
+					}
+				}
+			}
+		};
 		_toAccountField = Parts.Field("To account", _toAccount, error: _toAccountError);
 		_receivedField = Parts.Field("Amount received", _received,
 			"The two accounts are in different currencies: enter what arrived.", _receivedError);
@@ -173,6 +208,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 								Parts.Field("Description", _description, error: _descriptionError),
 								accountField,
 								_categoryField,
+								_payerField,
 								_toAccountField,
 								_receivedField,
 								Parts.Field("Notes", _notes),
@@ -280,6 +316,9 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			if (_query.TryGetValue("description", out var description))
 				_description.Text = description?.ToString();
 
+			if (_query.TryGetValue("counterparty", out var counterparty))
+				_payer.Text = counterparty?.ToString();
+
 			if (_query.TryGetValue("date", out var date) && DateOnly.TryParse(date?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d))
 				_date.Date = d.ToDateTime(TimeOnly.MinValue);
 		}
@@ -291,6 +330,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 	{
 		_accounts = (await _data.LoadAsync("accounts", _api.AccountsAsync)).Value ?? _accounts;
 		_categories = (await _data.LoadAsync("categories", _api.CategoriesAsync)).Value ?? _categories;
+		_payers = (await _data.LoadAsync(PayerParts.CacheKey, () => _api.GetAsync<List<CounterpartyResponse>>("counterparties"))).Value ?? _payers;
 
 		if (_accounts.Count == 0)
 		{
@@ -349,6 +389,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			ToAccountId = t.ToAccountId,
 			ToAmount = t.ToAmount,
 			CategoryId = t.CategoryId,
+			Counterparty = t.CounterpartyName,
 			Notes = t.Notes
 		});
 	}
@@ -385,6 +426,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_date.Date = r.Date.ToDateTime(TimeOnly.MinValue);
 		_description.Text = r.Description;
 		_notes.Text = r.Notes;
+		_payer.Text = r.Counterparty ?? _payers.FirstOrDefault(p => p.Id == r.CounterpartyId)?.Name;
 		_received.Text = r.ToAmount == null ? null : Parts.AmountText(r.ToAmount.Value);
 
 		FillAccounts(r.AccountId, r.ToAccountId);
@@ -463,6 +505,8 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		};
 
 		_categoryField.IsVisible = kind != TransactionType.Transfer;
+		_payerField.IsVisible = kind != TransactionType.Transfer;
+		_payerLabel.Text = kind == TransactionType.Income ? "Received from" : "Paid to";
 		_toAccountField.IsVisible = kind == TransactionType.Transfer;
 
 		FillCategories(keep);
@@ -557,8 +601,35 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			ToAccountId = _kind == TransactionType.Transfer ? to!.Id : null,
 			ToAmount = _receivedField.IsVisible ? received : null,
 			CategoryId = _kind == TransactionType.Transfer ? null : categoryId,
+			Counterparty = _kind == TransactionType.Transfer || Counterparties.Clean(_payer.Text).Length == 0 ? null : Counterparties.Clean(_payer.Text),
 			Notes = string.IsNullOrWhiteSpace(_notes.Text) ? null : _notes.Text.Trim()
 		};
+	}
+
+	/// <summary>The names in use, most used for this kind of entry first.</summary>
+	private async Task PickPayerAsync()
+	{
+		var income = _kind == TransactionType.Income;
+		var names = _payers
+			.Where(p => p.IsActive)
+			.OrderByDescending(p => income ? p.IncomeCount : p.ExpenseCount)
+			.ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+			.Select(p => p.Name)
+			.ToArray();
+
+		if (names.Length == 0)
+		{
+			await DisplayAlertAsync("Nobody yet", "Type a name: it's added when you save.", "OK");
+			return;
+		}
+
+		const string none = "Nobody";
+		var pick = await DisplayActionSheetAsync(income ? "Received from" : "Paid to", "Cancel", null, [none, .. names]);
+
+		if (pick == none)
+			_payer.Text = null;
+		else if (pick != null && pick != "Cancel")
+			_payer.Text = pick;
 	}
 
 	private async Task SaveAsync()

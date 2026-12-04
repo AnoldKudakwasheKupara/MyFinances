@@ -77,9 +77,36 @@ namespace MyFinances.Services
             category.Name = name;
             category.Icon = string.IsNullOrWhiteSpace(form.Icon) ? "tag" : form.Icon.Trim();
 
+            // Only spending has a group; left empty, a new one is guessed
+            // from its name and a changed one keeps the group it had.
+            if (category.Kind == CategoryKind.Income)
+                category.Group = null;
+            else if (form.Group != null)
+                category.Group = form.Group;
+
             await _context.SaveChangesAsync();
 
             return ServiceResult.Ok(id == null ? $"{name} was added." : $"{name} was updated.");
+        }
+
+        /// <summary>
+        /// The one-time check of the groups worked out from names: every
+        /// spending category still on a guess keeps that guess as its choice.
+        /// </summary>
+        public async Task<ServiceResult> ConfirmGroupsAsync()
+        {
+            var guessed = await _context.Categories
+                .Where(c => c.Kind == CategoryKind.Expense && c.Group == null)
+                .ToListAsync();
+
+            foreach (var c in guessed)
+                c.Group = Contracts.CategoryGroups.Guess(c.Name);
+
+            await _context.SaveChangesAsync();
+
+            return ServiceResult.Ok(guessed.Count == 0
+                ? "Every category already has its group."
+                : "The groups are confirmed. Change any of them at any time.");
         }
 
         public async Task<ServiceResult> SetActiveAsync(int id, bool active)

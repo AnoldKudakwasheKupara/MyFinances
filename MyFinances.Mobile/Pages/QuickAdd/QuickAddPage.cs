@@ -55,6 +55,10 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private readonly HorizontalStackLayout _accountRow = new() { Spacing = 8 };
 	private readonly Label _accountError = Parts.ErrorLabel();
 
+	private readonly VerticalStackLayout _payerSection = new() { Spacing = 8 };
+	private readonly Label _payerCaption = Caption("Paid to (optional)");
+	private readonly HorizontalStackLayout _payerRow = new() { Spacing = 8 };
+
 	private readonly VerticalStackLayout _categorySection = new() { Spacing = 8 };
 	private readonly Grid _categoryGrid = new() { ColumnSpacing = 8, RowSpacing = 8 };
 	private readonly Label _noCategories = new() { Style = Parts.Style("Muted"), IsVisible = false };
@@ -87,6 +91,12 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 	private List<AccountResponse> _accounts = [];
 	private List<CategoryResponse> _categories = [];
+	private List<CounterpartyResponse> _payers = [];
+
+	/// <summary>Who paid or was paid, by name: one of the list, or new (added when the entry is saved).</summary>
+	private string? _payer;
+
+	private const int FirstPayers = 6;
 	private TransactionType _kind = TransactionType.Expense;
 	private int? _accountId;
 	private int? _toAccountId;
@@ -187,6 +197,11 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 				_accountError
 			}
 		};
+
+		// ----- Who: paid to, or received from -----
+
+		_payerSection.Children.Add(_payerCaption);
+		_payerSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _payerRow });
 
 		// ----- Category, or where a transfer goes -----
 
@@ -323,6 +338,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		_body.Children.Add(repeatScroll);
 		_body.Children.Add(accountSection);
+		_body.Children.Add(_payerSection);
 		_body.Children.Add(_categorySection);
 		_body.Children.Add(_toSection);
 		_body.Children.Add(dateSection);
@@ -415,11 +431,23 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		if (cachedAccounts != null)
 			Ready(cachedAccounts, cachedCategories ?? [], startAccount);
 
+		if (await _data.CachedAsync<List<CounterpartyResponse>>(PayerParts.CacheKey) is { } cachedPayers)
+		{
+			_payers = cachedPayers;
+			ShowPayers();
+		}
+
 		var accounts = await _data.LoadAsync("accounts", _api.AccountsAsync);
 		var categories = await _data.LoadAsync("categories", _api.CategoriesAsync);
 
 		if (accounts.Value != null || cachedAccounts == null)
 			Ready(accounts.Value ?? cachedAccounts ?? [], categories.Value ?? cachedCategories ?? [], startAccount);
+
+		if ((await _data.LoadAsync(PayerParts.CacheKey, () => _api.GetAsync<List<CounterpartyResponse>>("counterparties"))).Value is { } payers)
+		{
+			_payers = payers;
+			ShowPayers();
+		}
 	}
 
 	// ---------- Loading ----------
@@ -544,6 +572,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_save.Text = $"Save {kind.ToString().ToLowerInvariant()}";
 
 		_categorySection.IsVisible = kind != TransactionType.Transfer;
+		_payerSection.IsVisible = kind != TransactionType.Transfer;
+		_payerCaption.Text = kind == TransactionType.Income ? "Received from (optional)" : "Paid to (optional)";
 		_toSection.IsVisible = kind == TransactionType.Transfer;
 
 		if (kind == TransactionType.Transfer && _toAccountId == null)
@@ -556,6 +586,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		}
 
 		ShowAccounts();
+		ShowPayers();
 		ShowCategories();
 		ShowRepeat();
 		ShowAmounts();
@@ -590,6 +621,77 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 					ShowDescriptionHint();
 				}, sub: a.Currency.ToString()));
 			}
+		}
+	}
+
+	/// <summary>
+	/// The names used most for this kind of entry, as chips; tap the
+	/// chosen one again to clear it. "New…" types a name, "More…" lists everyone.
+	/// </summary>
+	private void ShowPayers()
+	{
+		_payerRow.Children.Clear();
+
+		if (_kind == TransactionType.Transfer)
+			return;
+
+		var income = _kind == TransactionType.Income;
+		var ranked = _payers
+			.Where(p => p.IsActive)
+			.OrderByDescending(p => income ? p.IncomeCount : p.ExpenseCount)
+			.ThenByDescending(p => p.LastUsed)
+			.ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+			.Select(p => p.Name)
+			.ToList();
+
+		var shown = ranked.Take(FirstPayers).ToList();
+
+		// The chosen one stays in view, new or not among the first.
+		if (_payer != null && !shown.Any(n => SameName(n, _payer)))
+			shown.Insert(0, _payer);
+
+		foreach (var name in shown)
+		{
+			var chosen = _payer != null && SameName(name, _payer);
+			var it = name;
+
+			_payerRow.Children.Add(Chip(name, chosen, () =>
+			{
+				_payer = chosen ? null : it;
+				ShowPayers();
+			}, description: chosen ? $"{name}, chosen. Tap to clear." : name));
+		}
+
+		_payerRow.Children.Add(Chip("New…", false, () => _ = NewPayerAsync(), Icons.Plus, description: "Type a new name"));
+
+		if (ranked.Count > FirstPayers)
+			_payerRow.Children.Add(Chip("More…", false, () => _ = MorePayersAsync(ranked), description: "Choose from everyone"));
+	}
+
+	private static bool SameName(string a, string b) => Counterparties.Normalize(a) == Counterparties.Normalize(b);
+
+	private async Task NewPayerAsync()
+	{
+		var title = _kind == TransactionType.Income ? "Received from" : "Paid to";
+		var typed = await DisplayPromptAsync(title, "A shop, your employer, a relative…", "OK", "Cancel", maxLength: Counterparties.MaxName);
+		var name = Counterparties.Clean(typed);
+
+		if (name.Length == 0)
+			return;
+
+		// A name already on the list is that one, whatever its spacing or case.
+		_payer = _payers.FirstOrDefault(p => SameName(p.Name, name))?.Name ?? name;
+		ShowPayers();
+	}
+
+	private async Task MorePayersAsync(List<string> names)
+	{
+		var pick = await DisplayActionSheetAsync(_kind == TransactionType.Income ? "Received from" : "Paid to", "Cancel", null, names.ToArray());
+
+		if (pick != null && names.Contains(pick))
+		{
+			_payer = pick;
+			ShowPayers();
 		}
 	}
 
@@ -801,6 +903,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_accountId = last.AccountId;
 		_toAccountId = Account(last.ToAccountId) is { IsArchived: false } ? last.ToAccountId : null;
 		_categoryId = last.CategoryId;
+		_payer = last.Counterparty;
 		_allCategories = false;
 
 		if (_categoryId != null && !Choosable().Any(c => c.Id == _categoryId))
@@ -871,6 +974,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		if (!string.IsNullOrWhiteSpace(_description.Text))
 			query["description"] = _description.Text.Trim();
 
+		if (_kind != TransactionType.Transfer && _payer != null)
+			query["counterparty"] = _payer;
+
 		query["date"] = _date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
 		_closing = true;
@@ -940,7 +1046,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			AccountId = from!.Id,
 			ToAccountId = _kind == TransactionType.Transfer ? to!.Id : null,
 			ToAmount = _receivedSection.IsVisible ? received : null,
-			CategoryId = category?.Id
+			CategoryId = category?.Id,
+			Counterparty = _kind == TransactionType.Transfer ? null : _payer
 		};
 	}
 
@@ -1005,7 +1112,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 				request.CategoryId,
 				request.ToAccountId,
 				request.ToAmount,
-				string.IsNullOrWhiteSpace(_description.Text) ? null : request.Description));
+				string.IsNullOrWhiteSpace(_description.Text) ? null : request.Description,
+				request.Counterparty));
 
 			// The entry went in; only its receipt was turned down.
 			if (refused.Count > 0)

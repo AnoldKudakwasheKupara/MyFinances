@@ -17,6 +17,8 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 
 	private readonly Entry _name = new() { Placeholder = "e.g. Groceries" };
 	private readonly Picker _kind = new() { Title = "Kind" };
+	private readonly Picker _group = new() { Title = "Group" };
+	private readonly VerticalStackLayout _groupField;
 	private readonly FlexLayout _icons = new() { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap, Margin = new Thickness(0, 4, 0, 0) };
 	private readonly Dictionary<string, Border> _tiles = new();
 	private readonly Label _nameError = Parts.ErrorLabel();
@@ -40,7 +42,20 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 			_kind.Items.Add(k.ToString());
 
 		_kind.SelectedIndex = 0;
-		_kind.SelectedIndexChanged += (_, _) => PaintIcons();
+		_kind.SelectedIndexChanged += (_, _) =>
+		{
+			PaintIcons();
+			_groupField!.IsVisible = Kinds[Math.Max(0, _kind.SelectedIndex)] == CategoryKind.Expense;
+		};
+
+		// First: worked out from the name. Then the groups in order.
+		_group.Items.Add("Work it out from the name");
+
+		foreach (var g in CategoryGroups.All)
+			_group.Items.Add(CategoryGroups.Text(g));
+
+		_group.SelectedIndex = 0;
+		_groupField = Parts.Field("Group", _group, "Where it counts in reports: Needs, Family support, Giving and so on.");
 
 		foreach (var (name, glyph) in CategoryIcons.All)
 		{
@@ -99,6 +114,7 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 							{
 								Parts.Field("Name", _name, error: _nameError),
 								Parts.Field("Kind", _kind),
+								_groupField,
 								new Label { Text = "Icon", Style = Parts.Style("FieldLabel") },
 								_icons
 							}
@@ -171,7 +187,7 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 		var c = loaded.Value;
 
 		if (c == null && (await _data.CachedAsync<List<CategoryRowResponse>>(CategoriesPage.CacheKey))?.FirstOrDefault(r => r.Id == id) is { } row)
-			c = new CategoryResponse(row.Id, row.Name, row.Kind, row.Icon, row.IsActive);
+			c = new CategoryResponse(row.Id, row.Name, row.Kind, row.Icon, row.IsActive, row.Group);
 
 		_notice.Show(loaded.Problem);
 
@@ -184,6 +200,7 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 		_name.Text = c.Name;
 		_kind.SelectedIndex = Array.IndexOf(Kinds, c.Kind);
 		_icon = c.Icon;
+		_group.SelectedIndex = c.Group is { } g ? CategoryGroups.All.ToList().IndexOf(g) + 1 : 0;
 		PaintIcons();
 	}
 
@@ -201,7 +218,8 @@ public sealed class CategoryFormPage : ContentPage, IQueryAttributable
 		{
 			Name = name,
 			Kind = Kinds[Math.Max(0, _kind.SelectedIndex)],
-			Icon = _icon
+			Icon = _icon,
+			Group = _group.SelectedIndex > 0 ? CategoryGroups.All[_group.SelectedIndex - 1] : null
 		};
 
 		_save.IsEnabled = false;

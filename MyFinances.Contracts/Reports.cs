@@ -2,7 +2,7 @@ using MyFinances.Entities;
 
 namespace MyFinances.Contracts
 {
-    /// <summary>One of the ten reports, as the website's reports page lists it.</summary>
+    /// <summary>One of the reports, as the website's reports page lists it.</summary>
     public record ReportInfo(string Key, string Title, string Description, bool UsesRange);
 
     public record ReportColumnResponse(string Header, bool Numeric);

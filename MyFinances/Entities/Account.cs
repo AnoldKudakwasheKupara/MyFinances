@@ -51,6 +51,13 @@ namespace MyFinances.Entities
 
         public CategoryKind Kind { get; set; }
 
+        /// <summary>
+        /// The headline group of an expense category, once the person has
+        /// chosen or confirmed it. Empty means it is still guessed from the
+        /// name (see CategoryGroups.Of).
+        /// </summary>
+        public CategoryGroup? Group { get; set; }
+
         /// <summary>A Bootstrap Icons name, such as "cart".</summary>
         public string Icon { get; set; } = "tag";
 

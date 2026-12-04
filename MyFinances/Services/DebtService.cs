@@ -36,11 +36,13 @@ namespace MyFinances.Services
 
         private readonly ApplicationDbContext _context;
         private readonly LedgerService _ledger;
+        private readonly CounterpartyService _counterparties;
 
-        public DebtService(ApplicationDbContext context, LedgerService ledger)
+        public DebtService(ApplicationDbContext context, LedgerService ledger, CounterpartyService counterparties)
         {
             _context = context;
             _ledger = ledger;
+            _counterparties = counterparties;
         }
 
         public async Task<List<DebtStanding>> ListAsync()
@@ -71,6 +73,7 @@ namespace MyFinances.Services
         {
             var debt = new Debt { Status = DebtStatus.Active };
             Copy(form, debt);
+            debt.Party = await _counterparties.FindOrAddAsync(debt.Counterparty, CounterpartyService.KindFor(debt.Type));
 
             if (form.DisbursementAccountId != null)
             {
@@ -89,6 +92,8 @@ namespace MyFinances.Services
 
                 if (opening.Transaction!.Currency != form.Currency)
                     return ServiceResult.Refused("The account must be in the same currency as the debt.");
+
+                opening.Transaction.Party = debt.Party;
 
                 debt.Transactions.Add(opening.Transaction);
             }
@@ -129,10 +134,38 @@ namespace MyFinances.Services
                 }
             }
 
+            var oldName = debt.Counterparty;
+
             Copy(form, debt);
             debt.Status = form.Status;
 
-            await _context.SaveChangesAsync();
+            var relink = debt.CounterpartyId == null ||
+                Contracts.Counterparties.Normalize(oldName) != Contracts.Counterparties.Normalize(debt.Counterparty);
+
+            if (relink)
+            {
+                debt.Party = await _counterparties.FindOrAddAsync(debt.Counterparty, CounterpartyService.KindFor(debt.Type));
+
+                foreach (var t in debt.Transactions)
+                    t.Party = debt.Party;
+            }
+
+            await _context.InTransactionAsync(async () =>
+            {
+                await _context.SaveChangesAsync();
+
+                // Repayments and their interest follow the debt to its new name.
+                if (relink)
+                {
+                    var partyId = debt.Party!.Id;
+
+                    await _context.Transactions
+                        .Where(t => t.DebtPayment != null && t.DebtPayment.DebtId == id)
+                        .ExecuteUpdateAsync(u => u.SetProperty(t => t.CounterpartyId, partyId));
+                }
+
+                return true;
+            });
 
             return ServiceResult.Ok("The debt was updated.");
         }
@@ -192,6 +225,7 @@ namespace MyFinances.Services
                     if (!row.Succeeded)
                         return ServiceResult.Refused(row.Error!);
 
+                    row.Transaction!.CounterpartyId = debt.CounterpartyId;
                     payment.Transactions.Add(row.Transaction!);
                 }
 
@@ -212,6 +246,7 @@ namespace MyFinances.Services
                     if (!row.Succeeded)
                         return ServiceResult.Refused(row.Error!);
 
+                    row.Transaction!.CounterpartyId = debt.CounterpartyId;
                     payment.Transactions.Add(row.Transaction!);
                 }
             }

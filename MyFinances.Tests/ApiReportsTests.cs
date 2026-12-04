@@ -25,7 +25,8 @@ namespace MyFinances.Tests
 
         private static readonly string[] Keys =
         [
-            "income", "expenses", "income-vs-expenses", "spending-by-category", "account-balances",
+            "income", "expenses", "income-vs-expenses", "spending-by-category",
+            "spending-by-group", "income-by-source", "spending-by-recipient", "account-balances",
             "cash-flow", "budget-performance", "savings-goals", "debt-summary", "net-worth"
         ];
 
@@ -41,7 +42,7 @@ namespace MyFinances.Tests
         public void Dispose() => _factory.Dispose();
 
         [Fact]
-        public async Task The_list_has_all_ten_reports()
+        public async Task The_list_has_every_report()
         {
             var client = await SignedInAsync();
 

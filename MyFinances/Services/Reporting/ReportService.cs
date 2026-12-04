@@ -5,7 +5,7 @@ using MyFinances.Entities;
 namespace MyFinances.Services.Reporting
 {
     /// <summary>
-    /// The ten reports. Each is built as a <see cref="Report"/> table
+    /// The reports. Each is built as a <see cref="Report"/> table
     /// that the page, the CSV and the PDF all print from. Money in the
     /// reporting currency uses each transaction's stored conversion;
     /// budgets, goals and debts stay in their own currency.
@@ -18,6 +18,9 @@ namespace MyFinances.Services.Reporting
             new("expenses", "Expenses", "arrow-up-right", "Money going out, by category."),
             new("income-vs-expenses", "Income vs expenses", "bar-chart", "Month by month, with what was left over."),
             new("spending-by-category", "Spending by category", "pie-chart", "Where your money went, compared with the period before."),
+            new("spending-by-group", "Spending by group", "diagram-3", "Needs, family support, giving, wants and the rest, compared with the period before."),
+            new("income-by-source", "Income by source", "person-down", "Who your money came from: employers, clients, family."),
+            new("spending-by-recipient", "Spending by recipient", "person-up", "Who your money went to: shops, family, church, landlords."),
             new("account-balances", "Account balances", "bank", "What each account held on a day, in its own currency and yours.", UsesRange: false),
             new("cash-flow", "Monthly cash flow", "water", "Everything that moved in and out of your accounts, including debt principal."),
             new("budget-performance", "Budget performance", "speedometer", "Each budget against what was actually spent, period by period."),
@@ -115,6 +118,9 @@ namespace MyFinances.Services.Reporting
                 case "expenses": await ByCategoryAsync(report, TransactionType.Expense); break;
                 case "income-vs-expenses": await IncomeVsExpensesAsync(report); break;
                 case "spending-by-category": await SpendingAsync(report); break;
+                case "spending-by-group": await GroupsAsync(report); break;
+                case "income-by-source": await ByPartyAsync(report, TransactionType.Income); break;
+                case "spending-by-recipient": await ByPartyAsync(report, TransactionType.Expense); break;
                 case "account-balances": await BalancesAsync(report); break;
                 case "cash-flow": await CashFlowAsync(report); break;
                 case "budget-performance": await BudgetsAsync(report); break;
@@ -264,6 +270,102 @@ namespace MyFinances.Services.Reporting
             var previousRange = Periods.Previous(report.Range);
             report.Notes.Add($"The period before is {previousRange.Start:d MMM yyyy} – {previousRange.End:d MMM yyyy}.");
             NoteUnconverted(report, flows.Unconverted + before.Unconverted);
+        }
+
+        /// <summary>Spending by headline group; each group's categories are listed beside it.</summary>
+        private async Task GroupsAsync(Report report)
+        {
+            var flows = await _analytics.FlowsAsync(report.Range);
+            var before = await _analytics.FlowsAsync(Periods.Previous(report.Range));
+
+            var now = Analytics.ByGroup(flows);
+            var then = Analytics.ByGroup(before).ToDictionary(g => g.Name, g => g.Amount);
+
+            report.Columns.AddRange([new("Group"), new("Categories"), new("Spent", true), new("Share", true), new("Period before", true), new("Change", true)]);
+
+            foreach (var g in now)
+            {
+                var previous = then.GetValueOrDefault(g.Name);
+
+                var categories = flows.Of(TransactionType.Expense)
+                    .Where(f => Analytics.GroupName(f) == g.Name)
+                    .GroupBy(f => f.Category)
+                    .OrderByDescending(c => c.Sum(f => f.Amount))
+                    .Select(c => c.Key);
+
+                report.Add(
+                    g.Name,
+                    string.Join(", ", categories),
+                    ReportCell.Money(g.Amount, report.Currency),
+                    ReportCell.Percent(g.Share),
+                    ReportCell.Money(previous, report.Currency),
+                    previous == 0 ? "new" : ReportCell.Percent(Math.Round((g.Amount - previous) / previous * 100, 1)));
+            }
+
+            foreach (var gone in then.Where(t => now.All(n => n.Name != t.Key)))
+                report.Add(gone.Key, "", ReportCell.Money(0, report.Currency), ReportCell.Percent(0), ReportCell.Money(gone.Value, report.Currency), ReportCell.Percent(-100));
+
+            report.Totals =
+            [
+                "Total",
+                "",
+                ReportCell.Money(flows.Expenses, report.Currency),
+                ReportCell.Percent(now.Any() ? 100 : null),
+                ReportCell.Money(before.Expenses, report.Currency),
+                ReportCell.Percent(before.Expenses == 0 ? null : Math.Round((flows.Expenses - before.Expenses) / before.Expenses * 100, 1))
+            ];
+
+            if (now.Any())
+                report.Chart = new ReportChart("share", Share(report, now));
+
+            var previousRange = Periods.Previous(report.Range);
+            report.Notes.Add($"The period before is {previousRange.Start:d MMM yyyy} – {previousRange.End:d MMM yyyy}.");
+            report.Notes.Add("Groups are set on the Categories page; a category not yet checked is grouped by its name.");
+            NoteUnconverted(report, flows.Unconverted + before.Unconverted);
+        }
+
+        /// <summary>Income by who paid it, or spending by who was paid. Entries naming nobody are a row of their own.</summary>
+        private async Task ByPartyAsync(Report report, TransactionType type)
+        {
+            var flows = await _analytics.FlowsAsync(report.Range);
+            var totals = Analytics.ByParty(flows, type);
+            var income = type == TransactionType.Income;
+
+            report.Columns.AddRange([new(income ? "Source" : "Recipient"), new("Transactions", true), new($"Amount ({report.Currency})", true), new("Share", true)]);
+
+            foreach (var t in totals)
+            {
+                report.Add(
+                    t.Name,
+                    ReportCell.Number(flows.Of(type).Count(f => f.CounterpartyId == t.CategoryId), "0"),
+                    ReportCell.Money(t.Amount, report.Currency),
+                    ReportCell.Percent(t.Share));
+            }
+
+            report.Totals =
+            [
+                "Total",
+                ReportCell.Number(flows.Of(type).Count(), "0"),
+                ReportCell.Money(totals.Sum(t => t.Amount), report.Currency),
+                ReportCell.Percent(totals.Any() ? 100 : null)
+            ];
+
+            if (totals.Any())
+                report.Chart = new ReportChart("share", Share(report, totals));
+
+            var unnamed = flows.Of(type).Where(f => f.CounterpartyId == null).Sum(f => f.Amount);
+
+            if (unnamed > 0)
+            {
+                report.Notes.Add(
+                    $"{Money.Format(unnamed, report.Currency)} has no {(income ? "source" : "recipient")} named. " +
+                    $"Name one on each entry (\"{(income ? "Received from" : "Paid to")}\") to see it here.");
+            }
+
+            if (!income)
+                report.Notes.Add("Money lent or repaid on a debt is not spending; see the debt summary.");
+
+            NoteUnconverted(report, flows.Unconverted);
         }
 
         private async Task BalancesAsync(Report report)

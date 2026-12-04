@@ -5,7 +5,18 @@ using MyFinances.Entities;
 namespace MyFinances.Services.Reporting
 {
     /// <summary>One income or expense line, in the reporting currency.</summary>
-    public record Flow(DateOnly Date, TransactionType Type, int? CategoryId, string Category, string Icon, decimal Amount, string Description, int AccountId);
+    public record Flow(
+        DateOnly Date,
+        TransactionType Type,
+        int? CategoryId,
+        string Category,
+        string Icon,
+        decimal Amount,
+        string Description,
+        int AccountId,
+        int? CounterpartyId = null,
+        string? Counterparty = null,
+        CategoryGroup? Group = null);
 
     public class FlowSet
     {
@@ -70,7 +81,11 @@ namespace MyFinances.Services.Reporting
                     t.ReportingAmount,
                     t.ReportingCurrency,
                     t.Description,
-                    t.AccountId
+                    t.AccountId,
+                    t.CounterpartyId,
+                    Counterparty = t.Party != null ? t.Party.Name : null,
+                    CategoryKind = t.Category != null ? (CategoryKind?)t.Category.Kind : null,
+                    CategoryGroup = t.Category != null ? t.Category.Group : null
                 })
                 .ToListAsync();
 
@@ -79,7 +94,10 @@ namespace MyFinances.Services.Reporting
             return new FlowSet
             {
                 Rows = usable
-                    .Select(r => new Flow(r.Date, r.Type, r.CategoryId, r.Category ?? "Uncategorised", r.Icon ?? "tag", r.ReportingAmount!.Value, r.Description, r.AccountId))
+                    .Select(r => new Flow(
+                        r.Date, r.Type, r.CategoryId, r.Category ?? "Uncategorised", r.Icon ?? "tag", r.ReportingAmount!.Value, r.Description, r.AccountId,
+                        r.CounterpartyId, r.Counterparty,
+                        r.CategoryKind == null ? null : Contracts.CategoryGroups.Of(r.CategoryKind.Value, r.CategoryGroup, r.Category)))
                     .ToList(),
                 Unconverted = rows.Count - usable.Count
             };
@@ -96,6 +114,51 @@ namespace MyFinances.Services.Reporting
                     g.Key.CategoryId,
                     g.Key.Category,
                     g.Key.Icon,
+                    g.Sum(r => r.Amount),
+                    total == 0 ? 0 : Math.Round(g.Sum(r => r.Amount) / total * 100, 1)))
+                .OrderByDescending(c => c.Amount)
+                .ToList();
+        }
+
+        public const string NoParty = "Nobody named";
+
+        /// <summary>
+        /// Totals per payer or payee. CategoryId carries the payer's id
+        /// (null for entries naming nobody), so the rows can be counted.
+        /// </summary>
+        public static List<CategoryTotal> ByParty(FlowSet flows, TransactionType type)
+        {
+            var rows = flows.Of(type).ToList();
+            var total = rows.Sum(r => r.Amount);
+
+            return rows
+                .GroupBy(r => r.CounterpartyId)
+                .Select(g => new CategoryTotal(
+                    g.Key,
+                    g.Key == null ? NoParty : g.First().Counterparty ?? NoParty,
+                    "person",
+                    g.Sum(r => r.Amount),
+                    total == 0 ? 0 : Math.Round(g.Sum(r => r.Amount) / total * 100, 1)))
+                .OrderBy(c => c.CategoryId == null)
+                .ThenByDescending(c => c.Amount)
+                .ToList();
+        }
+
+        public static string GroupName(Flow f) =>
+            Contracts.CategoryGroups.Text(f.Group ?? CategoryGroup.Other);
+
+        /// <summary>Spending per headline group, largest first.</summary>
+        public static List<CategoryTotal> ByGroup(FlowSet flows)
+        {
+            var rows = flows.Of(TransactionType.Expense).ToList();
+            var total = rows.Sum(r => r.Amount);
+
+            return rows
+                .GroupBy(GroupName)
+                .Select(g => new CategoryTotal(
+                    null,
+                    g.Key,
+                    "diagram-3",
                     g.Sum(r => r.Amount),
                     total == 0 ? 0 : Math.Round(g.Sum(r => r.Amount) / total * 100, 1)))
                 .OrderByDescending(c => c.Amount)

@@ -17,13 +17,16 @@ The architecture, schema and money rules are in
   goals; bills due; a period summary; quick actions.
 - **Transactions** — income, expenses and transfers (including between
   currencies) with receipts, search, filters, sorting, paging and CSV
-  export.
+  export. Each income or expense can name who paid or was paid.
+- **Payers & payees** — employers, relatives, shops, your church: what
+  you received from and paid to each, and their debts.
 - **Accounts** — bank, mobile money, cash, savings, investment. Balances
   are always worked out from the opening balance and the ledger.
 - **Budgets, savings goals, debts & loans, bills** — with warnings,
   progress, principal/interest split, pay-once bills and reminders.
 - **Assets & liabilities** — valuations over time and net worth.
-- **Reports** — ten reports, each exportable to CSV and PDF with exactly
+- **Reports** — thirteen reports, including spending by group (needs, family
+  support, giving…), income by source and spending by recipient, each exportable to CSV and PDF with exactly
   the figures shown.
 - **Settings** — main currency, date format, financial year, budget
   thresholds, theme, reminders, categories, exchange rates and a full

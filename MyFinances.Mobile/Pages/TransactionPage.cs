@@ -135,6 +135,7 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 		}
 
 		Line("Category", t.CategoryName);
+		Line(t.Type is TransactionType.Income or TransactionType.DebtIn ? "Received from" : "Paid to", t.CounterpartyName);
 
 		if (t.ReportingCurrency != null && t.ReportingCurrency != t.Currency)
 		{

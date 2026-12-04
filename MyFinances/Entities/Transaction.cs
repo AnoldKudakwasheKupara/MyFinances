@@ -53,6 +53,11 @@ namespace MyFinances.Entities
 
         public Category? Category { get; set; }
 
+        /// <summary>Who paid (income) or was paid (expense). Optional.</summary>
+        public int? CounterpartyId { get; set; }
+
+        public Counterparty? Party { get; set; }
+
         public string? Notes { get; set; }
 
         /// <summary>The stored file's name under the receipts folder.</summary>

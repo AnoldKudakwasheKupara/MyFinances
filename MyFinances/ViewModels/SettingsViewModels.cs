@@ -3,7 +3,13 @@ using MyFinances.Entities;
 
 namespace MyFinances.ViewModels
 {
-    public record CategoryRow(Category Category, int TransactionCount);
+    public record CategoryRow(Category Category, int TransactionCount)
+    {
+        /// <summary>Where it counts: chosen, or guessed from the name until confirmed. Null for income.</summary>
+        public CategoryGroup? Group => Contracts.CategoryGroups.Of(Category.Kind, Category.Group, Category.Name);
+
+        public bool GroupChosen => Category.Group != null;
+    }
 
     public class CategoryFormViewModel
     {
@@ -18,6 +24,9 @@ namespace MyFinances.ViewModels
         [StringLength(40)]
         [RegularExpression("^[a-z0-9-]*$", ErrorMessage = "Pick an icon from the list.")]
         public string? Icon { get; set; } = "tag";
+
+        /// <summary>For spending. Empty: worked out from the name.</summary>
+        public CategoryGroup? Group { get; set; }
     }
 
     public class CategoriesViewModel
@@ -27,6 +36,9 @@ namespace MyFinances.ViewModels
         public List<CategoryRow> Expense { get; init; } = new();
 
         public CategoryFormViewModel Form { get; init; } = new();
+
+        /// <summary>Spending categories whose group is still a guess, waiting for the one-time check.</summary>
+        public int GuessedGroups => Expense.Count(r => !r.GroupChosen);
 
         public static readonly IReadOnlyList<string> Icons =
         [

@@ -71,13 +71,14 @@ Enums are stored as text so the database stays readable.
 | `AspNetUsers` | `FullName` | Identity, `int` keys |
 | `UserSettings` | `UserId` (PK/FK), `ReportingCurrency`, `DateFormat`, `FinancialYearStartMonth`, `DefaultDashboardPeriod`, `BudgetWarningPercent`, `BudgetLimitPercent`, `Theme`, `BillReminderDays`, `EmailReminders` | one row per user |
 | `Accounts` | `Name`, `Type`, `Currency`, `OpeningBalance`, `OpeningDate`, `Description`, `IsArchived` | balance is never stored |
-| `Categories` | `Name`, `Kind` (Income/Expense), `Icon`, `IsActive` | defaults seeded per user at sign-up; unique (`UserId`, `Kind`, `Name`) |
+| `Categories` | `Name`, `Kind` (Income/Expense), `Icon`, `IsActive`, `Group` (expense only; empty = guessed from the name) | defaults seeded per user at sign-up; unique (`UserId`, `Kind`, `Name`) |
 | `ExchangeRates` | `FromCurrency`, `ToCurrency`, `Rate`, `EffectiveDate` | entered by hand; unique per pair and day |
-| `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
+| `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `CounterpartyId`, `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
+| `Counterparties` | `Name`, `NormalizedName`, `Kind` (Person/Employer/Organisation/Merchant), `Relationship`, `Notes`, `IsActive` | payers and payees; unique (`UserId`, `NormalizedName`) — spacing and case ignored |
 | `Budgets` | `Name`, `CategoryId`, `Period`, `Amount`, `Currency`, `StartDate`, `EndDate` | |
 | `SavingsGoals` | `Name`, `Description`, `TargetAmount`, `Currency`, `TargetDate`, `AccountId`, `Status` | |
 | `GoalContributions` | `GoalId`, `Date`, `Amount` (negative = withdrawal), `TransactionId` | |
-| `Debts` | `Direction` (IOwe/OwedToMe), `Description`, `Counterparty`, `Type`, `OriginalAmount`, `Currency`, `StartDate`, `DueDate`, `InterestRate`, `RepaymentFrequency`, `RepaymentAmount`, `Notes`, `Status` | outstanding balance is calculated |
+| `Debts` | `Direction` (IOwe/OwedToMe), `Description`, `Counterparty`, `CounterpartyId`, `Type`, `OriginalAmount`, `Currency`, `StartDate`, `DueDate`, `InterestRate`, `RepaymentFrequency`, `RepaymentAmount`, `Notes`, `Status` | outstanding balance is calculated |
 | `DebtPayments` | `DebtId`, `Date`, `Principal`, `Interest`, `AccountId`, `Notes` | ledger rows point back to it |
 | `Bills` | `Name`, `Type`, `Amount`, `Currency`, `CategoryId`, `AccountId`, `Frequency`, `NextDueDate`, `ReminderDays`, `IsActive`, `Notes` | |
 | `BillPayments` | `BillId`, `DueDate`, `PaidDate`, `Amount`, `TransactionId` | unique (`BillId`, `DueDate`) — an occurrence can be paid once |
@@ -90,9 +91,9 @@ cannot be deleted, only archived or deactivated. Child rows (contributions, paym
 from their parent, and their linked ledger rows are removed in the same
 database transaction by the owning service.
 
-Only top-level
-tables cascade from the user; child tables go with their parent, and
-the ledger cascades from nothing. Closing an account therefore deletes
+Every table but
+the ledger cascades from the user (child tables also go with their
+parent); the ledger cascades from nothing. Closing an account therefore deletes
 the person's ledger and then their sign-in, in one database
 transaction, and everything else follows.
 
@@ -139,7 +140,17 @@ shown beside converted totals.
 
 **Categories.** Income needs an active income category, expense an active
 expense category, transfers none. Deactivated categories keep their
-history but are not offered for new entries.
+history but are not offered for new entries. Each expense category sits
+in a group (Needs, Household, Giving, Family support, Wants, Savings &
+investing, Debt repayment, Other); until the person confirms or picks
+one, the group is guessed from the name, the same way on the phone.
+
+**Payers and payees.** An income or expense entry may name who the
+money came from or went to. A name the person has not used before is
+added on save (matched with spacing and case ignored), so the phone can
+name someone new while offline. A debt points to the same person; the
+money it moves is linked to them too. Transfers never have one. A payer
+with history cannot be deleted, only merged into another or hidden.
 
 **Budgets.** Spending = expenses in the budget's category inside the
 period window (month, quarter or year from the start date, until the end

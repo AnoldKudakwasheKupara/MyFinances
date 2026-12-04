@@ -22,20 +22,27 @@ namespace MyFinances.Controllers.Api
         /// <summary>Every category, inactive ones too so old entries still show theirs.</summary>
         [HttpGet]
         public async Task<List<CategoryResponse>> List() =>
-            await _context.Categories
+            (await _context.Categories
                 .AsNoTracking()
                 .OrderBy(c => c.Kind)
                 .ThenBy(c => c.Name)
-                .Select(c => new CategoryResponse(c.Id, c.Name, c.Kind, c.Icon, c.IsActive))
-                .ToListAsync();
+                .ToListAsync())
+                .Select(c => new CategoryResponse(c.Id, c.Name, c.Kind, c.Icon, c.IsActive, CategoryGroups.Of(c.Kind, c.Group, c.Name)))
+                .ToList();
 
         /// <summary>The website's Categories page: each with how many transactions use it.</summary>
         [HttpGet("manage")]
         public async Task<List<CategoryRowResponse>> Manage() =>
             (await _categories.ListAsync())
                 .Select(r => new CategoryRowResponse(
-                    r.Category.Id, r.Category.Name, r.Category.Kind, r.Category.Icon, r.Category.IsActive, r.TransactionCount))
+                    r.Category.Id, r.Category.Name, r.Category.Kind, r.Category.Icon, r.Category.IsActive, r.TransactionCount,
+                    r.Group, r.GroupChosen))
                 .ToList();
+
+        /// <summary>The one-time check: the groups guessed from names become the chosen ones.</summary>
+        [HttpPost("groups/confirm")]
+        public async Task<IActionResult> ConfirmGroups() =>
+            From(await _categories.ConfirmGroupsAsync(), NoContent);
 
         /// <summary>The icon names a category may use, in the website's order.</summary>
         [HttpGet("icons")]
@@ -46,7 +53,7 @@ namespace MyFinances.Controllers.Api
         {
             var c = await _context.Categories.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
 
-            return c == null ? NotFound() : new CategoryResponse(c.Id, c.Name, c.Kind, c.Icon, c.IsActive);
+            return c == null ? NotFound() : new CategoryResponse(c.Id, c.Name, c.Kind, c.Icon, c.IsActive, CategoryGroups.Of(c.Kind, c.Group, c.Name));
         }
 
         [HttpPost]
@@ -96,7 +103,8 @@ namespace MyFinances.Controllers.Api
             Id = id,
             Name = r.Name ?? string.Empty,
             Kind = r.Kind,
-            Icon = string.IsNullOrWhiteSpace(r.Icon) ? null : r.Icon.Trim()
+            Icon = string.IsNullOrWhiteSpace(r.Icon) ? null : r.Icon.Trim(),
+            Group = r.Group
         };
 
         /// <summary>The form's own rules, and an icon from the website's list.</summary>

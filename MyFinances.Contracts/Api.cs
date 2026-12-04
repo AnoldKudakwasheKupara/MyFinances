@@ -138,7 +138,8 @@ namespace MyFinances.Contracts
 
     // ---------- Categories ----------
 
-    public record CategoryResponse(int Id, string Name, CategoryKind Kind, string Icon, bool IsActive);
+    /// <summary>Group is where an expense category counts (chosen, or guessed from its name); null for income.</summary>
+    public record CategoryResponse(int Id, string Name, CategoryKind Kind, string Icon, bool IsActive, CategoryGroup? Group = null);
 
     // ---------- Transactions ----------
 
@@ -162,7 +163,9 @@ namespace MyFinances.Contracts
         string? ReceiptFileName,
         Currency? ReportingCurrency,
         decimal? ReportingAmount,
-        bool IsLinked)
+        bool IsLinked,
+        int? CounterpartyId = null,
+        string? CounterpartyName = null)
     {
         public bool HasReceipt => ReceiptFileName != null;
     }
@@ -193,6 +196,16 @@ namespace MyFinances.Contracts
 
         public int? CategoryId { get; set; }
 
+        /// <summary>Who paid or was paid, by id; for income and expenses only.</summary>
+        public int? CounterpartyId { get; set; }
+
+        /// <summary>
+        /// Or by name, when CounterpartyId is empty: an existing payer or
+        /// payee of that name, else a new one. This is how the phone
+        /// adds someone new while offline.
+        /// </summary>
+        public string? Counterparty { get; set; }
+
         public string? Notes { get; set; }
     }
 
@@ -208,6 +221,8 @@ namespace MyFinances.Contracts
         public int? AccountId { get; set; }
 
         public int? CategoryId { get; set; }
+
+        public int? CounterpartyId { get; set; }
 
         public TransactionType? Type { get; set; }
 

@@ -89,6 +89,7 @@ namespace MyFinances.Services
                 Recent = await touching
                     .AsNoTracking()
                     .Include(t => t.Category)
+                    .Include(t => t.Party)
                     .Include(t => t.Account)
                     .Include(t => t.ToAccount)
                     .OrderByDescending(t => t.Date)

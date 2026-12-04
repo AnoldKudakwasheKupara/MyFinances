@@ -29,6 +29,7 @@ namespace MyFinances.Data
         public DbSet<UserSettings> UserSettings => Set<UserSettings>();
         public DbSet<Account> Accounts => Set<Account>();
         public DbSet<Category> Categories => Set<Category>();
+        public DbSet<Counterparty> Counterparties => Set<Counterparty>();
         public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
         public DbSet<Transaction> Transactions => Set<Transaction>();
         public DbSet<Budget> Budgets => Set<Budget>();
@@ -94,7 +95,19 @@ namespace MyFinances.Data
                 e.Property(c => c.Name).HasMaxLength(60);
                 e.Property(c => c.Icon).HasMaxLength(40);
                 e.Property(c => c.Kind).HasConversion<string>().HasMaxLength(10);
+                e.Property(c => c.Group).HasConversion<string>().HasMaxLength(20);
                 e.HasIndex(c => new { c.UserId, c.Kind, c.Name }).IsUnique();
+                Owned(e);
+            });
+
+            builder.Entity<Counterparty>(e =>
+            {
+                e.Property(c => c.Name).HasMaxLength(100);
+                e.Property(c => c.NormalizedName).HasMaxLength(100);
+                e.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
+                e.Property(c => c.Relationship).HasMaxLength(40);
+                e.Property(c => c.Notes).HasMaxLength(1000);
+                e.HasIndex(c => new { c.UserId, c.NormalizedName }).IsUnique();
                 Owned(e);
             });
 
@@ -131,6 +144,14 @@ namespace MyFinances.Data
                     .HasForeignKey(t => t.CategoryId)
                     .OnDelete(DeleteBehavior.NoAction);
 
+                // A payer or payee is removed only when nothing uses it
+                // (merging moves its entries first); should one go,
+                // the entries keep their money and lose only the name.
+                e.HasOne(t => t.Party)
+                    .WithMany()
+                    .HasForeignKey(t => t.CounterpartyId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 // Rows another module wrote go when that record goes. The
                 // owning service removes them itself; SQL Server allows
                 // only one cascade path to a table, so the database does
@@ -155,6 +176,7 @@ namespace MyFinances.Data
                 e.HasIndex(t => new { t.UserId, t.Date });
                 e.HasIndex(t => new { t.UserId, t.AccountId });
                 e.HasIndex(t => new { t.UserId, t.CategoryId });
+                e.HasIndex(t => new { t.UserId, t.CounterpartyId });
                 e.HasIndex(t => new { t.UserId, t.ClientId }).IsUnique();
                 Owned(e, cascade: false);
             });
@@ -191,7 +213,7 @@ namespace MyFinances.Data
                     .WithMany(g => g.Contributions)
                     .HasForeignKey(c => c.GoalId)
                     .OnDelete(DeleteBehavior.Cascade);
-                Owned(e, cascade: false);
+                Owned(e);
             });
 
             builder.Entity<Debt>(e =>
@@ -204,6 +226,10 @@ namespace MyFinances.Data
                 e.Property(d => d.Type).HasConversion<string>().HasMaxLength(20);
                 e.Property(d => d.Status).HasConversion<string>().HasMaxLength(12);
                 e.Property(d => d.RepaymentFrequency).HasConversion<string>().HasMaxLength(10);
+                e.HasOne(d => d.Party)
+                    .WithMany()
+                    .HasForeignKey(d => d.CounterpartyId)
+                    .OnDelete(DeleteBehavior.SetNull);
                 Owned(e);
             });
 
@@ -218,7 +244,7 @@ namespace MyFinances.Data
                     .WithMany()
                     .HasForeignKey(p => p.AccountId)
                     .OnDelete(DeleteBehavior.NoAction);
-                Owned(e, cascade: false);
+                Owned(e);
             });
 
             builder.Entity<Bill>(e =>
@@ -247,7 +273,7 @@ namespace MyFinances.Data
                     .HasForeignKey(p => p.BillId)
                     .OnDelete(DeleteBehavior.Cascade);
                 e.HasIndex(p => new { p.BillId, p.DueDate }).IsUnique();
-                Owned(e, cascade: false);
+                Owned(e);
             });
 
             builder.Entity<Holding>(e =>
@@ -266,7 +292,7 @@ namespace MyFinances.Data
                     .WithMany(h => h.Valuations)
                     .HasForeignKey(v => v.HoldingId)
                     .OnDelete(DeleteBehavior.Cascade);
-                Owned(e, cascade: false);
+                Owned(e);
             });
 
             builder.Entity<ApiRequest>(e =>
@@ -286,10 +312,11 @@ namespace MyFinances.Data
 
         /// <summary>
         /// Ties a table to its owner and hides everybody else's rows.
-        /// Child tables (payments, contributions, valuations) and the
-        /// ledger do not cascade from the owner: they already go with
-        /// their parent, and SQL Server refuses two cascade paths to one
-        /// table. Closing an account clears the ledger first.
+        /// Every table goes with its owner, child tables (payments,
+        /// contributions, valuations) too: PostgreSQL checks a
+        /// non-cascading link to the owner before the parent's cascade
+        /// has removed the child, so closing an account would fail. The
+        /// ledger alone does not cascade; closing an account clears it first.
         /// </summary>
         private void Owned<T>(
             Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<T> e,

@@ -175,6 +175,7 @@ builder.Services.AddScoped<CurrencyService>();
 builder.Services.AddScoped<BalanceService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<CategoryService>();
+builder.Services.AddScoped<CounterpartyService>();
 builder.Services.AddSingleton<ReceiptStorage>();
 builder.Services.AddScoped<LedgerService>();
 builder.Services.AddScoped<TransactionSearch>();

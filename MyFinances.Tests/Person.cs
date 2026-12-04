@@ -34,6 +34,8 @@ namespace MyFinances.Tests
 
         public DebtService Debts { get; private init; } = default!;
 
+        public CounterpartyService Counterparties { get; private init; } = default!;
+
         public BillService Bills { get; private init; } = default!;
 
         public NetWorthService NetWorth { get; private init; } = default!;
@@ -71,7 +73,8 @@ namespace MyFinances.Tests
             var currency = new CurrencyService(db);
             var balances = new BalanceService(db);
             var receipts = new ReceiptStorage(Path.Combine(Path.GetTempPath(), "myfinances-test-receipts"));
-            var ledger = new LedgerService(db, currency, preferences, receipts, current);
+            var counterparties = new CounterpartyService(db, preferences);
+            var ledger = new LedgerService(db, currency, preferences, receipts, current, counterparties);
             var budgets = new BudgetService(db, currency, preferences);
 
             return new Person
@@ -85,7 +88,8 @@ namespace MyFinances.Tests
                 Ledger = ledger,
                 Budgets = budgets,
                 Goals = new GoalService(db, ledger),
-                Debts = new DebtService(db, ledger),
+                Debts = new DebtService(db, ledger, counterparties),
+                Counterparties = counterparties,
                 Bills = new BillService(db, ledger),
                 NetWorth = new NetWorthService(db, balances, currency, preferences),
                 Analytics = new Analytics(db, preferences)

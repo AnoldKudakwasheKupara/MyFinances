@@ -31,7 +31,7 @@
         <form method="get" class="filter-bar" role="search" aria-label="Filter transactions">
             <div style="grid-column: span 2">
                 <label class="form-label" for="q">Search</label>
-                <input class="form-control" id="q" name="q" value="@f.Q" placeholder="Description, notes or category" />
+                <input class="form-control" id="q" name="q" value="@f.Q" placeholder="Description, notes, category or name" />
             </div>
             <div>
                 <label class="form-label" for="from">From</label>
@@ -76,6 +76,10 @@
                     }
                 </select>
             </div>
+            @if (f.CounterpartyId != null)
+            {
+                <input type="hidden" name="counterpartyId" value="@f.CounterpartyId" />
+            }
             <input type="hidden" name="sort" value="@f.Sort" />
             @if (f.Asc)
             {
@@ -89,6 +93,15 @@
                 }
             </div>
         </form>
+        @if (Model.CounterpartyName != null)
+        {
+            var without = f.RouteValues(page: 1).Where(v => v.Value != null && v.Key is not ("counterpartyId" or "page")).ToDictionary(v => v.Key, v => (object?)v.Value);
+            <div class="mt-3 small">
+                <i class="bi bi-person" aria-hidden="true"></i>
+                Only entries with <a asp-controller="Counterparties" asp-action="Details" asp-route-id="@f.CounterpartyId">@Model.CounterpartyName</a>.
+                <a href="@Url.Action("Index", without)">Show everyone</a>
+            </div>
+        }
     </div>
 </div>
 

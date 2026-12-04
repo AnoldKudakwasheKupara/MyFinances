@@ -204,4 +204,43 @@ namespace MyFinances.Entities
         [Display(Name = "This financial year")]
         FinancialYear
     }
+
+    /// <summary>Who a payer or payee is. Only a label: it changes no figure.</summary>
+    public enum CounterpartyKind
+    {
+        Person,
+        Employer,
+        Organisation,
+
+        [Display(Name = "Shop or business")]
+        Merchant
+    }
+
+    /// <summary>
+    /// The headline buckets spending falls into. A fixed list, so
+    /// reports can always compare like with like; the categories inside
+    /// each stay the person's own.
+    /// </summary>
+    public enum CategoryGroup
+    {
+        Needs,
+
+        [Display(Name = "Household and children")]
+        Household,
+
+        Giving,
+
+        [Display(Name = "Family support")]
+        FamilySupport,
+
+        Wants,
+
+        [Display(Name = "Savings and investing")]
+        SavingsInvesting,
+
+        [Display(Name = "Debt repayment")]
+        DebtRepayment,
+
+        Other
+    }
 }

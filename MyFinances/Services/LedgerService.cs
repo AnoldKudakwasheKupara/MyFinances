@@ -24,6 +24,12 @@ namespace MyFinances.Services
 
         public int? CategoryId { get; set; }
 
+        /// <summary>Who paid or was paid, by id; for income and expenses typed in.</summary>
+        public int? CounterpartyId { get; set; }
+
+        /// <summary>Or by name: found, else added. Ignored when CounterpartyId is set.</summary>
+        public string? Counterparty { get; set; }
+
         public string? Notes { get; set; }
 
         /// <summary>Made by the Android app; see <see cref="Transaction.ClientId"/>.</summary>
@@ -55,13 +61,17 @@ namespace MyFinances.Services
         private readonly ReceiptStorage _receipts;
         private readonly CurrentUser _currentUser;
 
+        private readonly CounterpartyService _counterparties;
+
         public LedgerService(
             ApplicationDbContext context,
             CurrencyService currency,
             UserPreferences preferences,
             ReceiptStorage receipts,
-            CurrentUser currentUser)
+            CurrentUser currentUser,
+            CounterpartyService counterparties)
         {
+            _counterparties = counterparties;
             _context = context;
             _currency = currency;
             _preferences = preferences;
@@ -145,7 +155,8 @@ namespace MyFinances.Services
             {
                 AccountId = transaction.AccountId,
                 ToAccountId = transaction.ToAccountId,
-                CategoryId = transaction.CategoryId
+                CategoryId = transaction.CategoryId,
+                CounterpartyId = transaction.CounterpartyId
             };
 
             var error = await ApplyAsync(transaction, input, allowSystemTypes: false, existing: snapshot);
@@ -294,6 +305,8 @@ namespace MyFinances.Services
 
                 target.ToAccountId = to.Id;
                 target.CategoryId = null;
+                target.CounterpartyId = null;
+                target.Party = null;
 
                 if (to.Currency == account.Currency)
                 {
@@ -343,6 +356,29 @@ namespace MyFinances.Services
                         return $"{category.Name} has been deactivated. Pick another category or activate it again.";
 
                     target.CategoryId = category.Id;
+
+                    // Built for another module (a debt's interest), the caller names who.
+                    if (!allowSystemTypes)
+                    {
+                        var (party, problem) = await _counterparties.ResolveAsync(input.CounterpartyId, input.Counterparty);
+
+                        if (problem != null)
+                            return problem;
+
+                        if (party != null && !party.IsActive && existing?.CounterpartyId != party.Id && input.CounterpartyId != null)
+                            return $"{party.Name} is hidden from the pickers. Show them again first, or pick someone else.";
+
+                        // A new one has no id until saved: the link goes by the record.
+                        if (party == null)
+                        {
+                            target.Party = null;
+                            target.CounterpartyId = null;
+                        }
+                        else
+                        {
+                            target.Party = party;
+                        }
+                    }
                 }
                 else
                 {
