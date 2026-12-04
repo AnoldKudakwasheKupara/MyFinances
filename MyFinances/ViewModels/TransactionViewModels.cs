@@ -44,6 +44,11 @@ namespace MyFinances.ViewModels
         [Display(Name = "Spent by")]
         public int? SpenderId { get; set; }
 
+        /// <summary>Someone not on the list yet, by name: added to the household on save. Wins over SpenderId.</summary>
+        [Display(Name = "Name of the person who spent it")]
+        [StringLength(100)]
+        public string? SpenderName { get; set; }
+
         [StringLength(1000)]
         public string? Notes { get; set; }
 
@@ -82,7 +87,9 @@ namespace MyFinances.ViewModels
                 _ => null
             },
             Counterparty = Type is TransactionType.Income or TransactionType.Expense ? Counterparty : null,
-            SpenderId = Type == TransactionType.Expense ? SpenderId : null,
+            // A typed name is found or added by the household service; it takes the place of the picked person.
+            SpenderId = Type == TransactionType.Expense && string.IsNullOrWhiteSpace(SpenderName) ? SpenderId : null,
+            Spender = Type == TransactionType.Expense ? SpenderName : null,
             Notes = Notes
         };
     }

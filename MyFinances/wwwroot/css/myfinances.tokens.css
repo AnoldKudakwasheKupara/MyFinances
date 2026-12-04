@@ -203,3 +203,15 @@
 .mf-hero-figure { font: 800 44px/1 var(--font-display); letter-spacing: -.03em; }
 
 .mf-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Chip and chip row: choose in one tap. 40 high with a 48 tap target. The last chip of a
+   row that picks from a list the person can grow is always "+ New" (.mf-chip--add). A chip
+   can wrap a radio input (visually hidden), and then shows itself selected. */
+.mf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mf-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+  border: 1.5px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--ink);
+  font: 700 14px var(--font-ui); white-space: nowrap; cursor: pointer; }
+.mf-chip::after { content: ""; position: absolute; inset: -4px 0; }
+.mf-chip.is-on, .mf-chip:has(input:checked) { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-ink); }
+.mf-chip:focus-visible, .mf-chip:has(input:focus-visible) { outline: none; box-shadow: var(--focus); }
+.mf-chip--add { border-style: dashed; color: var(--muted); }

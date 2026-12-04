@@ -123,16 +123,30 @@
                 </div>
 
                 <div class="col-md-6" data-show-for="Expense">
-                    <label asp-for="SpenderId" class="form-label"></label>
-                    <select asp-for="SpenderId" class="form-select">
-                        <option value="">Not recorded</option>
+                    @{ var typedSpender = !string.IsNullOrWhiteSpace(Model.SpenderName); }
+                    <span class="form-label d-block" id="spender-label">Who spent it</span>
+                    <div class="mf-chips" role="radiogroup" aria-labelledby="spender-label" data-spender-chips>
                         @foreach (var m in Model.Members)
                         {
-                            <option value="@m.Id" selected="@(m.Id == Model.SpenderId)">@m.Name@(m.IsActive ? "" : " — hidden")</option>
+                            <label class="mf-chip">
+                                <input type="radio" class="mf-sr-only" name="SpenderId" value="@m.Id" checked="@(!typedSpender && m.Id == Model.SpenderId)" />
+                                @m.Name@(m.IsActive ? "" : " (hidden)")
+                            </label>
                         }
-                    </select>
-                    <div class="form-text">Who in the household spent it. Manage the list under <a asp-controller="Household" asp-action="Index">Household</a>.</div>
+                        <label class="mf-chip">
+                            <input type="radio" class="mf-sr-only" name="SpenderId" value="" checked="@(!typedSpender && Model.SpenderId == null)" />
+                            Not recorded
+                        </label>
+                        <button type="button" class="mf-chip mf-chip--add @(typedSpender ? "is-on" : "")" data-spender-new-chip aria-expanded="@(typedSpender ? "true" : "false")">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i>New
+                        </button>
+                    </div>
+                    <div class="mt-2" data-spender-new hidden="@(typedSpender ? null : "hidden")">
+                        <input asp-for="SpenderName" class="form-control" placeholder="Their name, e.g. Tendai" autocomplete="off" maxlength="100" aria-label="Name of the person who spent it" />
+                        <div class="form-text">Added to <a asp-controller="Household" asp-action="Index">Household</a> when you save this entry.</div>
+                    </div>
                     <span asp-validation-for="SpenderId" class="text-danger"></span>
+                    <span asp-validation-for="SpenderName" class="text-danger"></span>
                 </div>
 
                 <div class="col-md-6" data-show-for="Transfer">

@@ -55,6 +55,40 @@
         }
     }
 
+    // "Who spent it": pick a chip, or press New and type a name that is added to the household on save.
+    var spenderChips = form.querySelector("[data-spender-chips]");
+    var spenderNewChip = form.querySelector("[data-spender-new-chip]");
+    var spenderNew = form.querySelector("[data-spender-new]");
+
+    if (spenderChips && spenderNewChip && spenderNew) {
+        var spenderInput = spenderNew.querySelector("input");
+        var spenderRadios = spenderChips.querySelectorAll("input[type=radio]");
+
+        var showSpenderName = function (show) {
+            spenderNew.hidden = !show;
+            spenderNewChip.classList.toggle("is-on", show);
+            spenderNewChip.setAttribute("aria-expanded", show ? "true" : "false");
+
+            if (show) {
+                spenderRadios.forEach(function (radio) { radio.checked = false; });
+                spenderInput.focus();
+            } else {
+                spenderInput.value = "";
+            }
+        };
+
+        spenderNewChip.addEventListener("click", function () {
+            showSpenderName(spenderNew.hidden);
+        });
+
+        // Picking someone from the row puts the typed name away.
+        spenderChips.addEventListener("change", function () {
+            if (!spenderNew.hidden) {
+                showSpenderName(false);
+            }
+        });
+    }
+
     form.addEventListener("change", update);
     update();
 })();

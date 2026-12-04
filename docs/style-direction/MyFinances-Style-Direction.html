@@ -963,7 +963,7 @@ main.doc{min-width:0}
       </div>
       <div class="cap">Who spent it · intent</div>
       <div class="row" style="flex-wrap:wrap;gap:8px"><span class="chip on">Me</span><span class="chip">Member B</span><span class="chip" style="margin-left:8px">Planned</span><span class="chip on">Unplanned</span><span class="chip">Impulse</span></div>
-      <p class="small" style="margin-top:12px">Recent and most-used first. The row scrolls sideways; the last chip is always "New". 40 high, 48 tap target.</p></div>
+      <p class="small" style="margin-top:12px">Recent and most-used first. The row scrolls sideways; the last chip is always "New". 40 high, 48 tap target. On the web "New" opens a name field in place; the person is added when the entry is saved, so nobody has to leave the form to add a partner or a child.</p></div>
     <div class="panel"><h3>Plan line: the workhorse</h3>
       <div class="pl"><div class="top"><span class="name">Groceries</span><span class="fig">98 of 120</span></div><div class="bar"><i style="width:82%"></i></div><div class="row" style="justify-content:space-between"><span class="badge b-ok">On track</span><span class="hint">22 left · 19 days to go</span></div></div>
       <div class="pl"><div class="top"><span class="name">Family support</span><span class="fig">130 of 100 · ceiling 160</span></div><div class="bar stretch"><i style="width:81%"></i><u style="left:62.5%"></u></div><div class="row" style="justify-content:space-between"><span class="badge b-stretch">Stretch</span><span class="hint">delays goals by about 3 days</span></div></div>
@@ -2050,7 +2050,7 @@ main.doc{min-width:0}
       <tr><td>Button</td><td><code class="k">.mf-btn--primary</code> and others</td><td><code class="k">MfButtonPrimary</code>, Soft, Danger, Add</td><td>text, icon, style, loading</td><td>default, hover, pressed, focus, disabled, loading</td></tr>
       <tr><td>Field and PasswordField</td><td><code class="k">.mf-field</code>, <code class="k">.mf-eye</code></td><td><code class="k">MfField</code> with Entry</td><td>label, value, helper, error, secure</td><td>default, focus, filled, error, disabled, shown</td></tr>
       <tr><td>AmountInput</td><td>field with big figure</td><td>Entry with number pad</td><td>value, currency, quick adders</td><td>empty, typing, error</td></tr>
-      <tr><td>Chip and ChipRow</td><td>chip, chips</td><td>Border with Label</td><td>text, selected, add</td><td>default, selected, pressed</td></tr>
+      <tr><td>Chip and ChipRow</td><td><code class="k">.mf-chip</code>, <code class="k">.mf-chip--add</code>, <code class="k">.mf-chips</code></td><td>Border with Label</td><td>text, selected, add</td><td>default, selected, pressed</td></tr>
       <tr><td>SelectorPill, Segmented</td><td>seg</td><td>custom</td><td>options, selected</td><td>default, selected, focus</td></tr>
       <tr><td>Card, HeroCard</td><td><code class="k">.mf-card</code></td><td><code class="k">MfCard</code>, <code class="k">MfHeroCard</code></td><td>content</td><td>resting, pressed</td></tr>
       <tr><td>PlanLine</td><td><code class="k">.mf-plan</code></td><td>custom view</td><td>name, spent, planned, ceiling, status, hint</td><td>on track, stretch, over, paused</td></tr>
