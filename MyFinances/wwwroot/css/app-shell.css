@@ -73,11 +73,14 @@
 }
 .nav-item i { width: 20px; font-size: 1rem; text-align: center; flex-shrink: 0; color: var(--sidebar-ink-dim); transition: var(--transition); }
 .nav-item::after {
-    content: "\f054";
-    font-family: var(--icon-font);
-    font-weight: 900;
+    content: "";
+    flex-shrink: 0;
+    width: 0.85rem;
+    height: 0.85rem;
+    background-color: currentColor;
+    -webkit-mask: var(--bi-chevron) center / contain no-repeat;
+    mask: var(--bi-chevron) center / contain no-repeat;
     margin-left: auto;
-    font-size: 0.6rem;
     opacity: 0.45;
     transition: var(--transition);
 }
@@ -339,24 +342,14 @@
     border-radius: 0.75rem;
 }
 .page-head::before, .page-head-simple::before {
-    content: var(--page-icon, "\f007");
-    font-family: var(--icon-font);
-    font-weight: 900;
+    content: "";
+    background-image: var(--pi-l);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 28px 28px;
 }
+[data-theme="dark"] .page-head::before, [data-theme="dark"] .page-head-simple::before { background-image: var(--pi-d); }
 .page-head:has(.page-head-tile)::before { content: none; }
-
-[data-section="Transactions"] { --page-icon: "\f362"; }
-[data-section="Accounts"] { --page-icon: "\f19c"; }
-[data-section="Budgets"] { --page-icon: "\f200"; }
-[data-section="Goals"] { --page-icon: "\f4d3"; }
-[data-section="Debts"] { --page-icon: "\f4c0"; }
-[data-section="Bills"] { --page-icon: "\f274"; }
-[data-section="Holdings"] { --page-icon: "\e2c5"; }
-[data-section="Reports"] { --page-icon: "\e0e3"; }
-[data-section="Settings"] { --page-icon: "\f013"; }
-[data-section="Categories"] { --page-icon: "\f02b"; }
-[data-section="ExchangeRates"] { --page-icon: "\e528"; }
-[data-section="Notifications"] { --page-icon: "\f0f3"; }
 
 .page-heading, .page-head-simple h2 { font-size: 1.75rem; font-weight: 700; color: var(--gray-800); margin: 0 0 0.25rem; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .page-lede, .page-head-simple p { margin: 0; color: var(--text-secondary); font-size: 0.9rem; max-width: 72ch; }

@@ -28,6 +28,7 @@
     --primary-glow: rgba(var(--primary-rgb), 0.25);
     --brand-teal: var(--brand-ink);
     --link-hover: var(--brand-deep);
+    --brand-beige: var(--on-hero-dim);
 
     /* Copper is kept for the "+" button. The old gold names point at it. */
     --accent-gold: var(--accent);
@@ -89,7 +90,6 @@
     --radius-sm: var(--r-xs);
 
     --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    --icon-font: "Font Awesome 6 Free";
 }
 
 [data-theme="dark"] {

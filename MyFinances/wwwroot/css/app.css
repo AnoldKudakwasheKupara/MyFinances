@@ -346,7 +346,7 @@ a.row-title:hover { color: var(--primary-ink); }
 .dropdown-item { border-radius: var(--radius-sm); padding: 0.55rem 0.75rem; display: flex; align-items: center; gap: 0.6rem; }
 .dropdown-item i { width: 18px; text-align: center; color: var(--text-muted); }
 
-.modal-content { background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border); border-top: 4px solid var(--brand-beige); border-radius: var(--radius-xl); }
+.modal-content { background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border); border-top: 4px solid var(--brand); border-radius: var(--radius-xl); }
 .modal-header, .modal-footer { border-color: var(--border); }
 
 /* ---------- Alerts ---------- */
