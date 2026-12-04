@@ -60,6 +60,18 @@ namespace MyFinances.Services
 
         public string? Notes { get; set; }
 
+        /// <summary>
+        /// Who is making the change, for the edit history: "import",
+        /// "undo" or "recurring"; empty for the website or the phone,
+        /// worked out from the request.
+        /// </summary>
+        public string? Source { get; set; }
+
+        /// <summary>A regular entry's occurrence this confirms (new entries only).</summary>
+        public int? RecurringEntryId { get; set; }
+
+        public DateOnly? RecurringDate { get; set; }
+
         /// <summary>Made by the Android app; see <see cref="Transaction.ClientId"/>.</summary>
         public Guid? ClientId { get; set; }
     }
@@ -115,7 +127,12 @@ namespace MyFinances.Services
             if (await EarlierAsync(input.ClientId) is { } earlier)
                 return new LedgerResult(true, null, earlier) { Repeated = true };
 
-            var transaction = new Transaction { ClientId = input.ClientId };
+            var transaction = new Transaction
+            {
+                ClientId = input.ClientId,
+                RecurringEntryId = input.RecurringEntryId,
+                RecurringDate = input.RecurringEntryId == null ? null : input.RecurringDate
+            };
 
             var error = await ApplyAsync(transaction, input, allowSystemTypes: false, existing: null);
 
@@ -160,8 +177,15 @@ namespace MyFinances.Services
                 throw;
             }
 
+            _context.TransactionChanges.Add(TransactionHistory.Created(transaction, Source(input)));
+            await _context.SaveChangesAsync();
+
             return new LedgerResult(true, null, transaction);
         }
+
+        /// <summary>"website" or "phone" from the request, unless the input names another source.</summary>
+        private string Source(TransactionInput input) =>
+            input.Source ?? (_currentUser.ViaApi ? "phone" : "website");
 
         private async Task<Transaction?> EarlierAsync(Guid? clientId) =>
             clientId == null
@@ -181,6 +205,8 @@ namespace MyFinances.Services
 
             if (transaction.IsLinked)
                 return ServiceResult.Refused(LinkedMessage(transaction));
+
+            var before = TransactionHistory.Snapshot(transaction);
 
             var snapshot = new Transaction
             {
@@ -234,6 +260,22 @@ namespace MyFinances.Services
             if (oldReceipt != null && oldReceipt != transaction.ReceiptPath)
                 _receipts.Delete(userId, oldReceipt);
 
+            var changes = await TransactionHistory.DiffAsync(_context, transaction.Id, before, TransactionHistory.Snapshot(transaction), Source(input));
+
+            if (changes.Count > 0)
+            {
+                _context.TransactionChanges.AddRange(changes);
+
+                // An imported entry given a new payer or category: remember it for the next import.
+                if (input.Source != "undo" && changes.Any(c => c.Field is "CounterpartyId" or "CategoryId") &&
+                    await _context.ImportRows.AnyAsync(r => r.TransactionId == transaction.Id))
+                {
+                    await MatchRuleService.LearnAsync(_context, transaction.Description, transaction.CounterpartyId, transaction.CategoryId);
+                }
+
+                await _context.SaveChangesAsync();
+            }
+
             return ServiceResult.Ok("The transaction was updated.");
         }
 
@@ -265,6 +307,21 @@ namespace MyFinances.Services
                     _context.GoalContributions.Remove(cover.GoalContribution);
 
                 _context.Drawdowns.Remove(cover);
+            }
+
+            // A confirmed regular entry: when this was its latest occurrence, it is pending again.
+            if (transaction.RecurringEntryId is { } recurringId && transaction.RecurringDate is { } occurrence &&
+                await _context.RecurringEntries.FirstOrDefaultAsync(r => r.Id == recurringId) is { } recurring &&
+                recurring.NextDate == Periods.Advance(occurrence, recurring.Frequency, Math.Max(1, recurring.Every)))
+            {
+                recurring.NextDate = occurrence;
+            }
+
+            // An imported row goes back to review.
+            foreach (var row in await _context.ImportRows.Where(r => r.TransactionId == id).ToListAsync())
+            {
+                row.TransactionId = null;
+                row.Status = ImportRowStatus.Waiting;
             }
 
             _context.Transactions.Remove(transaction);

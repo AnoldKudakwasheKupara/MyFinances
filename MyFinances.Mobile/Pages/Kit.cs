@@ -128,6 +128,18 @@ public static class Kit
 	// ---------- Sync ----------
 
 	/// <summary>
+	/// Draws the page again when amounts are hidden or shown on this phone,
+	/// while the page is on screen.
+	/// </summary>
+	public static void RedrawOnAmounts(ContentPage page, Func<Task> redraw)
+	{
+		void OnChanged() => MainThread.BeginInvokeOnMainThread(async () => await redraw());
+
+		page.Appearing += (_, _) => Amounts.Changed += OnChanged;
+		page.Disappearing += (_, _) => Amounts.Changed -= OnChanged;
+	}
+
+	/// <summary>
 	/// A small sign in the top bar for what has and hasn't reached the
 	/// website: a cloud when all is sent, a cloud with an arrow while
 	/// changes wait, a warning when one was turned down, a crossed wifi

@@ -98,6 +98,11 @@ Enums are stored as text so the database stays readable.
 | `WatchSettings` | `Rule` (a key from `Contracts.Watch.Rules`), `IsMuted`, `Threshold` (empty = the rule's default) | unique (`UserId`, `Rule`); a rule with no row is on at its default |
 | `Reviews` | `CycleStart`, `CycleEnd`, `DoneAt`, `Decisions` ("lineId:Raise;lineId:Hold"), `AppliedFrom` (the cycle the decisions changed the plan from) | unique (`UserId`, `CycleStart`) |
 | `Tips` | `Kind` (a key from `Contracts.Tips.Kinds`), `ShownAt`, `SnoozedUntil`, `IsMuted` | unique (`UserId`, `Kind`) |
+| `RecurringEntries` | `Name`, `Type` (Expense/Income/Transfer), `Amount`, `Currency` (the account's), `AccountId`, `ToAccountId`, `CategoryId`, `CounterpartyId`, `SpenderId`, `ProjectId`, `Frequency`, `Every` (2 with weekly = fortnightly), `NextDate` (the next occurrence waiting), `EndDate`, `IsActive`, `Notes` | a regular entry: each occurrence waits to be confirmed, changed or skipped and is never posted on its own; the ledger row it makes carries `Transactions.RecurringEntryId` and `RecurringDate`, unique together (`SET NULL` when the entry is deleted) |
+| `ImportBatches` | `Source` (file name and sheet, or "Pasted statement"), `Kind` (Transactions/Balances/Pasted), `AccountId`, `Headers` and `Mapping` (JSON), `CreatedAt` | one import, a review queue |
+| `ImportRows` | `BatchId`, `Line`, `Raw`, `Date`, `Description`, `Amount` (positive), `Type`, `Currency`, `AccountId`, `CategoryId`, `CounterpartyId`, `Payer`, `Balance`, `Status` (Waiting/Posted/Skipped), `Problem`, `DuplicateOfId`, `RuleId`, `TransactionId` | nothing is posted until reviewed; a likely duplicate is flagged, not blocked; cascades from its import and is removed before the ledger on closing |
+| `MatchRules` | `Contains` (normalised words), `CounterpartyId`, `CategoryId`, `Learned`, `Used` | unique (`UserId`, `Contains`); the longest match wins |
+| `TransactionChanges` | `TransactionId`, `Batch` (one save), `ChangedAt`, `ChangedBy` (website/phone/import/undo/recurring), `Field`, `OldValue`, `NewValue` (as shown), `OldRaw` (for undo) | the edit history; a "Created" row marks a new entry; cascades from its ledger row and is removed before the ledger on closing |
 
 Foreign keys from the ledger to accounts and categories are `NO ACTION`
 and the services refuse the delete: an account or category with history
@@ -112,7 +117,13 @@ the person's ledger and then their sign-in, in one database
 transaction, and everything else follows.
 
 `Transactions.ProjectId` is nullable with `SET NULL`: deleting a project
-keeps its entries and only takes the tag off.
+keeps its entries and only takes the tag off. `Transactions.RecurringEntryId`
+is the same: deleting a regular entry keeps what it recorded.
+
+`UserSettings.HideAmounts` masks every figure on the website's pages
+(`Money.HideAmounts()`, set by `HideAmountsFilter` for page requests
+only). The API and every download (`[ShowAmounts]`) always carry the
+real figures.
 
 Indexes: (`UserId`, `Date`) and (`UserId`, `AccountId`) and
 (`UserId`, `CategoryId`) and (`UserId`, `ProjectId`) on `Transactions`; (`UserId`, `NextDueDate`) on
@@ -587,6 +598,54 @@ lines in proportion; Apply writes it from the next cycle. The windfall
 split suggests 50% to the first goal, 30% buffer and 20% to spend (80%
 buffer with no goal); every part can be changed and only goal and buffer
 parts are placed.
+
+**Regular entries** (`RecurringService`; contracts in `Contracts.Capture`).
+An occurrence is due on `NextDate` and waits: Confirm records it as it
+is or with changes (dated on the occurrence unless another date is
+given), Skip
+moves on without recording. Only the date waiting can be confirmed or
+skipped, a `ClientId` makes a repeated phone send harmless, and the
+unique (`RecurringEntryId`, `RecurringDate`) stops a second record of
+one occurrence. Deleting the latest recorded occurrence moves
+`NextDate` back so it waits again. The next date follows the frequency
+with `Periods.Advance`, as bills do.
+
+**Imports** (`ImportService`, `TableReader`, `StatementParser`). A CSV
+(comma, semicolon or tab, found from the first lines) or each sheet of
+an .xlsx becomes an import of up to 2,000 rows, with the columns
+guessed from the headers and a mapping that can be changed. One amount
+column (positive is income unless set otherwise) or separate debit and
+credit columns; dates day-first unless set otherwise. Pasted text is
+read line by line: a date in a common form, the last amount on the
+line, DR/CR, a minus sign or brackets. Every row waits; a row with no
+date, amount, account or category says what is missing and cannot be
+posted. A row on the same day, for the same amount, in the same account
+as an entry already there (either side of a transfer) is a likely
+duplicate: flagged, left out of "post all", posted when asked. A sheet
+whose headers are an account and a balance is a balances sheet, used as
+the starting position through `StartService` (accounts matched by
+name). Posted rows go through `LedgerService` with source "import".
+
+**Rules** (`MatchRuleService`). The key is the first run of up to three
+words of a description that are not filler (card, POS, purchase,
+payment, numbers…), in lower case. A correction in review, or a changed
+payer or category on an imported entry, saves or updates the rule for
+that key and fills the other waiting rows it matches; when several
+rules match, the longest wins.
+
+**Edit history and undo** (`HistoryService`, `TransactionHistory`).
+`LedgerService` writes a "Created" row on a new entry and one row per
+changed field on each save, with who (the channel) and both values as
+shown. Undo works for 10 minutes after the last save
+(`Capture.UndoMinutes`); the notice and toast offer it for 8 seconds. A
+new entry is removed; an edit is put back with source "undo"; an undo
+is not undone again. Rows owned by bills, debts and goals refuse and
+point to their module.
+
+**Unrecorded days** (`RecordingGaps`). The days of the running cycle,
+from the later of its start and the ledger start date to today, with no
+entry dated on them. The watch list's no-entries rule uses the same
+last-recorded date.
 
 **Periods.** Income and expenses for a period use transaction dates. The
 financial year starts in the month chosen in settings.

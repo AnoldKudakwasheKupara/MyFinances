@@ -84,6 +84,18 @@ namespace MyFinances.Services
                 }
             }
 
+            // Regular entries waiting to be confirmed: nothing is recorded until the person says so.
+            var pending = (await _context.RecurringEntries.AsNoTracking().Include(r => r.Account)
+                    .Where(r => r.IsActive && r.NextDate <= today).OrderBy(r => r.NextDate).ToListAsync())
+                .Where(r => !RecurringService.Ended(r));
+
+            foreach (var r in pending)
+            {
+                list.Add(new Reminder(ReminderLevel.Warning, "arrow-repeat", $"Confirm {r.Name}",
+                    $"{Money.Format(r.Amount, r.Account?.Currency ?? settings.ReportingCurrency)} {(r.Type == TransactionType.Income ? "coming in" : "going out")} on {r.NextDate:d MMM}. It is recorded only when you confirm it.",
+                    $"/Recurring/Index/{r.Id}"));
+            }
+
             foreach (var status in await _budgets.StatusAsync(today))
             {
                 if (status.State == BudgetState.Over)

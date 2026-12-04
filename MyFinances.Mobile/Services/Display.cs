@@ -173,4 +173,9 @@ public static class Icons
 	public const string CalendarCheck = "\uf274";
 	public const string SignsPost = "\uf277";
 	public const string Binoculars = "\uf1e5";
+	public const string Repeat = "\uf363";
+	public const string Forward = "\uf051";
+	public const string FileImport = "\uf56f";
+	public const string Paste = "\uf0ea";
+	public const string History = "\uf1da";
 }

@@ -37,7 +37,17 @@ namespace MyFinances.Controllers
                 .ToList();
 
             var result = await _start.SaveAsync(request, UserPreferences.Today);
-            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+            if (!result.Succeeded)
+            {
+                // Nothing typed is lost: the page comes back with what was sent.
+                var today = UserPreferences.Today;
+                ModelState.AddModelError(string.Empty, result.Message!);
+                ViewData["Posted"] = request;
+                return View(await _start.GetAsync(today, request.AsOf is { } on && on <= today ? on : null));
+            }
+
+            TempData["Flash"] = result.Message;
 
             return RedirectToAction(nameof(Index), new { asOf = request.AsOf?.ToString("yyyy-MM-dd") });
         }

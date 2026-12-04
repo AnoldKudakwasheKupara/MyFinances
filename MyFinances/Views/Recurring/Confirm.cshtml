@@ -1,0 +1,55 @@
+@model MyFinances.Contracts.RecurringEntryResponse
+@using MyFinances.Contracts
+@using MyFinances.Services
+@inject UserPreferences Preferences
+@{
+    ViewData["Title"] = $"Confirm {Model.Name}";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Regular entries", Url.Action("Index")!) };
+    await Preferences.GetAsync();
+    var accounts = (List<MyFinances.Entities.Account>)ViewData["Accounts"]!;
+    var back = ViewData["ReturnUrl"] as string;
+    string Day(DateOnly d) => d.ToString("yyyy-MM-dd");
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">@ViewData["Title"]</h1>
+        <p class="page-lede">The @Preferences.Date(Model.NextDate) entry. Change what was different this time; the regular entry itself stays as it is.</p>
+    </div>
+</div>
+
+<div class="card form-card">
+    <div class="card-body">
+        <form method="post" asp-action="Confirm" asp-route-id="@Model.Id">
+            <input type="hidden" name="Date" value="@Day(Model.NextDate)" />
+            <input type="hidden" name="returnUrl" value="@back" />
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="confirm-amount">Amount</label>
+                    <input id="confirm-amount" name="Amount" class="form-control num" type="number" step="0.01" min="0.01" inputmode="decimal" value="@Model.Amount.ToString("0.00")" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="confirm-date">Date</label>
+                    <input id="confirm-date" name="PostedOn" class="form-control" type="date" value="@Day(Model.NextDate)" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="confirm-account">Account</label>
+                    <select id="confirm-account" name="AccountId" class="form-select">
+                        @foreach (var a in accounts)
+                        {
+                            <option value="@a.Id" selected="@(a.Id == Model.AccountId)">@a.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="confirm-notes">Notes</label>
+                    <input id="confirm-notes" name="Notes" class="form-control" maxlength="1000" value="@Model.Notes" />
+                </div>
+            </div>
+            <div class="form-actions">
+                <a class="btn btn-light" href="@(Url.IsLocalUrl(back) ? back : Url.Action("Index"))">Cancel</a>
+                <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Record it</button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -29,6 +29,7 @@ public sealed class YearReviewPage : ContentPage, IQueryAttributable
 		_data = data;
 
 		Title = "Year-end review";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddSyncSign(this, sync);
 		Kit.AddInfo(this, "Your financial year in totals: where money came from and went, giving and family support per person, " +
 			"debts, investments, projects and saving, the lines that went over plan and how goals moved. " +
@@ -113,7 +114,7 @@ public sealed class YearReviewPage : ContentPage, IQueryAttributable
 			_body.Children.Add(PlanParts.Muted(note));
 
 		_body.Children.Add(_pdf);
-		_body.Children.Add(PlanParts.Muted(r.Warning));
+		_body.Children.Add(PlanParts.Muted(Amounts.Text(r.Warning)));
 	}
 
 	private Task GoAsync(int year)

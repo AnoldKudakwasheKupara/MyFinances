@@ -41,6 +41,7 @@ public sealed class BudgetsPage : ContentPage
 		_changes = changes;
 
 		Title = "Budgets";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddSyncSign(this, sync);
 		Kit.AddInfo(this, "Limits on what you spend by category, counted afresh each period. " +
 			"A budget turns amber as it nears its limit and red once it goes over; you set those points in Settings.");

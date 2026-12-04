@@ -111,6 +111,9 @@ namespace MyFinances.Controllers.Api
             if (request.TipsEnabled is { } tips)
                 settings.TipsEnabled = tips;
 
+            if (request.HideAmounts is { } hide)
+                settings.HideAmounts = hide;
+
             await _context.SaveChangesAsync();
 
             if (user.FullName != form.FullName)
@@ -130,6 +133,19 @@ namespace MyFinances.Controllers.Api
             }
 
             return Ok(new SettingsSaved(Map(user, settings), message));
+        }
+
+        /// <summary>The hide-amounts switch (the eye) on its own; the settings as they now stand.</summary>
+        [HttpPut("settings/hide-amounts")]
+        public async Task<SettingsResponse> HideAmounts(HideAmountsRequest request)
+        {
+            var settings = await LoadAsync();
+            settings.HideAmounts = request.Hidden;
+            await _context.SaveChangesAsync();
+
+            var user = await _users.GetUserAsync(User);
+
+            return Map(user!, settings);
         }
 
         /// <summary>Everything the person has recorded, as the website's zip of CSV files.</summary>
@@ -206,7 +222,8 @@ namespace MyFinances.Controllers.Api
             s.DefaultAccountId,
             DateFormats.All,
             s.LedgerStartDate,
-            s.TipsEnabled);
+            s.TipsEnabled,
+            s.HideAmounts);
 
         /// <summary>The website links each reminder to a page; the app wants the record.</summary>
         private static ReminderResponse Map(Reminder r)

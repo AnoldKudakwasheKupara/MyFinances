@@ -171,6 +171,10 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 			var linked = new Notice();
 			linked.Show("This entry was made by a bill, debt or savings goal, so it is changed from there.", Icons.Warning);
 			_body.Children.Add(linked);
+
+			if (await HistoryAsync(t) is { } linkedHistory)
+				_body.Children.Add(linkedHistory);
+
 			return;
 		}
 
@@ -191,6 +195,104 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 			ColumnSpacing = 10,
 			Children = { delete, edit.Column(1) }
 		});
+
+		if (await HistoryAsync(t) is { } history)
+			_body.Children.Add(history);
+	}
+
+	/// <summary>
+	/// "Edit history": how the entry was recorded, then each change (the
+	/// field, before and after, how and when), newest first, with Undo
+	/// while the last save can still be taken back. Needs a connection.
+	/// </summary>
+	private async Task<View?> HistoryAsync(TransactionResponse t)
+	{
+		TransactionHistoryResponse h;
+
+		try
+		{
+			h = await _api.HistoryAsync(t.Id);
+		}
+		catch (Exception)
+		{
+			return null;
+		}
+
+		var format = _session.Me?.DateFormat;
+		string When(DateTime utc)
+		{
+			var local = utc.ToLocalTime();
+			return $"{Display.Date(DateOnly.FromDateTime(local), format)}, {local:HH:mm}";
+		}
+
+		var list = new VerticalStackLayout { Spacing = 0 };
+
+		void Row(string title, string sub)
+		{
+			if (list.Children.Count > 0)
+				list.Children.Add(new BoxView { Style = Parts.Style("Rule"), Margin = new Thickness(0, 8) });
+
+			list.Children.Add(new VerticalStackLayout
+			{
+				Spacing = 2,
+				Children =
+				{
+					new Label { Text = title, Style = Parts.Style("RowTitle") },
+					new Label { Text = sub, Style = Parts.Style("Muted") }
+				}
+			});
+		}
+
+		foreach (var c in h.Changes)
+		{
+			var masked = c.Field is "Amount" or "ToAmount" && Amounts.Hidden;
+			var before = masked ? Amounts.Mask : c.OldValue ?? "empty";
+			var after = masked ? Amounts.Mask : c.NewValue ?? "empty";
+			Row($"{c.Label}: {before} → {after}", $"{When(c.ChangedAt)} · {Capture.ByText(c.ChangedBy)}");
+		}
+
+		Row("Recorded", $"{When(h.CreatedAt)} · {Capture.ByText(h.CreatedBy)}");
+
+		var panel = new VerticalStackLayout
+		{
+			Spacing = 10,
+			Children =
+			{
+				new Label { Text = "Edit history", Style = Parts.Style("PanelTitle") },
+				list
+			}
+		};
+
+		if (h.CanUndo && !t.IsLinked)
+		{
+			if (h.UndoText != null)
+				panel.Children.Add(new Label { Text = h.UndoText, Style = Parts.Style("Muted") });
+
+			panel.Children.Add(Parts.SmallButton("Undo the last save", async () =>
+			{
+				try
+				{
+					var done = await _api.UndoAsync(t.Id);
+					Feedback.Done(done.Message);
+					_sync.Kick();
+
+					if (done.Deleted)
+						await Shell.Current.GoToAsync("..");
+					else
+						await LoadAsync();
+				}
+				catch (OfflineException)
+				{
+					_notice.Show("Undo needs a connection.");
+				}
+				catch (ApiException ex)
+				{
+					_notice.Show(ex.Message, Icons.Warning);
+				}
+			}).Let(b => b.HorizontalOptions = LayoutOptions.Start));
+		}
+
+		return new Border { Style = Parts.Style("Card"), Content = panel };
 	}
 
 	/// <summary>

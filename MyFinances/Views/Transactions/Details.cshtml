@@ -198,5 +198,43 @@
                 </div>
             </div>
         }
+
+        @if (ViewData["History"] is MyFinances.Contracts.TransactionHistoryResponse history)
+        {
+            <div class="card">
+                <div class="card-header">
+                    <span class="panel-title">Edit history</span>
+                    @if (history.CanUndo)
+                    {
+                        <form asp-action="Undo" asp-route-id="@t.Id" method="post" class="ms-auto">
+                            <button type="submit" class="btn btn-light mf-btn--sm" title="@history.UndoText"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo last save</button>
+                        </form>
+                    }
+                </div>
+                <ul class="list-rows">
+                    @foreach (var batch in history.Changes.GroupBy(c => (c.ChangedAt, c.ChangedBy)))
+                    {
+                        <li class="list-row">
+                            <span class="cat-icon tone-slate"><i class="bi bi-pencil" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <span class="list-row-title">Changed @MyFinances.Contracts.Capture.ByText(batch.Key.ChangedBy)</span>
+                                @foreach (var c in batch)
+                                {
+                                    <span class="list-row-sub">@c.Label: @(c.Field == "Amount" ? Money.MaskFigures(c.OldValue ?? "empty") : c.OldValue ?? "empty") → @(c.Field == "Amount" ? Money.MaskFigures(c.NewValue ?? "empty") : c.NewValue ?? "empty")</span>
+                                }
+                            </div>
+                            <span class="list-row-end small text-muted text-nowrap">@Clock.ToLocal(batch.Key.ChangedAt).ToString("d MMM yyyy, HH:mm")</span>
+                        </li>
+                    }
+                    <li class="list-row">
+                        <span class="cat-icon tone-slate"><i class="bi bi-plus-lg" aria-hidden="true"></i></span>
+                        <div class="list-row-main">
+                            <span class="list-row-title">Recorded @MyFinances.Contracts.Capture.ByText(history.CreatedBy)</span>
+                        </div>
+                        <span class="list-row-end small text-muted text-nowrap">@Clock.ToLocal(history.CreatedAt).ToString("d MMM yyyy, HH:mm")</span>
+                    </li>
+                </ul>
+            </div>
+        }
     </div>
 </div>

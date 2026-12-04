@@ -66,6 +66,14 @@ namespace MyFinances.Tests
 
         public TipService Tips { get; private init; } = default!;
 
+        public RecurringService Recurring { get; private init; } = default!;
+
+        public Services.Importing.ImportService Imports { get; private init; } = default!;
+
+        public MatchRuleService Rules { get; private init; } = default!;
+
+        public HistoryService History { get; private init; } = default!;
+
         public static async Task<Person> SignUpAsync(TestDatabase database, Entities.Currency reporting = Entities.Currency.USD)
         {
             int id;
@@ -110,6 +118,7 @@ namespace MyFinances.Tests
             var drawdowns = new DrawdownService(db, plans, goals, currency);
             var habits = new HabitService(db, analytics, preferences);
             var reviews = new ReviewService(db, plans, analytics, arrangements, savings, currency, preferences);
+            var start = new StartService(db, balances, goals, debts, preferences);
 
             return new Person
             {
@@ -132,13 +141,17 @@ namespace MyFinances.Tests
                 Arrangements = arrangements,
                 Savings = savings,
                 Drawdowns = drawdowns,
-                Start = new StartService(db, balances, goals, debts, preferences),
+                Start = start,
                 People = new PeopleService(db, debts, counterparties, preferences),
                 Projects = new ProjectService(db, currency),
                 Habits = habits,
                 Reviews = reviews,
                 Watch = new WatchService(db, plans, drawdowns, habits, debts, balances, currency, analytics, reviews, preferences),
-                Tips = new TipService(db, savings, preferences)
+                Tips = new TipService(db, savings, preferences),
+                Recurring = new RecurringService(db, ledger, counterparties),
+                Imports = new Services.Importing.ImportService(db, ledger, counterparties, start),
+                Rules = new MatchRuleService(db, counterparties),
+                History = new HistoryService(db, ledger)
             };
         }
 

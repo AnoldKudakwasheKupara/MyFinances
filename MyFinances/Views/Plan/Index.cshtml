@@ -129,6 +129,15 @@
     </div>
 </div>
 
+@if (m.Unrecorded is { Count: > 0 } gaps)
+{
+    <div class="alert alert-light d-flex align-items-center gap-2 flex-wrap" role="status" aria-label="Days with no entries">
+        <i class="bi bi-calendar-check" aria-hidden="true"></i>
+        <span class="flex-grow-1">@gaps.Text The projections are estimates and count only what is recorded.</span>
+        <a class="btn btn-light mf-btn--sm" asp-controller="Transactions" asp-action="Create">Add an entry</a>
+    </div>
+}
+
 <div class="row g-3">
     <div class="col-xl-8">
         <div class="card">

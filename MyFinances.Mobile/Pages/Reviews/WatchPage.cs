@@ -28,6 +28,7 @@ public sealed class WatchPage : ContentPage
 		_changes = changes;
 
 		Title = "Watch list";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddSyncSign(this, sync);
 		Kit.AddInfo(this, "Things in your own numbers worth a look: a plan line running out, a bill the account can't cover, " +
 			"income later than usual. Facts, not judgement. Mute a rule you don't need, or change when it speaks up, in Settings.");
@@ -114,6 +115,7 @@ public sealed class WatchSettingsPage : ContentPage
 		_changes = changes;
 
 		Title = "Watch settings";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddSyncSign(this, sync);
 		Kit.AddInfo(this, "Switch each rule on or off, and set when it speaks up. Empty uses the default.");
 

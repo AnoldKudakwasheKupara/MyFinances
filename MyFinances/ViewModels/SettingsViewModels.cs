@@ -134,6 +134,9 @@ namespace MyFinances.ViewModels
         [Display(Name = "Show a tip on Home, at most one a week")]
         public bool TipsEnabled { get; set; } = true;
 
+        [Display(Name = "Hide amounts on screen")]
+        public bool HideAmounts { get; set; }
+
         [Display(Name = "Default account for new transactions")]
         public int? DefaultAccountId { get; set; }
 

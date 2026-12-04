@@ -50,6 +50,7 @@ public sealed class Reminders(ApiClient api, Session session, DataStore data, IN
 		("people", { } n) => $"{PeopleRoutes.Person}?id={n}",
 		("exchangerates", _) => AppShell.Routes.ExchangeRates,
 		("reviews", _) => ReviewRoutes.Month,
+		("recurring", _) => RecurringRoutes.List,
 		_ => AppShell.Routes.Reminders
 	};
 

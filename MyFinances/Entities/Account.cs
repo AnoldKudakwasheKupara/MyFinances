@@ -142,6 +142,12 @@ namespace MyFinances.Entities
         /// <summary>One tip a week on Home and the phone; on unless turned off in Settings.</summary>
         public bool TipsEnabled { get; set; } = true;
 
+        /// <summary>
+        /// Hide amounts on the website's screens (the eye in the top line).
+        /// Exports and downloads always carry the real figures.
+        /// </summary>
+        public bool HideAmounts { get; set; }
+
         public DateTime UpdatedAt { get; set; }
     }
 }

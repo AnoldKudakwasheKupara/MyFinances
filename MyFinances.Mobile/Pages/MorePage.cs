@@ -66,6 +66,8 @@ public sealed class MorePage : ContentPage
 						Row(Icons.Handshake, "People", "Who owes whom: lend, borrow, repayments and reminders", PeopleRoutes.People),
 						Row(Icons.Debts, "Debts & loans", "What you owe and what's owed to you", AppShell.Routes.Debts),
 						Row(Icons.Bills, "Bills & recurring", "Rent, utilities, subscriptions", AppShell.Routes.Bills),
+						Row(Icons.Repeat, "Regular entries", "Salary, rent, support: confirm each with one tap", RecurringRoutes.List),
+						Row(Icons.FileImport, "Import", "Paste a statement or upload a file, then review", ImportRoutes.Imports),
 						Row(Icons.Vault, "Assets & liabilities", "Your net worth, what each asset cost and gained, and the trend", AppShell.Routes.Holdings),
 						Row(ProjectsRoutes.Hammer, "Projects", "Budgets for building, an event or a small business", ProjectsRoutes.Projects),
 						Row(Icons.CalendarCheck, "Year-end review", "Your financial year in totals, with a PDF", ReviewRoutes.Year),

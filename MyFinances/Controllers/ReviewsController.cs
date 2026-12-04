@@ -52,6 +52,7 @@ namespace MyFinances.Controllers
         public async Task<IActionResult> Year(int? year = null) =>
             View(await _reviews.YearAsync(year ?? UserPreferences.Today.Year, UserPreferences.Today));
 
+        [ShowAmounts]
         public async Task<IActionResult> YearPdf(int? year, [FromServices] UserManager<ApplicationUser> users)
         {
             var review = await _reviews.YearAsync(year ?? UserPreferences.Today.Year, UserPreferences.Today);

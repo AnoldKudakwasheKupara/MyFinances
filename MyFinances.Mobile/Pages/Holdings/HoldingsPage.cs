@@ -65,6 +65,7 @@ public sealed class HoldingsPage : ContentPage
 		_session = session;
 
 		Title = "Assets & liabilities";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddSyncSign(this, sync);
 		Kit.AddInfo(this, "Your net worth: what you have less what you owe. Accounts and debts are counted from their own pages; " +
 			"add here only what is not tracked there, such as a house, a car or a store account.");

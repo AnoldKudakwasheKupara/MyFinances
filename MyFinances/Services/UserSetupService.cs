@@ -105,14 +105,20 @@ namespace MyFinances.Services
         }
 
         /// <summary>
-        /// Removes a person's ledger, the one table the database does not
+        /// Removes a person's ledger and the tables that hang off it (the
+        /// edit history and import rows), the ones the database does not
         /// clear when their sign-in is deleted. Run it in the same
         /// database transaction as the delete.
         /// </summary>
-        public Task<int> ClearLedgerAsync(int userId) =>
-            _context.Transactions
+        public async Task<int> ClearLedgerAsync(int userId)
+        {
+            await _context.TransactionChanges.IgnoreQueryFilters().Where(c => c.UserId == userId).ExecuteDeleteAsync();
+            await _context.ImportRows.IgnoreQueryFilters().Where(r => r.UserId == userId).ExecuteDeleteAsync();
+
+            return await _context.Transactions
                 .IgnoreQueryFilters()
                 .Where(t => t.UserId == userId)
                 .ExecuteDeleteAsync();
+        }
     }
 }

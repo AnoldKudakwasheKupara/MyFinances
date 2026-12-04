@@ -101,6 +101,26 @@ namespace MyFinances.Controllers.Api
         public async Task<IActionResult> Delete(int id) =>
             From(await _ledger.DeleteAsync(id), NoContent);
 
+        // ---------- History and undo ----------
+
+        /// <summary>Who changed what and when, newest first, and whether the last save can still be undone.</summary>
+        [HttpGet("{id:int}/history")]
+        public async Task<ActionResult<TransactionHistoryResponse>> History(int id, [FromServices] HistoryService history) =>
+            await history.GetAsync(id) is { } h ? h : NotFound();
+
+        /// <summary>
+        /// Takes back the last save for a short time: a new entry is
+        /// removed, an edit is put back. Rows from bills, debts and goals
+        /// are undone there.
+        /// </summary>
+        [HttpPost("{id:int}/undo")]
+        public async Task<IActionResult> Undo(int id, [FromServices] HistoryService history)
+        {
+            var (result, deleted) = await history.UndoAsync(id);
+
+            return From(result, () => Ok(new UndoResponse(result.Message!, deleted, id)));
+        }
+
         // ---------- Receipts ----------
 
         /// <summary>The receipt file, only ever through the person's own records.</summary>

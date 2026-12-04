@@ -1,0 +1,169 @@
+@model MyFinances.Contracts.RecurringEntryRequest
+@using MyFinances.Entities
+@using MyFinances.Services
+@{
+    var id = ViewData["Id"] as int?;
+    var editing = id != null;
+    ViewData["Title"] = editing ? "Edit regular entry" : "Add regular entry";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Regular entries", Url.Action("Index")!) };
+    var accounts = (List<Account>)ViewData["Accounts"]!;
+    var categories = (List<Category>)ViewData["Categories"]!;
+    var members = (List<MyFinances.Contracts.MemberResponse>)ViewData["Members"]!;
+    var projects = (List<Project>)ViewData["Projects"]!;
+    var payers = (List<string>)ViewData["Payers"]!;
+    string Day(DateOnly? d) => d?.ToString("yyyy-MM-dd") ?? "";
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">@ViewData["Title"]</h1>
+        <p class="page-lede">It waits for you on each date. Nothing is recorded until you confirm it, and you can change the amount when you do.</p>
+    </div>
+</div>
+
+<div class="card form-card">
+    <div class="card-body">
+        <form method="post" data-recurring-form>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <fieldset class="mb-3">
+                <legend class="form-label">Type</legend>
+                <div class="btn-group" role="group">
+                    @foreach (var t in new[] { (TransactionType.Expense, "Money out"), (TransactionType.Income, "Money in"), (TransactionType.Transfer, "Transfer") })
+                    {
+                        <input type="radio" class="btn-check" name="Type" id="type-@t.Item1" value="@t.Item1" checked="@(Model.Type == t.Item1)" data-type-pick />
+                        <label class="btn btn-light" for="type-@t.Item1">@t.Item2</label>
+                    }
+                </div>
+            </fieldset>
+
+            <div class="row g-3">
+                <div class="col-md-7">
+                    <label class="form-label" for="rec-name">Name</label>
+                    <input id="rec-name" name="Name" value="@Model.Name" class="form-control" maxlength="100" required placeholder="e.g. Salary, Rent, Netflix, Mum's support" />
+                </div>
+                <div class="col-md-5">
+                    <label class="form-label" for="rec-amount">Amount</label>
+                    <input id="rec-amount" name="Amount" class="form-control num" type="number" step="0.01" min="0.01" inputmode="decimal" required value="@(Model.Amount == 0 ? "" : Model.Amount.ToString("0.00"))" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="rec-account">Account</label>
+                    <select id="rec-account" name="AccountId" class="form-select">
+                        @foreach (var a in accounts)
+                        {
+                            <option value="@a.Id" selected="@(a.Id == Model.AccountId)">@a.Name (@a.Currency)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6" data-for-type="Transfer">
+                    <label class="form-label" for="rec-to">To account</label>
+                    <select id="rec-to" name="ToAccountId" class="form-select">
+                        <option value="">Choose an account</option>
+                        @foreach (var a in accounts)
+                        {
+                            <option value="@a.Id" selected="@(a.Id == Model.ToAccountId)">@a.Name (@a.Currency)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6" data-for-type="Income Expense">
+                    <label class="form-label" for="rec-category">Category</label>
+                    <select id="rec-category" name="CategoryId" class="form-select">
+                        <option value="">Choose a category</option>
+                        <optgroup label="Money out" data-for-type="Expense">
+                            @foreach (var c in categories.Where(c => c.Kind == CategoryKind.Expense))
+                            {
+                                <option value="@c.Id" selected="@(c.Id == Model.CategoryId)">@c.Name</option>
+                            }
+                        </optgroup>
+                        <optgroup label="Money in" data-for-type="Income">
+                            @foreach (var c in categories.Where(c => c.Kind == CategoryKind.Income))
+                            {
+                                <option value="@c.Id" selected="@(c.Id == Model.CategoryId)">@c.Name</option>
+                            }
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="col-md-6" data-for-type="Income Expense">
+                    <label class="form-label" for="rec-party">Paid to or received from</label>
+                    <input id="rec-party" name="Counterparty" value="@Model.Counterparty" class="form-control" maxlength="100" list="rec-party-list" autocomplete="off" placeholder="Optional" />
+                    <datalist id="rec-party-list">
+                        @foreach (var p in payers)
+                        {
+                            <option value="@p"></option>
+                        }
+                    </datalist>
+                </div>
+                @if (members.Any())
+                {
+                    <div class="col-md-6" data-for-type="Expense">
+                        <label class="form-label" for="rec-member">Who spends it</label>
+                        <select id="rec-member" name="SpenderId" class="form-select">
+                            <option value="">Not recorded</option>
+                            @foreach (var m in members.Where(m => m.IsActive || m.Id == Model.SpenderId))
+                            {
+                                <option value="@m.Id" selected="@(m.Id == Model.SpenderId)">@m.Name</option>
+                            }
+                        </select>
+                    </div>
+                }
+                @if (projects.Any())
+                {
+                    <div class="col-md-6" data-for-type="Income Expense">
+                        <label class="form-label" for="rec-project">Project</label>
+                        <select id="rec-project" name="ProjectId" class="form-select">
+                            <option value="">None</option>
+                            @foreach (var p in projects)
+                            {
+                                <option value="@p.Id" selected="@(p.Id == Model.ProjectId)">@p.Name</option>
+                            }
+                        </select>
+                    </div>
+                }
+                <div class="col-md-4">
+                    <label class="form-label" for="rec-frequency">Repeats</label>
+                    <select id="rec-frequency" name="Frequency" class="form-select" asp-items="EnumText.Options<Frequency>(Model.Frequency)"></select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="rec-every">Every</label>
+                    <input id="rec-every" name="Every" class="form-control num" type="number" min="1" max="12" value="@Model.Every" aria-describedby="rec-every-help" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="rec-next">Next date</label>
+                    <input id="rec-next" name="NextDate" class="form-control" type="date" value="@Day(Model.NextDate)" required />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="rec-end">Ends</label>
+                    <input id="rec-end" name="EndDate" class="form-control" type="date" value="@Day(Model.EndDate)" />
+                </div>
+                <div class="col-12 form-text mt-1" id="rec-every-help">Every 2 with weekly is fortnightly. Leave the end empty if it carries on.</div>
+                @if (editing)
+                {
+                    <div class="col-12">
+                        <input type="hidden" name="IsActive" value="false" />
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" id="rec-active" name="IsActive" value="true" checked="@Model.IsActive" />
+                            <label class="form-check-label" for="rec-active">On (off pauses it)</label>
+                        </div>
+                    </div>
+                }
+                <div class="col-12">
+                    <label class="form-label" for="rec-notes">Notes</label>
+                    <textarea id="rec-notes" name="Notes" class="form-control" rows="2" maxlength="500">@Model.Notes</textarea>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <a class="btn btn-light" asp-action="Index">Cancel</a>
+                <button class="btn btn-primary" type="submit">@(editing ? "Save changes" : "Add regular entry")</button>
+            </div>
+        </form>
+
+        @if (editing)
+        {
+            <form method="post" asp-action="Delete" asp-route-id="@id" class="mt-3">
+                <button class="btn btn-link text-danger p-0" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Delete this regular entry</button>
+                <span class="small text-muted">Entries already recorded from it stay.</span>
+            </form>
+        }
+    </div>
+</div>

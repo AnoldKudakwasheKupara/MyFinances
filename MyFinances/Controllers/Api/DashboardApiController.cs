@@ -14,8 +14,11 @@ namespace MyFinances.Controllers.Api
         private readonly WatchService _watch;
         private readonly TipService _tips;
 
-        public DashboardApiController(DashboardService dashboard, WatchService watch, TipService tips)
+        private readonly RecurringService _recurring;
+
+        public DashboardApiController(DashboardService dashboard, WatchService watch, TipService tips, RecurringService recurring)
         {
+            _recurring = recurring;
             _dashboard = dashboard;
             _watch = watch;
             _tips = tips;
@@ -64,7 +67,8 @@ namespace MyFinances.Controllers.Api
                 d.Habits,
                 d.Cycle,
                 await _watch.ListAsync(UserPreferences.Today),
-                await _tips.CurrentAsync(UserPreferences.Today));
+                await _tips.CurrentAsync(UserPreferences.Today),
+                await _recurring.CountDueAsync(UserPreferences.Today));
         }
     }
 }

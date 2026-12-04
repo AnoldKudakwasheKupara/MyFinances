@@ -15,6 +15,7 @@
     var asked = 0;
 
     function money(v, currency) {
+        if (document.documentElement.getAttribute("data-hide-amounts") === "true") { return "••••"; }
         return currency + " " + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 

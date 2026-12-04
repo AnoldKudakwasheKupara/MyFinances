@@ -121,6 +121,16 @@ namespace MyFinances.Entities
 
         public GoalContribution? GoalContribution { get; set; }
 
+        /// <summary>
+        /// The regular entry this confirms, with the occurrence's date:
+        /// one ledger row per occurrence at most. Empty for anything else.
+        /// </summary>
+        public int? RecurringEntryId { get; set; }
+
+        public RecurringEntry? RecurringEntry { get; set; }
+
+        public DateOnly? RecurringDate { get; set; }
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime UpdatedAt { get; set; }

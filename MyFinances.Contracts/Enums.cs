@@ -462,4 +462,26 @@ namespace MyFinances.Entities
 
         Impulse = 3
     }
+    /// <summary>
+    /// What an import holds: entries (a statement or a transactions sheet),
+    /// or balances (one row per account, offered as the starting position).
+    /// </summary>
+    public enum ImportKind
+    {
+        Transactions = 0,
+
+        Balances = 1,
+
+        Pasted = 2
+    }
+
+    /// <summary>Where an imported row stands in review. Nothing is posted until the person says so.</summary>
+    public enum ImportRowStatus
+    {
+        Waiting = 0,
+
+        Posted = 1,
+
+        Skipped = 2
+    }
 }

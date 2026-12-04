@@ -20,7 +20,7 @@
     <a class="nav-item @On("Home")" asp-controller="Home" asp-action="Index" aria-current="@Page("Home")" title="Home">
         <i class="bi bi-house" aria-hidden="true"></i><span>Home</span>
     </a>
-    <a class="nav-item @On("Transactions")" asp-controller="Transactions" asp-action="Index" aria-current="@Page("Transactions")" title="Activity">
+    <a class="nav-item @On("Transactions", "Imports", "Rules")" asp-controller="Transactions" asp-action="Index" aria-current="@Page("Transactions", "Imports", "Rules")" title="Activity">
         <i class="bi bi-list-ul" aria-hidden="true"></i><span>Activity</span>
     </a>
     <a class="nav-item @On("Plan", "Budgets", "Goals", "Holdings", "Projects", "Reviews")" asp-controller="Plan" asp-action="Index" aria-current="@Page("Plan", "Budgets", "Goals", "Holdings", "Projects", "Reviews")" title="Plan">
@@ -35,7 +35,7 @@
     <a class="nav-item is-secondary @On("Accounts")" asp-controller="Accounts" asp-action="Index" aria-current="@Page("Accounts")" title="Accounts">
         <i class="bi bi-wallet2" aria-hidden="true"></i><span>Accounts</span>
     </a>
-    <a class="nav-item is-secondary @On("Bills")" asp-controller="Bills" asp-action="Index" aria-current="@Page("Bills")" title="Bills">
+    <a class="nav-item is-secondary @On("Bills", "Recurring")" asp-controller="Bills" asp-action="Index" aria-current="@Page("Bills", "Recurring")" title="Bills">
         <i class="bi bi-calendar-day" aria-hidden="true"></i><span>Bills</span>
     </a>
     <a class="nav-item is-secondary @On("Reports")" asp-controller="Reports" asp-action="Index" aria-current="@Page("Reports")" title="Reports">

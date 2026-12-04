@@ -1,5 +1,7 @@
 @inject MyFinances.Services.ReminderService Reminders
+@inject MyFinances.Services.UserPreferences Preferences
 @{
+    var hidden = (await Preferences.GetAsync()).HideAmounts;
     var due = await Reminders.CountAsync();
     var onActivity = ViewContext.RouteData.Values["controller"] as string == "Transactions";
 }
@@ -9,6 +11,15 @@
     <label for="topbar-q" class="visually-hidden">Search entries</label>
     <input id="topbar-q" name="q" type="search" placeholder="Search entries" value="@(onActivity ? Context.Request.Query["q"].ToString() : "")" />
     <kbd class="kbd" aria-hidden="true">/</kbd>
+</form>
+
+<form class="theme-form" asp-area="" asp-controller="Settings" asp-action="HideAmounts" method="post">
+    <input type="hidden" name="hidden" value="@(hidden ? "false" : "true")" />
+    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+    <button type="submit" class="topbar-bell" aria-pressed="@(hidden ? "true" : "false")"
+            aria-label="@(hidden ? "Show amounts" : "Hide amounts")" title="@(hidden ? "Show amounts" : "Hide amounts")">
+        <i class="bi @(hidden ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i>
+    </button>
 </form>
 
 <form class="theme-form" asp-area="" asp-controller="Settings" asp-action="Theme" method="post" data-theme-form>

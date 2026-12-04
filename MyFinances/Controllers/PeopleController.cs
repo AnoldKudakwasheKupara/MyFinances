@@ -58,6 +58,15 @@ namespace MyFinances.Controllers
 
             TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
 
+            // A refused repayment keeps what was typed (5.5).
+            if (!result.Succeeded)
+            {
+                TempData["RepayAmount"] = form.Amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                TempData["RepayDate"] = form.Date.ToString("yyyy-MM-dd");
+                TempData["RepayAccount"] = form.AccountId?.ToString();
+                TempData["RepayNotes"] = form.Notes;
+            }
+
             return RedirectToAction(nameof(Details), new { id });
         }
 

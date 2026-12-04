@@ -36,6 +36,7 @@ public sealed class PersonPage : ContentPage, IQueryAttributable
 		_changes = changes;
 
 		Title = "Person";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddInfo(this, "Everything with this person: loans each way, repayments, and money given or received. " +
 			"A repayment is spread over their open loans, oldest first.");
 

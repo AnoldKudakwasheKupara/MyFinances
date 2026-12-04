@@ -43,6 +43,13 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 	private readonly Picker _spender = new() { Title = "Who spent it" };
 	private readonly VerticalStackLayout _spenderField;
 	private readonly Picker _intent = new() { Title = "Was it planned?" };
+	// "Outside the usual arrangement": shown for an expense to someone with a standing arrangement, as in quick add.
+	private readonly Switch _outside = new() { VerticalOptions = LayoutOptions.Center };
+	private readonly Label _outsideHint = new() { Style = Parts.Style("Muted") };
+	private readonly VerticalStackLayout _outsideField = new() { Spacing = 2, IsVisible = false };
+	// True once the person picks a tag themselves: the category's last tag no longer replaces it.
+	private bool _intentChosen;
+	private bool _fillingIntent;
 	private readonly VerticalStackLayout _intentField;
 	private List<MemberResponse> _members = [];
 	private readonly Picker _project = new() { Title = "Project" };
@@ -122,6 +129,13 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		}.Themed(("#E7E3DB", "#2C3337"), ("#F8FAFC", "#161A1D"));
 
 		_account.SelectedIndexChanged += (_, _) => AccountChanged();
+		_payer.TextChanged += (_, _) => ShowOutside();
+		_category.SelectedIndexChanged += (_, _) => SuggestIntent();
+		_intent.SelectedIndexChanged += (_, _) =>
+		{
+			if (!_fillingIntent)
+				_intentChosen = true;
+		};
 		_toAccount.SelectedIndexChanged += (_, _) => AccountChanged();
 
 		_removeReceipt.Style = Parts.Style("LinkButton");
@@ -184,6 +198,14 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		foreach (var intent in new[] { TransactionIntent.None, TransactionIntent.Planned, TransactionIntent.Unplanned, TransactionIntent.Impulse })
 			_intent.Items.Add(Reviews.Text(intent));
 		_intent.SelectedIndex = 0;
+		var outsideLabel = new Label { Text = Arrangements.OutsideLabel, Style = Parts.Style("FieldLabel"), VerticalOptions = LayoutOptions.Center };
+		SemanticProperties.SetDescription(_outside, Arrangements.OutsideLabel);
+		_outsideField.Children.Add(new Grid
+		{
+			ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+			Children = { outsideLabel, _outside.Column(1) }
+		});
+		_outsideField.Children.Add(_outsideHint);
 		_intentField = Parts.Field("Was it planned? (optional)", _intent, "Planned, unplanned or impulse. The monthly review counts each.");
 		_spenderField = Parts.Field("Spent by", _spender, "Who in the household spent it. Manage the list under More, Household.");
 		_projectField = Parts.Field("Project (optional)", _project, "Spending can go to any project; money coming in only to a business one, as its sales.");
@@ -233,6 +255,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 								accountField,
 								_categoryField,
 								_payerField,
+								_outsideField,
 								_spenderField,
 								_intentField,
 								_projectField,
@@ -352,7 +375,10 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 				: _members.FirstOrDefault(m => m.IsAccountHolder)?.Name);
 
 			if (_query.TryGetValue("intent", out var intentText) && Enum.TryParse<TransactionIntent>(intentText?.ToString(), out var intentValue))
-				_intent.SelectedIndex = (int)intentValue;
+			{
+				SetIntent((int)intentValue);
+				_intentChosen = true;
+			}
 
 			if (_query.TryGetValue("date", out var date) && DateOnly.TryParse(date?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var d))
 				_date.Date = d.ToDateTime(TimeOnly.MinValue);
@@ -435,6 +461,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			Counterparty = t.CounterpartyName,
 			Spender = t.SpenderName,
 			Intent = t.Intent,
+			OutsideArrangement = t.OutsideArrangement,
 			ProjectId = t.ProjectId,
 			Project = t.ProjectName,
 			Notes = t.Notes
@@ -476,7 +503,10 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_payer.Text = r.Counterparty ?? _payers.FirstOrDefault(p => p.Id == r.CounterpartyId)?.Name;
 		_received.Text = r.ToAmount == null ? null : Parts.AmountText(r.ToAmount.Value);
 		FillSpenders(r.Spender ?? _members.FirstOrDefault(m => m.Id == r.SpenderId)?.Name);
-		_intent.SelectedIndex = r.Intent is { } tag && Enum.IsDefined(tag) ? (int)tag : 0;
+		SetIntent(r.Intent is { } tag && Enum.IsDefined(tag) ? (int)tag : 0);
+		_intentChosen = r.Intent != null;
+		ShowOutside();
+		_outside.IsToggled = r.OutsideArrangement == true;
 		_projectKeep = r.ProjectId is { } projectId and > 0
 			? (projectId, r.Project ?? _projects.FirstOrDefault(p => p.Id == projectId)?.Name ?? "This entry's project")
 			: null;
@@ -564,9 +594,51 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_intentField.IsVisible = kind == TransactionType.Expense;
 		_toAccountField.IsVisible = kind == TransactionType.Transfer;
 
+		ShowOutside();
 		FillProjects();
 		FillCategories(keep);
 		AccountChanged();
+	}
+
+	private void SetIntent(int index)
+	{
+		_fillingIntent = true;
+		_intent.SelectedIndex = index;
+		_fillingIntent = false;
+	}
+
+	/// <summary>The tag last used with this category, as quick add does, until the person picks one.</summary>
+	private void SuggestIntent()
+	{
+		if (_intentChosen || _id != null || _kind != TransactionType.Expense || CategoryId() is not { } categoryId)
+			return;
+
+		SetIntent(QuickAddMemory.IntentFor(_session.Me?.Id, categoryId) is { } tag && Enum.IsDefined(tag) ? (int)tag : 0);
+	}
+
+	/// <summary>
+	/// The "outside the usual arrangement" switch, for an expense to someone
+	/// with a standing arrangement, with what is left of it (as quick add).
+	/// </summary>
+	private void ShowOutside()
+	{
+		var name = Counterparties.Clean(_payer.Text);
+		var arrangement = _kind == TransactionType.Expense && name.Length > 0
+			? _payers.FirstOrDefault(p => Counterparties.Normalize(p.Name) == Counterparties.Normalize(name))?.Arrangement
+			: null;
+
+		if (arrangement == null)
+		{
+			_outsideField.IsVisible = false;
+			_outside.IsToggled = false;
+			return;
+		}
+
+		var p = arrangement.ThisPeriod;
+		_outsideField.IsVisible = true;
+		_outsideHint.Text = arrangement.Frequency == ArrangementFrequency.CaseByCase
+			? $"{arrangement.Summary}. Turn on if this request is not the usual one."
+			: $"{arrangement.Summary}; {Amounts.Format(p.Left, arrangement.Currency)} left for {p.Label}. Anything beyond it counts as outside anyway.";
 	}
 
 	private void AccountChanged()
@@ -661,6 +733,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			Spender = _kind == TransactionType.Expense && _spender.SelectedIndex > 0 ? _spender.Items[_spender.SelectedIndex] : null,
 			// What the picker shows is what is stored; "Not tagged" clears it.
 			Intent = _kind == TransactionType.Expense ? (TransactionIntent)Math.Max(0, _intent.SelectedIndex) : null,
+			OutsideArrangement = _outsideField.IsVisible ? _outside.IsToggled : null,
 			// None picked says so (0); a hidden picker leaves it as it was.
 			ProjectId = !_projectField.IsVisible ? null : _projectKeep?.Id ?? 0,
 			Project = _projectField.IsVisible ? _projectKeep?.Name : null,
@@ -809,6 +882,8 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 
 			if (outcome is SyncOutcome.Offline or SyncOutcome.TryLater)
 				await DisplayAlertAsync("Saved on your phone", "It will be sent as soon as there's a connection.", "OK");
+			else
+				Undo.Offer(_id == null ? $"{_kind} saved" : "Changes saved", _id, _clientId, request.Description, isNew: _id == null);
 
 			await Shell.Current.GoToAsync("..");
 		}

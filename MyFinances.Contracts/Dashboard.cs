@@ -63,5 +63,6 @@ namespace MyFinances.Contracts
         IReadOnlyList<HabitResponse>? Habits = null,
         PlanCycleSummary? Cycle = null,
         WatchListResponse? Watch = null,
-        TipResponse? Tip = null);
+        TipResponse? Tip = null,
+        int PendingCount = 0);
 }

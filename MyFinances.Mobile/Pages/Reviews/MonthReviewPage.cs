@@ -35,6 +35,7 @@ public sealed class MonthReviewPage : ContentPage, IQueryAttributable
 		_changes = changes;
 
 		Title = "Monthly review";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddSyncSign(this, sync);
 		Kit.AddInfo(this, "How the cycle went against the plan. For each of the biggest overruns, choose: raise the plan to what it " +
 			"really costs, hold it, or cut it. Your choices change the plan from the next cycle, never one already running.");
@@ -121,7 +122,7 @@ public sealed class MonthReviewPage : ContentPage, IQueryAttributable
 			return;
 		}
 
-		_body.Children.Add(PlanParts.Detail(r.Summary));
+		_body.Children.Add(PlanParts.Detail(Amounts.Text(r.Summary)));
 
 		_body.Children.Add(PlanParts.Pair(
 			PlanParts.Stat("Came in", Amounts.Format(r.Income, c), null),
@@ -215,7 +216,7 @@ public sealed class MonthReviewPage : ContentPage, IQueryAttributable
 						}
 					},
 					PlanParts.Muted($"{Amounts.Format(o.Spent, c)} spent of {Amounts.Format(o.Planned, c)} planned"),
-					PlanParts.Detail(o.Text)
+					PlanParts.Detail(Amounts.Text(o.Text))
 				}
 			};
 
@@ -260,7 +261,7 @@ public sealed class MonthReviewPage : ContentPage, IQueryAttributable
 			stack.Children.Add(PlanParts.Meter(percent, Palette.Bright, 6));
 		}
 
-		stack.Children.Add(PlanParts.Muted(split.Text));
+		stack.Children.Add(PlanParts.Muted(Amounts.Text(split.Text)));
 
 		return new Border { Style = Parts.Style("Card"), Content = stack };
 	}

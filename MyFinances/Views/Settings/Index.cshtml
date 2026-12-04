@@ -184,6 +184,11 @@
                         <label asp-for="TipsEnabled" class="form-check-label"></label>
                     </div>
                     <div class="form-text">@MyFinances.Contracts.Tips.Guidance Tips use your own numbers and never recommend a financial product.</div>
+                    <div class="form-check form-switch mt-3">
+                        <input asp-for="HideAmounts" class="form-check-input" role="switch" aria-describedby="hide-amounts-help" />
+                        <label asp-for="HideAmounts" class="form-check-label"></label>
+                    </div>
+                    <div class="form-text" id="hide-amounts-help">Amounts show as dots on every page, for when someone can see your screen. The eye in the top line does the same. Downloads and exports always carry the real figures. The phone has its own eye.</div>
                 </div>
             </div>
         </div>

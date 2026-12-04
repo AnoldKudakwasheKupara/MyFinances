@@ -43,6 +43,7 @@ public sealed class HoldingPage : ContentPage, IQueryAttributable
 		_session = session;
 
 		Title = "Asset or liability";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddInfo(this, "What this is worth now, how that has moved since it was first valued, and every value recorded. " +
 			"Record a new value whenever it changes; once sold or settled it is kept for history but left out of your net worth.");
 

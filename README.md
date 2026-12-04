@@ -85,6 +85,15 @@ The architecture, schema and money rules are in
   at most one saving tip a week (general guidance, never advice), with a
   benchmark, a "What if I saved more?" slider and a suggested split of
   extra money on the Save view.
+- **Capture** — regular entries (rent, pay, support sent home) that wait
+  for you to confirm, change or skip each one and are never posted on
+  their own; imports from a CSV or Excel file (debit and credit columns
+  too) or a pasted statement, all waiting in review, with entries that
+  look like ones you already have flagged; rules learned from your
+  corrections; a balances sheet as your starting position; Undo after
+  saving and an edit history on each entry; a note of days with nothing
+  recorded on the month view; and an eye that hides every amount on
+  screen. Every download says it holds personal data.
 - **Reports** — twenty-two reports, including planned, unplanned and impulse spending, plan vs actual, project spending, investments (put in, value, gain or loss), family support and giving, spending by group (needs, family
   support, giving…), income by source, spending by recipient, spending by
   household member, habit spending, the saving rate and who owes whom, each exportable to CSV and PDF with exactly

@@ -111,6 +111,7 @@ public sealed class PeoplePage : ContentPage
 		_changes = changes;
 
 		Title = "People";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddSyncSign(this, sync);
 		Kit.AddInfo(this, "Who owes you and whom you owe, with the net in each currency. Lend and Borrow make a debt; " +
 			"repayments are a tap on the person. Lending and borrowing are never counted as income or spending.");

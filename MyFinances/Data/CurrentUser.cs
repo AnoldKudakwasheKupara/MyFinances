@@ -34,6 +34,10 @@ namespace MyFinances.Data
             }
         }
 
+        /// <summary>True for a request to the JSON API (the phone), false for the website and background work.</summary>
+        public bool ViaApi =>
+            _httpContextAccessor?.HttpContext?.Request.Path.StartsWithSegments("/api") == true;
+
         public int RequiredUserId =>
             UserId ?? throw new InvalidOperationException(
                 "No one is signed in, so there are no records to work with.");

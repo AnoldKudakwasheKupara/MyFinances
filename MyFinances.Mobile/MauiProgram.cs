@@ -80,6 +80,13 @@ public static class MauiProgram
 		builder.Services.AddTransient<BillPage>();
 		builder.Services.AddTransient<BillFormPage>();
 		builder.Services.AddTransient<BillPaymentPage>();
+		builder.Services.AddTransient<RecurringPage>();
+		builder.Services.AddTransient<RecurringFormPage>();
+		builder.Services.AddTransient<RecurringConfirmPage>();
+		builder.Services.AddTransient<ImportsPage>();
+		builder.Services.AddTransient<ImportReviewPage>();
+		builder.Services.AddTransient<ImportRowPage>();
+		builder.Services.AddTransient<RulesPage>();
 		builder.Services.AddTransient<ReportsPage>();
 		builder.Services.AddTransient<ReportPage>();
 		builder.Services.AddTransient<SettingsPage>();

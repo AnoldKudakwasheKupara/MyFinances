@@ -40,6 +40,7 @@ public sealed class GoalsPage : ContentPage
 		_session = session;
 
 		Title = "Savings";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddSyncSign(this, sync);
 		Kit.AddInfo(this, "What you save, from the ledger: income received less spending, each pay cycle. " +
 			"Planned saving reaches your goals in their order, the first unfunded, unpaused goal first. " +
@@ -472,7 +473,7 @@ public sealed class GoalsPage : ContentPage
 			if (a.OverBy > 0)
 				rows.Children.Add(Line("Goals go past the balance by", M(a.OverBy), Palette.Warning));
 
-			rows.Children.Add(PlanParts.Muted(a.Text));
+			rows.Children.Add(PlanParts.Muted(Amounts.Text(a.Text)));
 			stack.Children.Add(rows);
 		}
 

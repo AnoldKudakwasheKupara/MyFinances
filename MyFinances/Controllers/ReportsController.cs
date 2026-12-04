@@ -27,6 +27,7 @@ namespace MyFinances.Controllers
             return View(await _reports.BuildAsync(definition, await RangeAsync(from, to)));
         }
 
+        [ShowAmounts]
         public async Task<IActionResult> Export(string id, string format = "csv", DateOnly? from = null, DateOnly? to = null)
         {
             var definition = ReportService.Find(id);

@@ -1727,7 +1727,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			}
 			else
 			{
-				Feedback.Done(message);
+				// Undo for a few seconds: a waiting entry leaves the queue, a sent one is taken back.
+				Undo.Offer(message, null, _clientId, summary, isNew: true);
 			}
 
 			_closing = true;

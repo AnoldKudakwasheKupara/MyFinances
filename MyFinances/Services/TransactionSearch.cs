@@ -181,6 +181,10 @@ namespace MyFinances.Services
                     Cell(t.Notes)));
             }
 
+            // 4.16: every export says it holds personal details (last, so the columns stay first).
+            csv.AppendLine();
+            csv.AppendLine(Cell(Contracts.Reviews.PersonalDataWarning));
+
             return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
         }
 

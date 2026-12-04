@@ -119,7 +119,7 @@ namespace MyFinances.Contracts
     public static class StartingPosition
     {
         /// <summary>Said where import will be offered (Phase 8).</summary>
-        public const string ImportNote = "Have a spreadsheet of balances? Importing one is coming. For now, enter the figures here.";
+        public const string ImportNote = "Have a spreadsheet of balances? Import it on the website (Activity › Import) and choose \"Use these as my starting balances\".";
 
         public const string LedgerStartHelp = "Your saving rate, totals and goal pace count from this date, so months you never recorded do not pull them down.";
     }

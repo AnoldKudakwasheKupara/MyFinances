@@ -127,6 +127,10 @@ public partial class DashboardPage : ContentPage
 	{
 		AttentionSlot.Children.Clear();
 
+		// Regular entries waiting on their date: a badge that opens the pending list.
+		if (_model.Data is { PendingCount: > 0 } data)
+			AttentionSlot.Children.Add(RecurringParts.PendingCard(data.PendingCount));
+
 		if (tip != null)
 			AttentionSlot.Children.Add(WatchParts.TipCard(tip,
 				() => AnswerTipAsync(tip, "snooze", "Hidden for a month"),

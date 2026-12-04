@@ -2,6 +2,8 @@
 @inject MyFinances.Services.PeopleService People
 @{
     var success = TempData["Flash"] as string;
+    // A save that can be taken back for a short while: Undo in the notice.
+    var undoFor = TempData["UndoFor"] as int?;
     var error = TempData["FlashError"] as string;
     // An expense that took its line past the limit: offer to say what covered the extra.
     var coverFor = TempData["CoverFor"] as int?;
@@ -15,7 +17,13 @@
 {
     <div class="alert alert-success alert-dismissible fade show" role="status">
         <i class="bi bi-check-circle" aria-hidden="true"></i>
-        <span>@success</span>
+        <span>@MyFinances.Services.Money.MaskFigures(success)</span>
+        @if (undoFor is { } undoId)
+        {
+            <form asp-controller="Transactions" asp-action="Undo" asp-route-id="@undoId" method="post" class="ms-auto" data-undo-seconds="@MyFinances.Contracts.Capture.UndoSeconds">
+                <button type="submit" class="btn btn-light mf-btn--sm"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo</button>
+            </form>
+        }
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 }

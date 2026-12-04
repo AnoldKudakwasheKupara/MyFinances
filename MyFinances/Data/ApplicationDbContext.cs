@@ -55,6 +55,11 @@ namespace MyFinances.Data
         public DbSet<WatchSetting> WatchSettings => Set<WatchSetting>();
         public DbSet<Review> Reviews => Set<Review>();
         public DbSet<Tip> Tips => Set<Tip>();
+        public DbSet<RecurringEntry> RecurringEntries => Set<RecurringEntry>();
+        public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+        public DbSet<ImportRow> ImportRows => Set<ImportRow>();
+        public DbSet<MatchRule> MatchRules => Set<MatchRule>();
+        public DbSet<TransactionChange> TransactionChanges => Set<TransactionChange>();
         public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
 
         /// <summary>
@@ -211,6 +216,14 @@ namespace MyFinances.Data
                     .WithMany(c => c.Transactions)
                     .HasForeignKey(t => t.GoalContributionId)
                     .OnDelete(DeleteBehavior.ClientCascade);
+
+                // A confirmed regular entry: deleting the template keeps the entries.
+                e.HasOne(t => t.RecurringEntry)
+                    .WithMany()
+                    .HasForeignKey(t => t.RecurringEntryId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                // One ledger row per occurrence, however many taps arrive.
+                e.HasIndex(t => new { t.RecurringEntryId, t.RecurringDate }).IsUnique();
 
                 e.HasIndex(t => new { t.UserId, t.Date });
                 e.HasIndex(t => new { t.UserId, t.AccountId });
@@ -541,6 +554,70 @@ namespace MyFinances.Data
                 e.Property(t => t.Kind).HasMaxLength(40);
                 e.HasIndex(t => new { t.UserId, t.Kind }).IsUnique();
                 Owned(e);
+            });
+
+            builder.Entity<RecurringEntry>(e =>
+            {
+                e.Property(r => r.Name).HasMaxLength(100);
+                e.Property(r => r.Notes).HasMaxLength(500);
+                e.Property(r => r.Type).HasConversion<string>().HasMaxLength(10);
+                e.Property(r => r.Frequency).HasConversion<string>().HasMaxLength(12);
+                e.HasOne(r => r.Account).WithMany().HasForeignKey(r => r.AccountId).OnDelete(DeleteBehavior.NoAction);
+                e.HasOne(r => r.ToAccount).WithMany().HasForeignKey(r => r.ToAccountId).OnDelete(DeleteBehavior.NoAction);
+                e.HasOne(r => r.Category).WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(r => r.Party).WithMany().HasForeignKey(r => r.CounterpartyId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(r => r.Spender).WithMany().HasForeignKey(r => r.SpenderId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(r => r.Project).WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(r => new { r.UserId, r.NextDate });
+                Owned(e);
+            });
+
+            builder.Entity<ImportBatch>(e =>
+            {
+                e.Property(b => b.Source).HasMaxLength(200);
+                e.Property(b => b.Kind).HasConversion<string>().HasMaxLength(12);
+                e.Property(b => b.Mapping).HasMaxLength(1000);
+                e.Property(b => b.Headers).HasMaxLength(4000);
+                e.HasOne(b => b.Account).WithMany().HasForeignKey(b => b.AccountId).OnDelete(DeleteBehavior.SetNull);
+                e.HasMany(b => b.Rows).WithOne(r => r.Batch!).HasForeignKey(r => r.BatchId).OnDelete(DeleteBehavior.Cascade);
+                Owned(e);
+            });
+
+            builder.Entity<ImportRow>(e =>
+            {
+                e.Property(r => r.Raw).HasMaxLength(1000);
+                e.Property(r => r.Description).HasMaxLength(200);
+                e.Property(r => r.Problem).HasMaxLength(300);
+                e.Property(r => r.Payer).HasMaxLength(100);
+                e.Property(r => r.Type).HasConversion<string>().HasMaxLength(10);
+                e.Property(r => r.Status).HasConversion<string>().HasMaxLength(10);
+                e.HasOne(r => r.Account).WithMany().HasForeignKey(r => r.AccountId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(r => r.Category).WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(r => r.Party).WithMany().HasForeignKey(r => r.CounterpartyId).OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(r => new { r.BatchId, r.Line });
+                Owned(e, cascade: false);
+            });
+
+            builder.Entity<MatchRule>(e =>
+            {
+                e.Property(r => r.Contains).HasMaxLength(100);
+                e.HasOne(r => r.Party).WithMany().HasForeignKey(r => r.CounterpartyId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(r => r.Category).WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.Cascade);
+                e.HasIndex(r => new { r.UserId, r.Contains }).IsUnique();
+                Owned(e);
+            });
+
+            builder.Entity<TransactionChange>(e =>
+            {
+                e.Property(c => c.ChangedBy).HasMaxLength(20);
+                e.Property(c => c.Field).HasMaxLength(40);
+                e.Property(c => c.OldValue).HasMaxLength(1000);
+                e.Property(c => c.NewValue).HasMaxLength(1000);
+                e.Property(c => c.OldRaw).HasMaxLength(1000);
+                // The history goes with its entry.
+                e.HasOne<Transaction>().WithMany().HasForeignKey(c => c.TransactionId).OnDelete(DeleteBehavior.Cascade);
+                e.HasIndex(c => new { c.TransactionId, c.ChangedAt });
+                Owned(e, cascade: false);
             });
 
             builder.Entity<ApiRequest>(e =>

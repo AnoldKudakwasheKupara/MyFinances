@@ -14,9 +14,12 @@
         <p class="page-lede">Rent, utilities, subscriptions and anything else that comes round again. Each due date can be paid once.</p>
     </div>
     <div class="page-actions">
+        <a class="btn btn-light" asp-controller="Recurring" asp-action="Index"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Regular entries</a>
         <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add bill</a>
     </div>
 </div>
+
+<partial name="_PendingTray" />
 
 @if (!Model.Any())
 {

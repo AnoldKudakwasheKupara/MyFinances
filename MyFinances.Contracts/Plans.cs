@@ -461,7 +461,8 @@ namespace MyFinances.Contracts
         PlanMonthSetAside? SetAside = null,
         decimal Drawn = 0,
         string? VerdictText = null,
-        IReadOnlyList<DrawdownResponse>? Covers = null);
+        IReadOnlyList<DrawdownResponse>? Covers = null,
+        UnrecordedDays? Unrecorded = null);
 
     /// <summary>The cycle in short, for the dashboard: left to spend and the verdict, with its first reason.</summary>
     public record PlanCycleSummary(

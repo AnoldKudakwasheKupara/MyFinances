@@ -1,0 +1,84 @@
+@model List<MyFinances.Contracts.RecurringEntryResponse>
+@using MyFinances.Contracts
+@using MyFinances.Services
+@inject UserPreferences Preferences
+@{
+    ViewData["Title"] = "Regular entries";
+    await Preferences.GetAsync();
+    var highlight = ViewData["Highlight"] as int?;
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Regular entries</h1>
+        <p class="page-lede">Salary, rent, subscriptions and regular support. Each waits for you on its date, and is recorded only when you confirm it.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-light" asp-action="Create" asp-route-type="Income"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Money in</a>
+        <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add regular entry</a>
+    </div>
+</div>
+
+<partial name="_PendingTray" />
+
+@if (!Model.Any())
+{
+    <div class="card">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
+            <div class="empty-title">No regular entries yet</div>
+            <p class="empty-text">Add your salary, rent or a subscription once. On each date it waits here for one tap, so you never type it again and nothing is recorded without you.</p>
+            <a class="btn btn-primary" asp-action="Create">Add regular entry</a>
+        </div>
+    </div>
+    return;
+}
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover table-stack">
+            <thead>
+                <tr>
+                    <th>Entry</th>
+                    <th>Next</th>
+                    <th>Repeats</th>
+                    <th>Account</th>
+                    <th class="text-end">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    <tr class="@(r.IsActive ? "" : "opacity-75") @(r.Id == highlight ? "table-active" : "")">
+                        <td data-label="Entry">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="cat-icon @(r.Type == TransactionType.Income ? "tone-green" : "tone-teal")"><i class="bi bi-@(r.CategoryIcon ?? "arrow-repeat")" aria-hidden="true"></i></span>
+                                <div>
+                                    <a class="row-title" asp-action="Edit" asp-route-id="@r.Id">@r.Name</a>
+                                    <span class="row-sub">@r.Type.Text()@(r.CategoryName != null ? " · " + r.CategoryName : "")@(r.CounterpartyName != null ? " · " + r.CounterpartyName : "")</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td data-label="Next" class="text-nowrap">
+                            @if (!r.IsActive)
+                            {
+                                <span class="status-pill tone-slate">Paused</span>
+                            }
+                            else
+                            {
+                                @Preferences.Date(r.NextDate)
+                                @if (r.IsDue)
+                                {
+                                    <span class="status-pill tone-amber ms-1">Waiting</span>
+                                }
+                            }
+                        </td>
+                        <td data-label="Repeats">@r.Schedule@(r.EndDate is { } end ? $" until {Preferences.Date(end)}" : "")</td>
+                        <td data-label="Account">@r.AccountName@(r.ToAccountName != null ? " → " + r.ToAccountName : "")</td>
+                        <td data-label="Amount" class="text-end amount num">@Money.Format(r.Amount, r.Currency)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -616,14 +616,9 @@ namespace MyFinances.Services
         /// <summary>Nothing recorded for some days, so the figures may be incomplete.</summary>
         private async Task<List<Candidate>> NoEntriesAsync(DateOnly today, int days)
         {
-            var entries = _context.Transactions.AsNoTracking().Where(t => t.Date <= today);
-
-            if (!await entries.AnyAsync())
+            if (await RecordingGaps.LastRecordedAsync(_context, today) is not { } last)
                 return [];
 
-            var lastDate = await entries.MaxAsync(t => t.Date);
-            var lastMade = DateOnly.FromDateTime(Clock.ToLocal(await entries.MaxAsync(t => t.CreatedAt)));
-            var last = lastMade > lastDate ? lastMade : lastDate;
             var gap = today.DayNumber - last.DayNumber;
 
             if (gap < days)

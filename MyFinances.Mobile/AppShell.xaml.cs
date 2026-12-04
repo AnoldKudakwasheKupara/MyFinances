@@ -97,6 +97,13 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(ReviewRoutes.WatchSettings, typeof(WatchSettingsPage));
 		Routing.RegisterRoute(ReviewRoutes.Month, typeof(MonthReviewPage));
 		Routing.RegisterRoute(ReviewRoutes.Year, typeof(YearReviewPage));
+		Routing.RegisterRoute(RecurringRoutes.List, typeof(RecurringPage));
+		Routing.RegisterRoute(RecurringRoutes.Form, typeof(RecurringFormPage));
+		Routing.RegisterRoute(RecurringRoutes.Confirm, typeof(RecurringConfirmPage));
+		Routing.RegisterRoute(ImportRoutes.Imports, typeof(ImportsPage));
+		Routing.RegisterRoute(ImportRoutes.Review, typeof(ImportReviewPage));
+		Routing.RegisterRoute(ImportRoutes.Row, typeof(ImportRowPage));
+		Routing.RegisterRoute(ImportRoutes.Rules, typeof(RulesPage));
 
 		foreach (var (route, page) in SettingsRoutes.All)
 			Routing.RegisterRoute(route, page);

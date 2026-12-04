@@ -13,7 +13,7 @@
     var m = Model.Month!;
     var nl = CultureInfo.InvariantCulture;
 
-    string Num(decimal v) => v.ToString("N2", nl);
+    string Num(decimal v) => Money.Hidden ? Money.Mask : v.ToString("N2", nl);
     string M(decimal v) => Money.Format(v, m.Currency);
 
     // Over first, then lines heading that way, then the fullest bars; the top four.

@@ -18,6 +18,7 @@
     var currency = form.getAttribute("data-currency");
 
     function money(value) {
+        if (document.documentElement.getAttribute("data-hide-amounts") === "true") { return "••••"; }
         var sign = value < 0 ? "-" : "";
         return sign + currency + " " + Math.abs(value).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }

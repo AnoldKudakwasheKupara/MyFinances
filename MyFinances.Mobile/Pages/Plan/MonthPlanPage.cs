@@ -85,6 +85,8 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 	private readonly VerticalStackLayout _busy = PlanParts.Placeholder();
 	private readonly Action _onSent;
 	private readonly Action _onChanged;
+	private readonly Action _onAmounts;
+	private readonly ToolbarItem _eye = new() { Order = ToolbarItemOrder.Primary };
 
 	private DateOnly? _shown;
 	private PlanMonthResponse? _month;
@@ -123,6 +125,10 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 			Children = { _previous, _cycle.Column(1), _next.Column(2), _thisCycle.Row(1).SpanColumns(3) }
 		};
 
+		_eye.Clicked += (_, _) => Amounts.Toggle();
+		ShowEye();
+		ToolbarItems.Add(_eye);
+
 		ToolbarItems.Add(new ToolbarItem { Text = "Edit plan", Order = ToolbarItemOrder.Primary }.Let(t =>
 			t.Clicked += async (_, _) => await Shell.Current.GoToAsync(MonthPlanRoutes.Form)));
 
@@ -139,6 +145,26 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 
 		_onSent = PlanParts.OnMain(LoadAsync);
 		_onChanged = PlanParts.OnMain(() => _changes.ShowWaitingAsync(_waiting, MonthPlanParts.Group));
+		_onAmounts = () => MainThread.BeginInvokeOnMainThread(() =>
+		{
+			ShowEye();
+
+			if (_month != null)
+				Draw(_month);
+		});
+	}
+
+	/// <summary>An open eye while amounts show; a crossed one while they're hidden (on this phone).</summary>
+	private void ShowEye()
+	{
+		_eye.Text = Amounts.Hidden ? "Show amounts" : "Hide amounts";
+		_eye.IconImageSource = new FontImageSource
+		{
+			FontFamily = "FA",
+			Glyph = Amounts.Hidden ? Icons.EyeSlash : Icons.Eye,
+			Size = 18,
+			Color = Palette.Muted
+		};
 	}
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -155,6 +181,8 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 
 		_sync.Sent += _onSent;
 		_sync.Changed += _onChanged;
+		Amounts.Changed += _onAmounts;
+		ShowEye();
 
 		await _changes.ShowWaitingAsync(_waiting, MonthPlanParts.Group);
 
@@ -173,6 +201,7 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 
 		_sync.Sent -= _onSent;
 		_sync.Changed -= _onChanged;
+		Amounts.Changed -= _onAmounts;
 	}
 
 	private string CacheKey => _shown is { } day ? $"{MonthPlanParts.CacheKey}-{day:yyyy-MM-dd}" : MonthPlanParts.CacheKey;
@@ -222,12 +251,19 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 		string M(decimal v) => PlanParts.Format(v, c);
 
 		// The verdict, with its reasons in words.
-		var verdict = new VerticalStackLayout { Spacing = 6, Children = { MonthPlanParts.Status(m.VerdictText ?? Plans.Text(m.Verdict), m.Verdict) } };
+		var verdict = new VerticalStackLayout { Spacing = 6, Children = { MonthPlanParts.Status(Amounts.TextOrNull(m.VerdictText) ?? Plans.Text(m.Verdict), m.Verdict) } };
 
 		foreach (var reason in m.Reasons)
-			verdict.Children.Add(new Label { Text = reason, Style = Parts.Style("Secondary") });
+			verdict.Children.Add(new Label { Text = Amounts.Text(reason), Style = Parts.Style("Secondary") });
 
 		_body.Children.Add(new Border { Style = Parts.Style("Card"), Content = verdict });
+
+		// Days with nothing recorded, which may be spending not written down yet.
+		if (m.Unrecorded is { Count: > 0 } gaps)
+		{
+			_body.Children.Add(HoldingsParts.Alert(gaps.Text,
+				action: () => Shell.Current.GoToAsync(AppShell.Routes.QuickAdd), actionText: "Add spending"));
+		}
 
 		// Left to spend.
 		var note = m.IsCurrent

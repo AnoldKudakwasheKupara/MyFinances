@@ -60,9 +60,9 @@ public static class SavingAdviceParts
 			stack.Children.Add(labels);
 		}
 
-		stack.Children.Add(PlanParts.Detail(advice.Text));
+		stack.Children.Add(PlanParts.Detail(Amounts.Text(advice.Text)));
 		stack.Children.Add(PlanParts.Muted($"Emergency fund: {sit.EmergencyFund}. {sit.Note}"));
-		stack.Children.Add(PlanParts.Muted(advice.Guidance));
+		stack.Children.Add(PlanParts.Muted(Amounts.Text(advice.Guidance)));
 
 		return new Border { Style = Parts.Style("Card"), Content = stack };
 	}
@@ -150,7 +150,7 @@ public static class SavingAdviceParts
 	{
 		var c = r.Currency;
 		effect.Children.Clear();
-		effect.Children.Add(PlanParts.Detail(r.Text));
+		effect.Children.Add(PlanParts.Detail(Amounts.Text(r.Text)));
 
 		View Row(string key, string now, string? was, string change) => new Grid
 		{

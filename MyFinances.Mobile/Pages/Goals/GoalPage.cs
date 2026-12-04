@@ -36,6 +36,7 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 		_session = session;
 
 		Title = "Savings goal";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddInfo(this, "What is saved towards this goal, what is left, and what each month needs to reach it on time. " +
 			"A contribution can move money between accounts or just earmark money already in the goal's account.");
 
@@ -158,7 +159,7 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 			_body.Children.Add(PlanParts.Pair(
 				PlanParts.Stat("At the plan", t.PlanDate is { } plan ? Display.Date(plan, format) : "—", t.PlanText, t.PlanReachable ? null : Palette.Expense),
 				PlanParts.Stat("At your pace", t.PaceDate is { } pace ? Display.Date(pace, format) : "—", t.PaceText, t.PaceReachable ? null : Palette.Expense)));
-			_body.Children.Add(PlanParts.Muted(t.Assumption));
+			_body.Children.Add(PlanParts.Muted(Amounts.Text(t.Assumption)));
 		}
 
 		// The emergency fund in months of essential spending; it falls visibly when it is used.

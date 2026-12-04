@@ -21,6 +21,7 @@ namespace MyFinances.Controllers
         private readonly PlanService _plans;
         private readonly DrawdownService _drawdowns;
         private readonly PeopleService _people;
+        private readonly HistoryService _history;
 
         public TransactionsController(
             ApplicationDbContext context,
@@ -34,8 +35,10 @@ namespace MyFinances.Controllers
             ArrangementService arrangements,
             PlanService plans,
             DrawdownService drawdowns,
-            PeopleService people)
+            PeopleService people,
+            HistoryService history)
         {
+            _history = history;
             _people = people;
             _plans = plans;
             _drawdowns = drawdowns;
@@ -76,6 +79,7 @@ namespace MyFinances.Controllers
             });
         }
 
+        [ShowAmounts]
         public async Task<IActionResult> Export([FromQuery] TransactionFilter filter)
         {
             var bytes = await _search.CsvAsync(filter);
@@ -105,6 +109,8 @@ namespace MyFinances.Controllers
                 ViewData["Cover"] = await _drawdowns.OfferAsync(id, null, UserPreferences.Today);
                 ViewData["Covers"] = await _drawdowns.ForTransactionAsync(id);
             }
+
+            ViewData["History"] = await _history.GetAsync(id);
 
             return View(transaction);
         }
@@ -223,6 +229,7 @@ namespace MyFinances.Controllers
             }
 
             TempData["Flash"] = flash;
+            TempData["UndoFor"] = result.Transaction.Id;
 
             // The same person paid again and again with no loan open: "Was this a gift or a loan?"
             if (await _people.AskAsync(result.Transaction.Id, null) is not null)
@@ -300,8 +307,27 @@ namespace MyFinances.Controllers
             }
 
             TempData["Flash"] = result.Message;
+            TempData["UndoFor"] = id;
 
             return RedirectToAction(nameof(Details), new { id });
+        }
+
+        /// <summary>
+        /// Takes back the last save for a short while: a new entry is
+        /// removed, an edit is put back as it was.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Undo(int id, [FromServices] HistoryService history)
+        {
+            var (result, deleted) = await history.UndoAsync(id);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+            return deleted ? RedirectToAction(nameof(Index)) : RedirectToAction(nameof(Details), new { id });
         }
 
         [HttpPost]

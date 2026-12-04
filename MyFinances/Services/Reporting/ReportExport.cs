@@ -18,6 +18,7 @@ namespace MyFinances.Services.Reporting
 
             csv.AppendLine(TransactionSearch.Cell(report.Definition.Title) + "," + TransactionSearch.Cell(report.Period));
             csv.AppendLine(TransactionSearch.Cell($"Amounts in {report.Currency} unless a currency is shown"));
+            csv.AppendLine(TransactionSearch.Cell(Contracts.Reviews.PersonalDataWarning));
             csv.AppendLine();
             csv.AppendLine(string.Join(",", report.Columns.Select(c => TransactionSearch.Cell(c.Header))));
 
@@ -65,13 +66,14 @@ namespace MyFinances.Services.Reporting
                         column.Item().Text("MyFinances").FontSize(10).SemiBold().FontColor(teal);
                         column.Item().Text(report.Definition.Title).FontSize(18).Bold();
                         column.Item().Text($"{report.Period} · {ownerName} · amounts in {report.Currency} unless shown").FontColor(muted);
+                        column.Item().PaddingTop(4).Text(Contracts.Reviews.PersonalDataWarning).FontSize(8).SemiBold().FontColor(muted);
                     });
 
                     page.Content().Column(column => Body(column, report));
 
                     page.Footer().Row(row =>
                     {
-                        row.RelativeItem().Text($"Produced {Clock.Now:d MMM yyyy, HH:mm}").FontSize(7).FontColor(muted);
+                        row.RelativeItem(3).Text($"Produced {Clock.Now:d MMM yyyy, HH:mm}. Contains personal details; keep it private.").FontSize(7).FontColor(muted);
                         row.RelativeItem().AlignRight().Text(t =>
                         {
                             t.DefaultTextStyle(s => s.FontSize(7).FontColor(muted));

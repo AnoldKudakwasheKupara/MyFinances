@@ -119,7 +119,7 @@ public static class WatchParts
 			{
 				new Label { Text = Word(item.Level).ToUpperInvariant(), Style = Parts.Style("Eyebrow"), FontSize = 10, TextColor = ink },
 				new Label { Text = item.Title, Style = Parts.Style("RowTitle") },
-				PlanParts.Detail(item.Reason)
+				PlanParts.Detail(Amounts.Text(item.Reason))
 			}
 		};
 
@@ -213,14 +213,14 @@ public static class WatchParts
 						}
 					},
 					new Label { Text = tip.Title, Style = Parts.Style("RowTitle") },
-					PlanParts.Detail(tip.Reason),
+					PlanParts.Detail(Amounts.Text(tip.Reason)),
 					act,
 					new HorizontalStackLayout
 					{
 						Spacing = 4,
 						Children = { Parts.SmallButton("Not now", snooze), Parts.SmallButton("Don't show this kind", mute) }
 					},
-					PlanParts.Muted(tip.Guidance)
+					PlanParts.Muted(Amounts.Text(tip.Guidance))
 				}
 			}
 		};

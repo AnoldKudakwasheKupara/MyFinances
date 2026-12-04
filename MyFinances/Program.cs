@@ -196,6 +196,10 @@ builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<WatchService>();
 builder.Services.AddScoped<TipService>();
+builder.Services.AddScoped<HistoryService>();
+builder.Services.AddScoped<RecurringService>();
+builder.Services.AddScoped<MatchRuleService>();
+builder.Services.AddScoped<MyFinances.Services.Importing.ImportService>();
 builder.Services.AddScoped<ReminderService>();
 builder.Services.AddScoped<MyFinances.Services.Reporting.Analytics>();
 builder.Services.AddScoped<DashboardService>();
@@ -238,7 +242,7 @@ builder.Services.Configure<GzipCompressionProviderOptions>(options =>
 
 builder.Services.AddRateLimiter(SignInLimits.Configure);
 
-builder.Services.AddControllersWithViews()
+builder.Services.AddControllersWithViews(options => options.Filters.Add<HideAmountsFilter>())
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

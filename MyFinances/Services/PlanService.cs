@@ -820,7 +820,8 @@ namespace MyFinances.Services
             {
                 Arrangements = await ArrangementsAsync(cycle, versions),
                 SetAside = goals == null ? null : SetAside(goals, month.Saving.Planned, month.Currency, today),
-                Covers = await DrawdownService.ListAsync(_context, d => d.CycleStart == start || d.NextCycleStart == start, PlanMath.CycleOf(versions, today).Start)
+                Covers = await DrawdownService.ListAsync(_context, d => d.CycleStart == start || d.NextCycleStart == start, PlanMath.CycleOf(versions, today).Start),
+                Unrecorded = await RecordingGaps.UnrecordedAsync(_context, cycle.Start, cycle.End, today)
             };
         }
 

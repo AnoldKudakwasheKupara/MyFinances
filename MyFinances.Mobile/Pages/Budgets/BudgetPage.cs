@@ -32,6 +32,7 @@ public sealed class BudgetPage : ContentPage, IQueryAttributable
 		_session = session;
 
 		Title = "Budget";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddInfo(this, "How this budget's current period is going, and how each period before it went against the same amount. " +
 			"Spending shows the expenses counted against it.");
 
