@@ -58,6 +58,10 @@ namespace MyFinances.Controllers
             if (b == null)
                 return NotFound();
 
+            // A payday saving transfer is changed from its goal.
+            if (b.GoalId != null)
+                return RedirectToAction("Details", "Goals", new { id = b.GoalId });
+
             return View("Form", await FillAsync(new BillFormViewModel
             {
                 Id = b.Id,
@@ -65,7 +69,7 @@ namespace MyFinances.Controllers
                 Type = b.Type,
                 Amount = b.Amount,
                 Currency = b.Currency,
-                CategoryId = b.CategoryId,
+                CategoryId = b.CategoryId ?? 0,
                 AccountId = b.AccountId,
                 Frequency = b.Frequency,
                 NextDueDate = b.NextDueDate,

@@ -41,6 +41,8 @@ namespace MyFinances.Data
         public DbSet<Arrangement> Arrangements => Set<Arrangement>();
         public DbSet<SavingsGoal> SavingsGoals => Set<SavingsGoal>();
         public DbSet<GoalContribution> GoalContributions => Set<GoalContribution>();
+        public DbSet<GoalTargetChange> GoalTargetChanges => Set<GoalTargetChange>();
+        public DbSet<IncomeAllocation> IncomeAllocations => Set<IncomeAllocation>();
         public DbSet<Debt> Debts => Set<Debt>();
         public DbSet<DebtPayment> DebtPayments => Set<DebtPayment>();
         public DbSet<Bill> Bills => Set<Bill>();
@@ -317,6 +319,7 @@ namespace MyFinances.Data
                 e.Property(g => g.Description).HasMaxLength(500);
                 e.Property(g => g.Icon).HasMaxLength(40);
                 e.Property(g => g.Status).HasConversion<string>().HasMaxLength(10);
+                e.Property(g => g.Kind).HasConversion<string>().HasMaxLength(12);
                 e.HasOne(g => g.Account)
                     .WithMany()
                     .HasForeignKey(g => g.AccountId)
@@ -331,6 +334,31 @@ namespace MyFinances.Data
                     .WithMany(g => g.Contributions)
                     .HasForeignKey(c => c.GoalId)
                     .OnDelete(DeleteBehavior.Cascade);
+                // A confirmed payday transfer: undoing the payment takes the contribution with it.
+                e.HasOne(c => c.BillPayment)
+                    .WithMany()
+                    .HasForeignKey(c => c.BillPaymentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                Owned(e);
+            });
+
+            builder.Entity<GoalTargetChange>(e =>
+            {
+                e.HasOne(c => c.Goal)
+                    .WithMany(g => g.TargetChanges)
+                    .HasForeignKey(c => c.GoalId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                Owned(e);
+            });
+
+            builder.Entity<IncomeAllocation>(e =>
+            {
+                // Removing the contribution (from the goal page) removes the allocation too.
+                e.HasOne(a => a.GoalContribution)
+                    .WithMany()
+                    .HasForeignKey(a => a.GoalContributionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasIndex(a => new { a.UserId, a.CycleStart });
                 Owned(e);
             });
 
@@ -379,6 +407,11 @@ namespace MyFinances.Data
                     .WithMany()
                     .HasForeignKey(b => b.AccountId)
                     .OnDelete(DeleteBehavior.NoAction);
+                // A payday saving transfer goes with its goal.
+                e.HasOne(b => b.Goal)
+                    .WithMany()
+                    .HasForeignKey(b => b.GoalId)
+                    .OnDelete(DeleteBehavior.Cascade);
                 e.HasIndex(b => new { b.UserId, b.NextDueDate });
                 Owned(e);
             });

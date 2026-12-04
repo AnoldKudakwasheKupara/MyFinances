@@ -185,6 +185,7 @@ builder.Services.AddScoped<LedgerService>();
 builder.Services.AddScoped<TransactionSearch>();
 builder.Services.AddScoped<BudgetService>();
 builder.Services.AddScoped<GoalService>();
+builder.Services.AddScoped<SavingsService>();
 builder.Services.AddScoped<DebtService>();
 builder.Services.AddScoped<BillService>();
 builder.Services.AddScoped<NetWorthService>();

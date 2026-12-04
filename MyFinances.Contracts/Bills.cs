@@ -7,7 +7,9 @@ namespace MyFinances.Contracts
 
     /// <summary>
     /// A recurring bill waiting on its next due date. State and
-    /// DaysUntilDue are worked out on the server for today.
+    /// DaysUntilDue are worked out on the server for today. With GoalId
+    /// it is a payday saving transfer: paying it puts the money towards
+    /// that goal instead of recording an expense, and CategoryId is 0.
     /// </summary>
     public record BillResponse(
         int Id,
@@ -26,7 +28,9 @@ namespace MyFinances.Contracts
         bool IsActive,
         string? Notes,
         BillState State,
-        int DaysUntilDue);
+        int DaysUntilDue,
+        int? GoalId = null,
+        string? GoalName = null);
 
     /// <summary>
     /// One occurrence paid. TransactionId and AccountName are null when

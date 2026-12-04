@@ -42,13 +42,22 @@ The architecture, schema and money rules are in
   or case by case) show paid against agreed and what went outside them.
   "Move X from A to B" changes one cycle only, can be undone, and asks
   first when it comes out of saving.
+- **Savings and goal timelines** — your saving rate, what you saved this
+  cycle, this year and in all (savings, investments and goals, each
+  counted once) and the last twelve cycles. Goals sit in order: planned
+  saving fills the first one not yet funded, then the next, and each
+  shows when it is reached at the plan and at your pace (both
+  estimates). An emergency fund with a suggested target from your
+  essentials, sinking funds for costs that come round, a payday transfer
+  you confirm with one tap, extra income given a home, and the days an
+  overspend delays your first goal.
 - **Budgets, savings goals, debts & loans, bills** — budgets stay as
   budget history; goals, debts and bills with warnings,
   progress, principal/interest split, pay-once bills and reminders.
 - **Assets & liabilities** — valuations over time and net worth.
-- **Reports** — seventeen reports, including plan vs actual, family support and giving, spending by group (needs, family
+- **Reports** — eighteen reports, including plan vs actual, family support and giving, spending by group (needs, family
   support, giving…), income by source, spending by recipient, spending by
-  household member and habit spending, each exportable to CSV and PDF with exactly
+  household member, habit spending and the saving rate, each exportable to CSV and PDF with exactly
   the figures shown.
 - **Settings** — main currency, date format, financial year, budget
   thresholds, theme, reminders, categories, exchange rates and a full

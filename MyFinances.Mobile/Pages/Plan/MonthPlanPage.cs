@@ -250,6 +250,40 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 				saving.Planned < 0 ? Palette.Expense : null),
 			PlanParts.Stat("Income", M(m.Income.Received), $"{M(m.Income.StillExpected)} still expected")));
 
+		// Sinking funds take their share of planned saving first; the rest goes to the goals in order.
+		if (m.SetAside is { Items.Count: > 0 } aside)
+		{
+			var funds = aside.Items.Select(i => (View)new Grid
+			{
+				Padding = new Thickness(16, 10),
+				ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) },
+				ColumnSpacing = 10,
+				Children =
+				{
+					Parts.IconTile(GoalParts.Glyph(i.Icon), size: 32),
+					new VerticalStackLayout
+					{
+						Spacing = 2,
+						VerticalOptions = LayoutOptions.Center,
+						Children =
+						{
+							new Label { Text = i.Name, Style = Parts.Style("RowTitle") },
+							PlanParts.Muted(i.DueDate is { } due
+								? (i.PastDue ? "Past due " : "Due ") + due.ToString("d MMM yyyy")
+								: "No due date", i.PastDue ? Palette.Expense : null)
+						}
+					}.Column(1),
+					new Label { Text = M(i.Amount), Style = Parts.Style("Amount"), VerticalOptions = LayoutOptions.Center }.Column(2)
+				}
+			}.OnTap(() => Shell.Current.GoToAsync($"{PlanRoutes.Goal}?id={i.GoalId}"))).ToList();
+
+			funds.Add(new Label { Text = aside.Text, Style = Parts.Style("Muted"), Margin = new Thickness(16, 8, 16, 12) });
+
+			var asideList = new VerticalStackLayout();
+			HoldingsParts.AddRows(asideList, funds);
+			_body.Children.Add(HoldingsParts.Panel(Icons.PiggyBank, "Set aside this cycle", M(aside.Total), asideList));
+		}
+
 		// The lines, each with its sub-lines and the arrangements it holds.
 		var placed = (m.Arrangements ?? []).ToLookup(a => a.LineId);
 		var rows = m.Lines.Select(l => (View)LineRow(l, c, placed[l.LineId])).ToList();

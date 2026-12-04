@@ -26,6 +26,9 @@ namespace MyFinances.Services
         public int Days => End.DayNumber - Start.DayNumber + 1;
     }
 
+    /// <summary>Asks the month view to put each cost in days of planned saving, naming the first goal (none: days of saving).</summary>
+    public sealed record PlanGoalDays(string? FirstGoal);
+
     /// <summary>A cycle worked out: the month view, and each line's amount and spending for the next cycle's rollover.</summary>
     public sealed record PlanEvaluation(PlanMonthResponse Month, IReadOnlyDictionary<string, (decimal Amount, decimal Spent)> Lines);
 
@@ -275,7 +278,8 @@ namespace MyFinances.Services
             IReadOnlyDictionary<string, decimal> carried,
             Currency fallbackCurrency,
             DateOnly? next,
-            IReadOnlyList<PlanAdjustment>? adjustments = null)
+            IReadOnlyList<PlanAdjustment>? adjustments = null,
+            PlanGoalDays? goalDays = null)
         {
             var plan = cycle.Plan;
             var currency = plan?.Currency ?? fallbackCurrency;
@@ -453,6 +457,11 @@ namespace MyFinances.Services
             var carriedTotal = rows.Sum(r => r.Carried);
             decimal? plannedSaving = hasGuaranteed ? guaranteed - plannedLines : null;
 
+            // What each line beyond its plan costs in days of planned saving,
+            // for a cycle still running or to come: how much later the first goal is reached.
+            if (goalDays != null && !isPast)
+                rows = rows.Select(r => r.Cost is { } c ? r with { Cost = WithDays(c, plannedSaving, goalDays.FirstGoal) } : r).ToList();
+
             // Where saving is heading: income received and still expected,
             // plus what last cycle carried over (it was set aside then),
             // less every line's projection (or what it plans, if more, for
@@ -556,6 +565,18 @@ namespace MyFinances.Services
                     : $"This lowers this cycle's saving by {Money.Format(cost, currency)}.";
 
             return new PlanSavingCost(cost, estimate, text);
+        }
+
+        /// <summary>
+        /// A cost with its days of planned saving (amount ÷ monthly planned
+        /// saving × 30.4) and the goal they delay, added to its words.
+        /// </summary>
+        public static PlanSavingCost WithDays(PlanSavingCost cost, decimal? plannedSaving, string? firstGoal)
+        {
+            if (Savings.DaysOf(cost.Amount, plannedSaving) is not { } days)
+                return cost;
+
+            return cost with { Days = days, Goal = firstGoal, Text = $"{cost.Text} {Savings.Delay(days, firstGoal)}" };
         }
 
         /// <summary>

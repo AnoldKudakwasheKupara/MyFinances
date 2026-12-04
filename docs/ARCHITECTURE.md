@@ -82,11 +82,13 @@ Enums are stored as text so the database stays readable.
 | `PlanLines` | `PlanId`, `ParentId` (a sub-line's line; one level deep), `CounterpartyId` (sub-lines only), `Name`, `CategoryId` or `Group`, `MemberId`, `Mode` (Fixed/PercentOfIncome), `Value`, `PlanIncomeId` (the income a percent is of; empty = all income counted on), `Behaviour` (Fixed/Variable/Lumpy), `Rollover`, `Ceiling`, `Notes`, `SortOrder` | cascades from the plan, sub-lines from their line; a category, member or payee used here cannot be deleted |
 | `PlanAdjustments` | `PlanId`, `CycleStart`, `FromLineId`, `ToLineId`, `Amount`, `Notes`, `CreatedAt` | a move of money between lines for one cycle; an empty line is saving. The plan itself never changes |
 | `Arrangements` | `CounterpartyId`, `Amount`, `Currency`, `Frequency` (Monthly/PerTerm/Yearly/CaseByCase), `Note`, `CreatedAt`, `UpdatedAt` | a standing arrangement with a payee; unique (`UserId`, `CounterpartyId`), cascades from the payee; a merge moves it |
-| `SavingsGoals` | `Name`, `Description`, `TargetAmount`, `Currency`, `TargetDate`, `AccountId`, `Status` | |
-| `GoalContributions` | `GoalId`, `Date`, `Amount` (negative = withdrawal), `TransactionId` | |
+| `SavingsGoals` | `Name`, `Description`, `TargetAmount`, `Currency`, `TargetDate`, `AccountId`, `Status`, `Order` (planned saving reaches goals in this order), `Kind` (Standard/Emergency/SinkingFund), `DueDate` (sinking funds), `CoverMonths` (emergency fund, 1–24, default 3), `ReviewedOn` (sinking funds' yearly check) | one emergency fund per person; the `SavingsAndGoalTimelines` migration made the first goal named like an emergency fund one, put it first, and numbered the rest in the order the goals page showed them |
+| `GoalContributions` | `GoalId`, `Date`, `Amount` (negative = withdrawal), `TransactionId`, `BillPaymentId` (a confirmed payday transfer) | cascades from the goal and from the bill payment |
+| `GoalTargetChanges` | `GoalId`, `ChangedOn`, `OldTarget`, `NewTarget`, `OldDate`, `NewDate`, `CreatedAt` | a goal re-targeted keeps its history; cascades from the goal |
+| `IncomeAllocations` | `CycleStart`, `Amount`, `Currency` (the plan's), `GoalContributionId` (empty = left as buffer), `CreatedAt` | extra income given a home; index (`UserId`, `CycleStart`); cascades from the contribution |
 | `Debts` | `Direction` (IOwe/OwedToMe), `Description`, `Counterparty`, `CounterpartyId`, `Type`, `OriginalAmount`, `Currency`, `StartDate`, `DueDate`, `InterestRate`, `RepaymentFrequency`, `RepaymentAmount`, `Notes`, `Status` | outstanding balance is calculated |
 | `DebtPayments` | `DebtId`, `Date`, `Principal`, `Interest`, `AccountId`, `Notes` | ledger rows point back to it |
-| `Bills` | `Name`, `Type`, `Amount`, `Currency`, `CategoryId`, `AccountId`, `Frequency`, `NextDueDate`, `ReminderDays`, `IsActive`, `Notes` | |
+| `Bills` | `Name`, `Type`, `Amount`, `Currency`, `CategoryId` (empty for a payday saving transfer), `GoalId` (a payday saving transfer's goal), `AccountId`, `Frequency`, `NextDueDate`, `ReminderDays`, `IsActive`, `Notes` | a goal's payday transfer cascades from the goal |
 | `BillPayments` | `BillId`, `DueDate`, `PaidDate`, `Amount`, `TransactionId` | unique (`BillId`, `DueDate`) — an occurrence can be paid once |
 | `Assets` | `Kind` (Asset/Liability), `Name`, `Category`, `Currency`, `AcquiredOn`, `Notes` | |
 | `AssetValuations` | `AssetId`, `Date`, `Value` | current value = latest valuation |
@@ -279,6 +281,80 @@ support and Giving groups (with no arrangement, all of it is outside).
 contribution is never income. If the money moves between accounts (from
 an everyday account into the goal's savings account) the goal records a
 transfer; otherwise it only earmarks money that is already counted.
+
+**Savings (the Save view).** `SavingsService`, with the pure rules in
+`GoalMath` and the words and constants in `Contracts.Savings`, shared by
+the website, the API (`api/v1/savings`) and the saving rate report.
+
+- *Saved* in a pay cycle = income received − spending, from the ledger in
+  the plan currency (the plan's cycles; with no plan, calendar months in
+  the reporting currency).
+  Transfers, contributions and debt principal are neither. *Saving rate*
+  = saved ÷ income received, as a percent; none with no income. *This
+  year* = the cycles that started this calendar year. The trend is the
+  last twelve cycles, leaving out empty ones before the first entry. The
+  saving rate report (`savings`) shows the same figures per cycle, so it
+  reconciles with the ledger.
+- *Saved so far*, with no double counting: savings accounts (their
+  balances, in full) + investments (investment accounts and open asset
+  holdings in the Investment category, at their latest valuation) +
+  goals. A goal whose account is a savings or investment account is
+  already inside that balance: it is shown as earmarked there and never
+  added again. Only the saved amount of other goals (not cancelled) is
+  added under Goals. Amounts with no rate to the plan currency are left
+  out and named.
+- *Order.* Goals have an `Order`. Planned saving goes to the first goal
+  that is active, not a sinking fund and not yet funded, then the next
+  (the waterfall). A paused goal is skipped until it is resumed; reached
+  and cancelled goals sit after the rest. A new emergency fund goes
+  first, other new goals last. Reorder with up and down on the website,
+  and on the phone (`PUT api/v1/goals/order`).
+- *Goals never draw from an account balance on their own* (the open
+  question in the plan). A goal grows only from what the person records:
+  contributions, transfers, extra income placed in it and payday
+  transfers they confirm. The screens say so (`Savings.GrowthRule`).
+- *Emergency fund.* A kind of goal, first by default. Suggested target =
+  months of cover (default 3) × essentials, where essentials are the
+  plan's monthly lines in the Needs, Household and Debt repayment groups.
+  The target stays the person's to set.
+- *Sinking funds* are saving, not spending, so they are not plan lines.
+  Each needs a due date. Set aside each cycle = what remains ÷ whole
+  months left to the due date (all of it in the due month and after,
+  marked past due while money is still to find). The month view shows
+  "Set aside this cycle" against the planned saving, and the goals'
+  dates use the planned saving after these set-asides. Templates (school
+  fees, insurance, funeral cover, festive season, repairs, annual
+  subscriptions, taxes and licences) start one. A sinking fund whose
+  target was last set or checked a year ago gets a yearly review banner.
+- *Plan date* = cumulative still to save up to and including the goal ÷
+  (planned saving − set-asides), in months; *pace date* the same over the
+  pace = the average saved in the last three whole, non-empty cycles −
+  set-asides. Months become days at 30.4 a month. Zero or less a month
+  reads "Not reachable at this pace" (or "at the planned saving"); no
+  whole cycle yet reads "Not enough history yet". Both are labelled as
+  estimates, with what they rest on. A goal in a currency with no rate
+  to the plan currency, and those after it, get no dates.
+- *Cost in days.* For the running or a future cycle, every stretch or
+  over line's `PlanSavingCost` carries days = round(amount ÷ monthly
+  planned saving × 30.4), at least 1, none when planned saving is zero or
+  less, with the first goal's name: "This delays Holiday by about 3
+  days." After an expense is saved, the website's notice and the phone's
+  toast add the same words when the line is stretched or over
+  (`GET api/v1/plans/effect?transactionId=` or `clientId=`).
+- *Pay yourself first.* A payday saving transfer is a bill with a
+  `GoalId` and no category (`PUT api/v1/goals/{id}/payday`). It waits
+  pending like any bill, is confirmed with one tap on the Save view or
+  the bill (`POST api/v1/bills/{id}/pay`), and is never posted on its
+  own. Confirming records a contribution (with the transfer, when it
+  names a from-account) linked to the payment; undoing the payment
+  removes both.
+- *Extra income* this cycle (received beyond the income the plan counts
+  on) can be placed: towards a goal in the plan currency (a
+  contribution) or left as buffer, up to what is unplaced
+  (`POST api/v1/savings/allocations`); a placement can be undone while
+  its cycle runs.
+- *Re-targeting* a goal (target or date) records the old and new values
+  in `GoalTargetChanges`; the contributions stay as they were.
 
 **Debts.** Outstanding = original amount − principal repaid. A payment
 splits principal from interest: interest is an expense (money I owe) or

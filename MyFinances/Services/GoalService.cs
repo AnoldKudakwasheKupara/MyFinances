@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MyFinances.Contracts;
 using MyFinances.Data;
 using MyFinances.Entities;
 using MyFinances.ViewModels;
@@ -44,15 +45,19 @@ namespace MyFinances.Services
             _ledger = ledger;
         }
 
+        /// <summary>
+        /// Every goal in its order: the queue first (active and paused, by
+        /// Order), then those reached, then those cancelled.
+        /// </summary>
         public async Task<List<GoalProgress>> ListAsync(bool activeOnly = false)
         {
             var goals = await _context.SavingsGoals
                 .AsNoTracking()
                 .Include(g => g.Account)
                 .Where(g => !activeOnly || g.Status == GoalStatus.Active)
-                .OrderBy(g => g.Status)
-                .ThenBy(g => g.TargetDate)
-                .ThenBy(g => g.Name)
+                .OrderBy(g => g.Status == GoalStatus.Cancelled ? 2 : g.Status == GoalStatus.Achieved ? 1 : 0)
+                .ThenBy(g => g.Order)
+                .ThenBy(g => g.Id)
                 .ToListAsync();
 
             var saved = await _context.GoalContributions
@@ -65,6 +70,38 @@ namespace MyFinances.Services
 
         public async Task<decimal> SavedAsync(int goalId) =>
             await _context.GoalContributions.Where(c => c.GoalId == goalId).SumAsync(c => (decimal?)c.Amount) ?? 0;
+
+        /// <summary>
+        /// Every goal as the timeline reads it, with what remains in
+        /// <paramref name="to"/> at today's rate (null with no rate).
+        /// </summary>
+        public static async Task<List<GoalState>> StatesAsync(ApplicationDbContext context, Currency to, RateBook rates, DateOnly today)
+        {
+            var goals = await context.SavingsGoals.AsNoTracking().ToListAsync();
+            var saved = await context.GoalContributions
+                .GroupBy(c => c.GoalId)
+                .Select(g => new { g.Key, Total = g.Sum(c => c.Amount) })
+                .ToDictionaryAsync(x => x.Key, x => x.Total);
+
+            return goals
+                .Select(g =>
+                {
+                    var s = saved.GetValueOrDefault(g.Id);
+                    var remaining = Math.Max(0, g.TargetAmount - s);
+                    var inPlan = g.Currency == to ? remaining : rates.Convert(remaining, g.Currency, to, today) is { } c ? Money.Round(c) : (decimal?)null;
+
+                    return new GoalState(g.Id, g.Name, g.Icon, g.Kind, g.Status, g.Order, g.TargetAmount, s, g.Currency, g.DueDate, inPlan);
+                })
+                .OrderBy(g => g.Order)
+                .ThenBy(g => g.Id)
+                .ToList();
+        }
+
+        /// <summary>A sinking fund last checked (or made) over a year ago, still with money to find.</summary>
+        public static bool NeedsReview(SavingsGoal goal, DateOnly today) =>
+            goal.Kind == GoalKind.SinkingFund
+            && goal.Status is GoalStatus.Active or GoalStatus.Paused
+            && (goal.ReviewedOn ?? DateOnly.FromDateTime(goal.CreatedAt)).AddMonths(Savings.ReviewAfterMonths) <= today;
 
         public async Task<ServiceResult> SaveAsync(int? id, GoalFormViewModel form)
         {
@@ -81,12 +118,17 @@ namespace MyFinances.Services
                     return ServiceResult.Refused($"{account.Name} is in {account.Currency}, so the goal must be in {account.Currency} too.");
             }
 
+            if (form.CoverMonths is < 1 or > Savings.MaxCoverMonths)
+                return ServiceResult.Refused($"Pick from 1 to {Savings.MaxCoverMonths} months of cover.");
+
+            var today = UserPreferences.Today;
             SavingsGoal? goal;
+            var wasKind = GoalKind.Standard;
 
             if (id == null)
             {
-                goal = new SavingsGoal { Status = GoalStatus.Active };
-                _context.SavingsGoals.Add(goal);
+                // Added once it has passed every check below.
+                goal = new SavingsGoal { Status = GoalStatus.Active, ReviewedOn = today };
             }
             else
             {
@@ -98,16 +140,63 @@ namespace MyFinances.Services
                 if (goal.Currency != form.Currency && await _context.GoalContributions.AnyAsync(c => c.GoalId == goal.Id))
                     return ServiceResult.Refused("The currency cannot change once money has been put towards the goal.");
 
-                goal.Status = form.Status;
+                wasKind = goal.Kind;
             }
+
+            // Empty kind, due date or cover keep what the goal has (older apps send none).
+            var kind = form.Kind ?? (id == null ? GoalKind.Standard : goal.Kind);
+            var due = kind == GoalKind.SinkingFund ? form.DueDate ?? goal.DueDate : null;
+
+            if (kind == GoalKind.SinkingFund && due == null)
+                return ServiceResult.Refused("A sinking fund needs the date the cost falls due.");
+
+            if (kind == GoalKind.Emergency && (id == null || wasKind != GoalKind.Emergency) &&
+                await _context.SavingsGoals.AnyAsync(g => g.Kind == GoalKind.Emergency && g.Id != goal.Id && g.Status != GoalStatus.Cancelled))
+                return ServiceResult.Refused("You already have an emergency fund. Change that one, or cancel it first.");
+
+            var target = Money.Round(form.TargetAmount);
+            var date = kind == GoalKind.SinkingFund ? due : form.TargetDate;
+            var oldDate = goal.Kind == GoalKind.SinkingFund ? goal.DueDate : goal.TargetDate;
+
+            // Re-targeting keeps the history: the target and date before and after.
+            if (id != null && (goal.TargetAmount != target || oldDate != date))
+            {
+                _context.GoalTargetChanges.Add(new GoalTargetChange
+                {
+                    Goal = goal,
+                    ChangedOn = today,
+                    OldTarget = goal.TargetAmount,
+                    NewTarget = target,
+                    OldDate = oldDate,
+                    NewDate = date
+                });
+
+                goal.ReviewedOn = today;
+            }
+
+            if (id == null)
+                _context.SavingsGoals.Add(goal);
+            else
+                goal.Status = form.Status;
 
             goal.Name = form.Name.Trim();
             goal.Description = string.IsNullOrWhiteSpace(form.Description) ? null : form.Description.Trim();
-            goal.TargetAmount = Money.Round(form.TargetAmount);
+            goal.TargetAmount = target;
             goal.Currency = form.Currency;
             goal.TargetDate = form.TargetDate;
             goal.AccountId = account?.Id;
             goal.Icon = GoalFormViewModel.Icons.Contains(form.Icon) ? form.Icon : "piggy-bank";
+            goal.Kind = kind;
+            goal.DueDate = due;
+            goal.CoverMonths = kind == GoalKind.Emergency ? form.CoverMonths ?? goal.CoverMonths ?? Savings.DefaultCoverMonths : null;
+
+            // An emergency fund sits first by default; any other new goal joins the end of the queue.
+            var others = await _context.SavingsGoals.Where(g => g.Id != goal.Id).OrderBy(g => g.Order).ThenBy(g => g.Id).ToListAsync();
+
+            if (kind == GoalKind.Emergency && wasKind != GoalKind.Emergency)
+                Renumber([goal, .. others]);
+            else if (id == null)
+                Renumber([.. others, goal]);
 
             await _context.SaveChangesAsync();
 
@@ -123,33 +212,60 @@ namespace MyFinances.Services
             if (goal == null)
                 return ServiceResult.Missing();
 
+            var (contribution, error) = await PrepareAsync(goal, form);
+
+            if (contribution == null)
+                return ServiceResult.Refused(error!);
+
+            // The contribution and its transfer are one change.
+            await _context.SaveChangesAsync();
+
+            var amount = Math.Abs(contribution.Amount);
+            var message = form.Withdraw
+                ? $"{Money.Format(amount, goal.Currency)} taken from {goal.Name}."
+                : $"{Money.Format(amount, goal.Currency)} put towards {goal.Name}.";
+
+            if (goal.Status == GoalStatus.Achieved && !form.Withdraw)
+                message += " Goal reached!";
+
+            return ServiceResult.Ok(message);
+        }
+
+        /// <summary>
+        /// A contribution (or withdrawal) and its transfer, added to the
+        /// context but not saved, with the goal's status brought up to
+        /// date; or why it cannot be made. Contributing, a payday transfer
+        /// and placing extra income all go through here.
+        /// </summary>
+        public async Task<(GoalContribution? Contribution, string? Error)> PrepareAsync(SavingsGoal goal, ContributionFormViewModel form)
+        {
             if (form.Amount <= 0)
-                return ServiceResult.Refused("Enter an amount above zero.");
+                return (null, "Enter an amount above zero.");
 
             var amount = Money.Round(form.Amount);
-            var saved = await SavedAsync(goalId);
+            var saved = await SavedAsync(goal.Id);
 
             if (form.Withdraw && amount > saved)
-                return ServiceResult.Refused($"Only {Money.Format(saved, goal.Currency)} has been put towards this goal.");
+                return (null, $"Only {Money.Format(saved, goal.Currency)} has been put towards this goal.");
 
             TransactionInput? move = null;
 
             if (form.OtherAccountId != null)
             {
                 if (goal.AccountId == null)
-                    return ServiceResult.Refused("Link the goal to the account its money is kept in before moving money into it.");
+                    return (null, "Link the goal to the account its money is kept in before moving money into it.");
 
                 if (form.OtherAccountId == goal.AccountId)
-                    return ServiceResult.Refused("Pick a different account from the goal's own.");
+                    return (null, "Pick a different account from the goal's own.");
 
                 var other = await _context.Accounts.FirstOrDefaultAsync(a => a.Id == form.OtherAccountId);
 
                 if (other == null)
-                    return ServiceResult.Refused("Pick one of your accounts.");
+                    return (null, "Pick one of your accounts.");
 
                 if (other.Currency != goal.Currency)
                 {
-                    return ServiceResult.Refused(
+                    return (null,
                         $"{other.Name} is in {other.Currency} and the goal is in {goal.Currency}. " +
                         "Record the exchange as a transfer first, then add the contribution.");
                 }
@@ -173,7 +289,7 @@ namespace MyFinances.Services
                 transfer = await _ledger.BuildAsync(move);
 
                 if (!transfer.Succeeded)
-                    return ServiceResult.Refused(transfer.Error!);
+                    return (null, transfer.Error!);
             }
 
             var contribution = new GoalContribution
@@ -196,17 +312,161 @@ namespace MyFinances.Services
             else if (goal.Status == GoalStatus.Achieved && newTotal < goal.TargetAmount)
                 goal.Status = GoalStatus.Active;
 
-            // The contribution and its transfer are one change.
+            return (contribution, null);
+        }
+
+        // ---------- Order, pause and review ----------
+
+        /// <summary>Numbers goals 0, 1, 2… in the order given.</summary>
+        private static void Renumber(IEnumerable<SavingsGoal> ordered)
+        {
+            var i = 0;
+
+            foreach (var g in ordered)
+                g.Order = i++;
+        }
+
+        /// <summary>Moves a goal one place up (earlier) or down in the queue.</summary>
+        public async Task<ServiceResult> MoveAsync(int id, bool up)
+        {
+            var goals = await _context.SavingsGoals.OrderBy(g => g.Order).ThenBy(g => g.Id).ToListAsync();
+            var index = goals.FindIndex(g => g.Id == id);
+
+            if (index < 0)
+                return ServiceResult.Missing();
+
+            var other = up ? index - 1 : index + 1;
+
+            if (other >= 0 && other < goals.Count)
+                (goals[index], goals[other]) = (goals[other], goals[index]);
+
+            Renumber(goals);
             await _context.SaveChangesAsync();
 
-            var message = form.Withdraw
-                ? $"{Money.Format(amount, goal.Currency)} taken from {goal.Name}."
-                : $"{Money.Format(amount, goal.Currency)} put towards {goal.Name}.";
+            return ServiceResult.Ok($"{goals.First(g => g.Id == id).Name} moved {(up ? "up" : "down")}. Planned saving follows the new order.");
+        }
 
-            if (goal.Status == GoalStatus.Achieved && !form.Withdraw)
-                message += " Goal reached!";
+        /// <summary>Puts the goals named first, in that order; the rest keep their places after them.</summary>
+        public async Task<ServiceResult> ReorderAsync(IReadOnlyList<int> ids)
+        {
+            var goals = await _context.SavingsGoals.OrderBy(g => g.Order).ThenBy(g => g.Id).ToListAsync();
 
-            return ServiceResult.Ok(message);
+            if (ids.Distinct().Count() != ids.Count)
+                return ServiceResult.Refused("A goal is named twice.");
+
+            if (ids.Any(id => goals.All(g => g.Id != id)))
+                return ServiceResult.Refused("Pick your own goals.");
+
+            var named = ids.Select(id => goals.First(g => g.Id == id)).ToList();
+            Renumber(named.Concat(goals.Where(g => !ids.Contains(g.Id))));
+            await _context.SaveChangesAsync();
+
+            return ServiceResult.Ok("The order was saved. Planned saving goes to the first goal, then the next.");
+        }
+
+        /// <summary>Pauses a goal (planned saving skips it) or starts it again.</summary>
+        public async Task<ServiceResult> PauseAsync(int id, bool pause)
+        {
+            var goal = await _context.SavingsGoals.FirstOrDefaultAsync(g => g.Id == id);
+
+            if (goal == null)
+                return ServiceResult.Missing();
+
+            if (pause && goal.Status != GoalStatus.Active)
+                return ServiceResult.Refused("Only an active goal can be paused.");
+
+            if (!pause && goal.Status != GoalStatus.Paused)
+                return ServiceResult.Refused("This goal is not paused.");
+
+            goal.Status = pause ? GoalStatus.Paused : GoalStatus.Active;
+
+            if (!pause && await SavedAsync(id) >= goal.TargetAmount)
+                goal.Status = GoalStatus.Achieved;
+
+            await _context.SaveChangesAsync();
+
+            return ServiceResult.Ok(pause
+                ? $"{goal.Name} is paused. Planned saving goes to the goals after it."
+                : $"{goal.Name} is back in the queue.");
+        }
+
+        /// <summary>The person checked a sinking fund's amount still fits: the yearly prompt goes for a year.</summary>
+        public async Task<ServiceResult> MarkReviewedAsync(int id, DateOnly today)
+        {
+            var goal = await _context.SavingsGoals.FirstOrDefaultAsync(g => g.Id == id);
+
+            if (goal == null)
+                return ServiceResult.Missing();
+
+            goal.ReviewedOn = today;
+            await _context.SaveChangesAsync();
+
+            return ServiceResult.Ok($"{goal.Name} was marked as checked. It asks again in a year.");
+        }
+
+        // ---------- Pay yourself first ----------
+
+        /// <summary>
+        /// Sets up (or changes) the goal's payday saving transfer: a bill
+        /// that, when confirmed, puts the amount towards the goal (moving it
+        /// from the account named into the goal's own, when it has one).
+        /// It is never paid on its own.
+        /// </summary>
+        public async Task<(ServiceResult Result, int? BillId)> SetUpPaydayAsync(int goalId, PaydayTransferRequest request)
+        {
+            var goal = await _context.SavingsGoals.FirstOrDefaultAsync(g => g.Id == goalId);
+
+            if (goal == null)
+                return (ServiceResult.Missing(), null);
+
+            if (goal.Status is GoalStatus.Cancelled or GoalStatus.Achieved)
+                return (ServiceResult.Refused("This goal is not taking money now."), null);
+
+            if (request.Amount <= 0)
+                return (ServiceResult.Refused("Enter an amount above zero."), null);
+
+            if (request.ReminderDays is < 0 or > 60)
+                return (ServiceResult.Refused("Remind from 0 to 60 days before."), null);
+
+            if (request.FromAccountId is { } fromId)
+            {
+                var from = await _context.Accounts.FirstOrDefaultAsync(a => a.Id == fromId);
+
+                if (from == null)
+                    return (ServiceResult.Refused("Pick one of your accounts."), null);
+
+                if (from.Currency != goal.Currency)
+                    return (ServiceResult.Refused($"{from.Name} is in {from.Currency}; the goal is in {goal.Currency}."), null);
+
+                if (from.Id == goal.AccountId)
+                    return (ServiceResult.Refused("Pick the account your pay comes into, not the goal's own."), null);
+
+                if (goal.AccountId == null)
+                    return (ServiceResult.Refused("Link the goal to the account its money is kept in, so the transfer has somewhere to go. Or leave the account empty to only earmark it."), null);
+            }
+
+            var bill = await _context.Bills.FirstOrDefaultAsync(b => b.GoalId == goalId);
+
+            if (bill == null)
+            {
+                bill = new Bill { GoalId = goalId, IsActive = true, Type = BillType.Other };
+                _context.Bills.Add(bill);
+            }
+
+            bill.Name = $"Saving: {goal.Name}";
+            bill.Amount = Money.Round(request.Amount);
+            bill.Currency = goal.Currency;
+            bill.CategoryId = null;
+            bill.AccountId = request.FromAccountId;
+            bill.Frequency = request.Frequency;
+            bill.NextDueDate = request.NextDueDate;
+            bill.ReminderDays = request.ReminderDays;
+            bill.IsActive = true;
+            bill.Notes = "Pay yourself first: confirm it on payday and it is put towards the goal.";
+
+            await _context.SaveChangesAsync();
+
+            return (ServiceResult.Ok($"A payday transfer of {Money.Format(bill.Amount, bill.Currency)} to {goal.Name} is set up from {bill.NextDueDate:d MMM yyyy}. It waits for you to confirm it each time."), bill.Id);
         }
 
         public async Task<ServiceResult> RemoveContributionAsync(int goalId, int contributionId)

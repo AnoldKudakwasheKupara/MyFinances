@@ -6,7 +6,7 @@ Decided on 2 December 2026:
 | --- | --- |
 | How it is built | .NET MAUI in C#, so the app shares its models with the website |
 | Phones | Android first; iPhone later (needs a Mac or a cloud build and an Apple developer account) |
-| What it does | Everything the website does: every module and all seventeen reports |
+| What it does | Everything the website does: every module and all eighteen reports |
 | Without signal | Record now, send later; everything last seen stays readable |
 
 ## How the pieces fit
@@ -76,6 +76,7 @@ page points the app elsewhere.
 | 4. Planning | Done: budgets (by month, with history), savings goals (contributions and withdrawals, optionally moving money between accounts), debts and loans (payments split into principal and interest), bills (pay, skip, undo), assets and liabilities with the net worth statement; every change can be made offline and is sent once |
 | 5. Reports and settings | Done: the seventeen reports with their charts and date choices, CSV and PDF through the share sheet; categories, exchange rates, settings, the data download, closing the account; the website's reminders as phone notifications, checked every few hours |
 | 6. Release | Done: one signed APK (`MyFinances/wwwroot/app/MyFinances.apk`, version 1.0) with the website's address built in, which updates itself from the website as Fiscal Star does; `scripts/release-apk.ps1` makes each new version. See [ANDROID-RELEASE.md](ANDROID-RELEASE.md) |
+| Savings (improvement plan, phase 4) | Done: the Savings screen (from More) with the saving rate, saved this cycle, this year and so far, the twelve-cycle trend, goals in order with up and down, pause and resume, plan and pace dates, payday transfers confirmed with one tap, extra income placed in a goal or left as buffer, the emergency fund and sinking fund templates; the goal form's kind, due date and months of cover; the goal screen's dates, payday transfer setup, yearly check and earlier targets; "Set aside this cycle" in the month view; and the days an expense delays the first goal in quick add's toast |
 
 ## Design round (version 1.1)
 

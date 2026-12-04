@@ -404,6 +404,10 @@
                 <div class="card-footer small">
                     <strong>Extra income received: @M(m.Income.Extra).</strong>
                     It is not counted in the planned saving. Until it is set aside for a goal, it is part of what is left to spend.
+                    @if (m.IsCurrent)
+                    {
+                        <a asp-controller="Goals" asp-action="Index" asp-fragment="extra">Give it a home</a>
+                    }
                 </div>
             }
         </div>
@@ -429,6 +433,38 @@
                 <p class="small text-muted mt-2 mb-0">Planned saving is the income you can count on less the plan's lines. It is worked out, never typed. Sub-lines share their line's amount, so only the line counts.</p>
             </div>
         </div>
+
+        @if (m.SetAside is { } aside)
+        {
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">Set aside this cycle</span><span class="panel-note">sinking funds</span></div>
+                <ul class="list-rows">
+                    @foreach (var item in aside.Items)
+                    {
+                        <li class="list-row">
+                            <span class="cat-icon @(item.PastDue ? "tone-amber" : "tone-teal")"><i class="bi bi-@item.Icon" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <a class="list-row-title" asp-controller="Goals" asp-action="Details" asp-route-id="@item.GoalId">@item.Name</a>
+                                <span class="list-row-sub">@(item.PastDue ? $"Was due {item.DueDate:d MMM yyyy}: the rest is needed now" : $"Due {item.DueDate:d MMM yyyy}")</span>
+                            </div>
+                            <span class="list-row-end amount num">@M(item.Amount)</span>
+                        </li>
+                    }
+                    <li class="list-row">
+                        <div class="list-row-main"><span class="list-row-title">Left for goals</span></div>
+                        <span class="list-row-end amount num">@(aside.LeftForGoals is { } left ? M(left) : "—")</span>
+                    </li>
+                </ul>
+                <div class="card-footer small">
+                    @aside.Text
+                    Sinking funds are saving, not spending, so they are not plan lines: they come out of the planned saving.
+                    @foreach (var miss in aside.MissingRates)
+                    {
+                        <div class="text-muted">@miss</div>
+                    }
+                </div>
+            </div>
+        }
 
         @if (m.MissingRates.Any())
         {

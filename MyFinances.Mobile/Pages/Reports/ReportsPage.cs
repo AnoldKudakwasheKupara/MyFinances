@@ -166,6 +166,7 @@ public static class ReportIcons
 		"account-balances" => Icons.Bank,
 		"cash-flow" => Water,
 		"budget-performance" => Gauge,
+		"savings" => "%",
 		"savings-goals" => Icons.PiggyBank,
 		"debt-summary" => Icons.Debts,
 		"net-worth" => Icons.TrendUp,

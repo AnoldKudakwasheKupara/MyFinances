@@ -1189,6 +1189,24 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	/// again after a refusal changes the waiting entry instead of adding
 	/// one, and the website takes a repeated id as the same entry.
 	/// </summary>
+	/// <summary>
+	/// What the expense just saved did to the plan, as the website says
+	/// after saving: only when its line is now stretched or over, with
+	/// how much later the first goal comes. Nothing when it can't be had.
+	/// </summary>
+	private async Task<string?> EffectAsync()
+	{
+		try
+		{
+			var effect = await _api.GetAsync<PlanEntryEffect>($"plans/effect?clientId={_clientId}");
+			return effect is { Status: PlanLineStatus.Stretch or PlanLineStatus.Over, Text: { } text } ? text : null;
+		}
+		catch (Exception)
+		{
+			return null;
+		}
+	}
+
 	private async Task SaveAsync()
 	{
 		if (_saving || _closing)
@@ -1255,9 +1273,12 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 					$"The {_kind.ToString().ToLowerInvariant()} was saved, but not its receipt: {refused[0].Error}", "OK");
 			}
 
-			Feedback.Done(outcome is SyncOutcome.Offline or SyncOutcome.TryLater
+			var offline = outcome is SyncOutcome.Offline or SyncOutcome.TryLater;
+			var effect = !offline && _kind == TransactionType.Expense ? await EffectAsync() : null;
+
+			Feedback.Done(offline
 				? "Saved on your phone — it goes when you're back online"
-				: $"{_kind} saved");
+				: effect != null ? $"{_kind} saved. {effect}" : $"{_kind} saved");
 
 			_closing = true;
 			await Shell.Current.GoToAsync("..");

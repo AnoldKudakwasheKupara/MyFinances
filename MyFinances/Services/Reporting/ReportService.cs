@@ -28,6 +28,7 @@ namespace MyFinances.Services.Reporting
             new("cash-flow", "Monthly cash flow", "water", "Everything that moved in and out of your accounts, including debt principal."),
             new("plan-vs-actual", "Plan vs actual", "list-check", "Each line of your monthly plan against what was spent, cycle by cycle."),
             new("budget-performance", "Budget performance", "speedometer", "Each budget against what was actually spent, period by period."),
+            new("savings", "Saving rate", "percent", "What was saved each pay cycle, income received less spending, and the share of income it was."),
             new("savings-goals", "Savings goals", "piggy-bank", "Progress on every goal and what was put aside in the period."),
             new("debt-summary", "Debt summary", "cash-coin", "What is owed each way, repaid, and paid in interest."),
             new("net-worth", "Net worth", "graph-up-arrow", "Everything you own less everything you owe, and how it has moved.", UsesRange: false)
@@ -141,6 +142,7 @@ namespace MyFinances.Services.Reporting
                 case "cash-flow": await CashFlowAsync(report); break;
                 case "plan-vs-actual": await PlanVsActualAsync(report); break;
                 case "budget-performance": await BudgetsAsync(report); break;
+                case "savings": await SavingRateAsync(report); break;
                 case "savings-goals": await GoalsAsync(report); break;
                 case "debt-summary": await DebtsAsync(report); break;
                 case "net-worth": await NetWorthAsync(report); break;
@@ -740,6 +742,60 @@ namespace MyFinances.Services.Reporting
             }
 
             report.Notes.Add($"Near limit from {settings.BudgetWarningPercent}%, over from {settings.BudgetLimitPercent}%. Amounts are in each budget's own currency.");
+        }
+
+        /// <summary>
+        /// Saving per pay cycle, straight from the ledger: income received
+        /// less spending (transfers, debt principal and goal contributions
+        /// are neither), so each row adds up to the entries of its cycle.
+        /// </summary>
+        private async Task SavingRateAsync(Report report)
+        {
+            var today = UserPreferences.Today;
+            var cycles = await _plans.CyclesAsync(report.Range, today, 60);
+
+            report.Columns.AddRange([new("Cycle"), new("Income received", true), new("Spending", true), new("Saved", true), new("Saving rate", true)]);
+
+            foreach (var cycle in cycles)
+            {
+                var label = cycle.CycleStart.Year == cycle.CycleEnd.Year
+                    ? $"{cycle.CycleStart:d MMM} – {cycle.CycleEnd:d MMM yyyy}"
+                    : $"{cycle.CycleStart:d MMM yyyy} – {cycle.CycleEnd:d MMM yyyy}";
+                var c = cycle.Currency;
+                var row = SavingsService.Cycle(cycle);
+
+                report.Add(
+                    cycle.IsCurrent ? label + " (running)" : label,
+                    ReportCell.Money(row.Income, c),
+                    ReportCell.Money(row.Spent, c),
+                    ReportCell.Money(row.Saved, c),
+                    ReportCell.Percent(row.Rate));
+
+                if (cycle.MissingRates.Count > 0)
+                    report.Notes.Add($"{label}: {cycle.MissingRates.Count} amount(s) had no rate to {c} and are not counted.");
+            }
+
+            var currencies = cycles.Select(x => x.Currency).Distinct().ToList();
+
+            if (cycles.Count > 0 && currencies.Count == 1)
+            {
+                var c = currencies[0];
+                var income = cycles.Sum(x => x.Income.Received);
+                var spent = cycles.Sum(x => x.Spent);
+
+                report.Totals = ["Total", ReportCell.Money(income, c), ReportCell.Money(spent, c), ReportCell.Money(income - spent, c), ReportCell.Percent(GoalMath.Rate(income - spent, income))];
+                report.Chart = new ReportChart("line", new
+                {
+                    label = "Saved",
+                    labels = cycles.Select(x => x.CycleStart.ToString("d MMM yyyy")).ToList(),
+                    values = cycles.Select(x => x.Saving.SoFar).ToList(),
+                    currency = c.ToString()
+                });
+            }
+
+            report.Notes.Add("Whole pay cycles are shown, from payday to the day before the next, so they can start before or end after the dates chosen. " +
+                "Saved is income received less spending in the cycle, from your entries; transfers, goal contributions and debt principal are neither. " +
+                "The saving rate is saved ÷ income received.");
         }
 
         private async Task GoalsAsync(Report report)

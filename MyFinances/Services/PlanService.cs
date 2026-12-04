@@ -620,12 +620,166 @@ namespace MyFinances.Services
             var rates = await _currency.LoadAsync();
             var adjustments = await _context.PlanAdjustments.AsNoTracking().ToListAsync();
             var cycle = PlanMath.CycleOf(versions, date);
-            var month = (await EvaluateAsync(versions, cycle, today, rates, settings.ReportingCurrency, null, adjustments)).Month;
+            var goals = cycle.Plan != null && cycle.End >= today
+                ? await GoalService.StatesAsync(_context, cycle.Plan.Currency, rates, today)
+                : null;
+            var goalDays = goals == null ? null : new PlanGoalDays(GoalMath.First(goals)?.Name);
+            var month = (await EvaluateAsync(versions, cycle, today, rates, settings.ReportingCurrency, null, adjustments, goalDays)).Month;
 
             if (!month.HasPlan || cycle.Plan == null)
                 return month;
 
-            return month with { Arrangements = await ArrangementsAsync(cycle, versions) };
+            return month with
+            {
+                Arrangements = await ArrangementsAsync(cycle, versions),
+                SetAside = goals == null ? null : SetAside(goals, month.Saving.Planned, month.Currency, today)
+            };
+        }
+
+        /// <summary>
+        /// "Set aside this cycle": each sinking fund's monthly set-aside
+        /// against the planned saving, and what is left for the goals.
+        /// </summary>
+        public static PlanMonthSetAside? SetAside(IReadOnlyList<GoalState> goals, decimal? plannedSaving, Currency currency, DateOnly today)
+        {
+            var funds = goals
+                .Where(g => g.Kind == GoalKind.SinkingFund && g.Status == GoalStatus.Active && !g.IsFunded)
+                .OrderBy(g => g.DueDate)
+                .ThenBy(g => g.Order)
+                .ToList();
+
+            if (funds.Count == 0)
+                return null;
+
+            var items = new List<PlanSetAsideItem>();
+            var missing = new List<string>();
+
+            foreach (var f in funds)
+            {
+                if (f.Remaining == null)
+                {
+                    missing.Add($"{f.Name} is in {f.Currency}, with no rate to {currency}, so it is left out.");
+                    continue;
+                }
+
+                items.Add(new PlanSetAsideItem(f.Id, f.Name, f.Icon, GoalMath.SetAside(f.Remaining.Value, f.DueDate, today), f.DueDate,
+                    GoalMath.PastDue(f.Remaining.Value, f.DueDate, today), currency));
+            }
+
+            var total = items.Sum(i => i.Amount);
+            decimal? left = plannedSaving is { } p ? p - total : null;
+            var first = GoalMath.First(goals)?.Name;
+            string M(decimal v) => Money.Format(v, currency);
+
+            var text = plannedSaving == null
+                ? $"Set aside {M(total)} this cycle for sinking funds. Add the income you can count on to see what is left for goals."
+                : left < 0
+                    ? $"Sinking funds need {M(total)} this cycle, {M(-left.Value)} more than the planned saving of {M(plannedSaving.Value)}."
+                    : first != null
+                        ? $"Set aside {M(total)} of the planned {M(plannedSaving.Value)} for sinking funds; {M(left!.Value)} is left for {first}."
+                        : $"Set aside {M(total)} of the planned {M(plannedSaving.Value)} for sinking funds; {M(left!.Value)} is left over.";
+
+            return new PlanMonthSetAside(items, total, plannedSaving, left, first, text, missing);
+        }
+
+        /// <summary>
+        /// What a saved expense did to its line of the plan, for the note
+        /// after saving: "Groceries is $20.00 above plan. This delays
+        /// Holiday by about 3 days." Null for anything but an expense.
+        /// </summary>
+        public async Task<PlanEntryEffect?> EffectAsync(int? transactionId, Guid? clientId, DateOnly today)
+        {
+            if (transactionId == null && clientId == null)
+                return null;
+
+            var t = await _context.Transactions
+                .AsNoTracking()
+                .Include(x => x.Category)
+                .FirstOrDefaultAsync(x => transactionId != null ? x.Id == transactionId : x.ClientId == clientId);
+
+            if (t == null || t.Type != TransactionType.Expense)
+                return null;
+
+            var month = await MonthAsync(t.Date, today);
+
+            if (!month.HasPlan)
+                return new PlanEntryEffect(t.Id, null, null, null, 0, null, null, null);
+
+            var versions = await VersionsAsync();
+            var plan = PlanMath.CycleOf(versions, t.Date).Plan!;
+            var group = t.Category == null ? null : CategoryGroups.Of(t.Category.Kind, t.Category.Group, t.Category.Name);
+            var lineId = PlanMath.LineFor(plan, t.CategoryId, group, t.SpenderId, t.CounterpartyId);
+            var line = lineId == null ? null : month.Lines.FirstOrDefault(l => l.LineId == lineId);
+
+            if (line == null)
+            {
+                return new PlanEntryEffect(t.Id, null, Plans.NotInPlan, null, 0, null, null,
+                    month.NotInPlan is { } outside ? $"No line of the plan takes this. {Money.Format(outside.Spent, month.Currency)} has gone outside the plan this cycle." : null);
+            }
+
+            string M(decimal v) => Money.Format(v, month.Currency);
+
+            if (line.Status == PlanLineStatus.OnTrack)
+                return new PlanEntryEffect(t.Id, line.LineId, line.Name, line.Status, 0, null, null, $"{M(line.Left)} left in {line.Name}.");
+
+            int? days = month.IsCurrent || month.CycleStart > today ? Savings.DaysOf(line.Over, month.Saving.Planned) : null;
+            string? goal = null;
+
+            if (days != null)
+                goal = GoalMath.First(await GoalService.StatesAsync(_context, month.Currency, await _currency.LoadAsync(), today))?.Name;
+
+            var text = $"{line.Name} is {M(line.Over)} above plan" + (line.Status == PlanLineStatus.Stretch ? ", within its ceiling."
+                : line.Ceiling is { } ceiling && ceiling > line.Amount ? $", past its ceiling of {M(ceiling)}." : ".");
+
+            if (days is { } d)
+                text += " " + Savings.Delay(d, goal);
+
+            return new PlanEntryEffect(t.Id, line.LineId, line.Name, line.Status, line.Over, days, goal, text);
+        }
+
+        /// <summary>
+        /// The last <paramref name="count"/> cycles up to the one running
+        /// today, oldest first, reaching back to <paramref name="alsoFrom"/>
+        /// when that is earlier.
+        /// </summary>
+        public async Task<List<PlanMonthResponse>> RecentCyclesAsync(int count, DateOnly today, DateOnly? alsoFrom = null)
+        {
+            var versions = await _context.Plans.AsNoTracking().OrderBy(p => p.EffectiveFrom).ToListAsync();
+            var cycle = PlanMath.CycleOf(versions, today);
+
+            for (var i = 1; i < count; i++)
+                cycle = PlanMath.CycleOf(versions, cycle.Start.AddDays(-1));
+
+            var from = alsoFrom is { } a && a < cycle.Start ? a : cycle.Start;
+
+            return await CyclesAsync(new DateRange(from, today), today, count + 40);
+        }
+
+        /// <summary>
+        /// The plan's monthly essential spending, for the emergency fund:
+        /// every line for needs, household or debt repayment (by its group,
+        /// or its category's), in the plan currency of the cycle running today.
+        /// </summary>
+        public async Task<(decimal Essentials, Currency Currency)> EssentialsAsync(DateOnly today)
+        {
+            var versions = await VersionsAsync();
+            var plan = PlanMath.CycleOf(versions, today).Plan ?? versions.FirstOrDefault(v => v.EffectiveFrom > today);
+
+            if (plan == null)
+                return (0, (await _preferences.GetAsync()).ReportingCurrency);
+
+            var (perIncome, guaranteed) = PlanMath.Incomes(plan, await _currency.LoadAsync(), today);
+            var total = 0m;
+
+            foreach (var line in plan.Lines.Where(l => !PlanMath.IsSubLine(l)))
+            {
+                var group = line.Group ?? (line.Category is { } c ? CategoryGroups.Of(c.Kind, c.Group, c.Name) : null);
+
+                if (group is { } g && Savings.EssentialGroups.Contains(g))
+                    total += PlanMath.Amount(line, plan, perIncome, guaranteed);
+            }
+
+            return (total, plan.Currency);
         }
 
         /// <summary>
@@ -694,7 +848,9 @@ namespace MyFinances.Services
             var settings = await _preferences.GetAsync();
             var rates = await _currency.LoadAsync();
             var adjustments = await _context.PlanAdjustments.AsNoTracking().ToListAsync();
-            var month = (await EvaluateAsync(versions, PlanMath.CycleOf(versions, today), today, rates, settings.ReportingCurrency, null, adjustments)).Month;
+            var cycle = PlanMath.CycleOf(versions, today);
+            var goalDays = cycle.Plan == null ? null : new PlanGoalDays(GoalMath.First(await GoalService.StatesAsync(_context, cycle.Plan.Currency, rates, today))?.Name);
+            var month = (await EvaluateAsync(versions, cycle, today, rates, settings.ReportingCurrency, null, adjustments, goalDays)).Month;
 
             return month.HasPlan ? month : null;
         }
@@ -736,12 +892,12 @@ namespace MyFinances.Services
             return list;
         }
 
-        private async Task<PlanEvaluation> EvaluateAsync(List<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry>? entries, List<PlanAdjustment> adjustments)
+        private async Task<PlanEvaluation> EvaluateAsync(List<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry>? entries, List<PlanAdjustment> adjustments, PlanGoalDays? goalDays = null)
         {
             entries ??= await EntriesAsync(Back(versions, cycle).Start, cycle.End);
             var carried = Carried(versions, cycle, today, rates, reporting, entries, adjustments);
 
-            return PlanMath.Evaluate(cycle, versions.Count > 0, today, entries, rates, carried, reporting, cycle.End.AddDays(1), adjustments);
+            return PlanMath.Evaluate(cycle, versions.Count > 0, today, entries, rates, carried, reporting, cycle.End.AddDays(1), adjustments, goalDays);
         }
 
         // ---------- Moving money between lines ----------

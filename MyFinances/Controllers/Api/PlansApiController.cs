@@ -35,6 +35,15 @@ namespace MyFinances.Controllers.Api
             _plans.MonthAsync(date ?? UserPreferences.Today, UserPreferences.Today);
 
         /// <summary>
+        /// What a saved expense did to its line, for the note after saving
+        /// ("Groceries is $20.00 above plan. This delays Holiday by about 3
+        /// days."). Name the entry by its id or by the id the phone gave it.
+        /// </summary>
+        [HttpGet("effect")]
+        public async Task<ActionResult<PlanEntryEffect>> Effect([FromQuery] int? transactionId = null, [FromQuery] Guid? clientId = null) =>
+            await _plans.EffectAsync(transactionId, clientId, UserPreferences.Today) is { } effect ? effect : NotFound();
+
+        /// <summary>
         /// Saves the plan from this cycle or the next (From). A version
         /// already starting then changes; otherwise a new one starts.
         /// </summary>

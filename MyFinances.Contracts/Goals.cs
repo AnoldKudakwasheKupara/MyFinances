@@ -23,7 +23,41 @@ namespace MyFinances.Contracts
         decimal Saved,
         decimal Remaining,
         decimal Percent,
-        decimal? MonthlyNeeded);
+        decimal? MonthlyNeeded,
+        GoalKind Kind = GoalKind.Standard,
+        int Order = 0,
+        DateOnly? DueDate = null,
+        int? CoverMonths = null,
+        decimal? MonthlySetAside = null,
+        bool PastDue = false,
+        DateOnly? ReviewedOn = null,
+        bool NeedsReview = false,
+        GoalTimeline? Timeline = null,
+        int? PaydayBillId = null);
+
+    /// <summary>
+    /// When a goal is reached, two ways, both estimates: at the planned
+    /// saving (PlanDate) and at the pace of the last cycles (PaceDate).
+    /// A date is null when it cannot be reached (Reachable false: saving
+    /// is zero or below) or cannot be known (no rate, paused, a sinking
+    /// fund, reached). The texts are ready to show; Assumption says what
+    /// the dates rest on. Remaining is in the plan currency.
+    /// </summary>
+    public record GoalTimeline(
+        Currency Currency,
+        decimal? Remaining,
+        DateOnly? PlanDate,
+        decimal? PlanMonths,
+        bool PlanReachable,
+        string PlanText,
+        DateOnly? PaceDate,
+        decimal? PaceMonths,
+        bool PaceReachable,
+        string PaceText,
+        string Assumption);
+
+    /// <summary>A goal's target (and date) before and after a change.</summary>
+    public record GoalTargetChangeResponse(int Id, DateOnly ChangedOn, decimal OldTarget, decimal NewTarget, DateOnly? OldDate, DateOnly? NewDate);
 
     /// <summary>
     /// Money put towards a goal (positive) or taken back out (negative).
@@ -43,7 +77,11 @@ namespace MyFinances.Contracts
     }
 
     /// <summary>A goal with its history, newest first. Message says what a change just did, such as "Goal reached!".</summary>
-    public record GoalDetailResponse(GoalResponse Goal, IReadOnlyList<GoalContributionResponse> Contributions, string? Message = null);
+    public record GoalDetailResponse(
+        GoalResponse Goal,
+        IReadOnlyList<GoalContributionResponse> Contributions,
+        string? Message = null,
+        IReadOnlyList<GoalTargetChangeResponse>? TargetChanges = null);
 
     /// <summary>A suggestion the website offers for a new goal: its icon and an example name.</summary>
     public record GoalIdea(string Icon, string Example);
@@ -68,6 +106,40 @@ namespace MyFinances.Contracts
 
         /// <summary>One of the ideas' icons; anything else becomes the piggy bank.</summary>
         public string Icon { get; set; } = "piggy-bank";
+
+        /// <summary>Empty keeps what the goal is (a new goal is Standard).</summary>
+        public GoalKind? Kind { get; set; }
+
+        /// <summary>A sinking fund's due date; empty keeps the one it has. Needed for a new sinking fund.</summary>
+        public DateOnly? DueDate { get; set; }
+
+        /// <summary>An emergency fund's months of cover, 1 to 24; empty keeps it (3 for a new one).</summary>
+        public int? CoverMonths { get; set; }
+    }
+
+    /// <summary>The goals in the order planned saving should reach them, first first. Goals left out keep their places after these.</summary>
+    public class GoalOrderRequest
+    {
+        public List<int> Ids { get; set; } = new();
+    }
+
+    /// <summary>
+    /// A payday saving transfer for a goal, set up like a bill: due on
+    /// NextDueDate and every Frequency after, from FromAccountId (into the
+    /// goal's account, when it has one). It waits to be confirmed; nothing
+    /// is ever posted on its own.
+    /// </summary>
+    public class PaydayTransferRequest
+    {
+        public decimal Amount { get; set; }
+
+        public int? FromAccountId { get; set; }
+
+        public DateOnly NextDueDate { get; set; }
+
+        public Frequency Frequency { get; set; } = Frequency.Monthly;
+
+        public int ReminderDays { get; set; } = 1;
     }
 
     /// <summary>

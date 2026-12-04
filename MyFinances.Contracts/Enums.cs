@@ -81,6 +81,22 @@ namespace MyFinances.Entities
         Cancelled
     }
 
+    /// <summary>
+    /// What a goal is for. An emergency fund sits first by default and
+    /// its target follows months of essential spending; a sinking fund
+    /// has a due date and a monthly set-aside worked out from it.
+    /// </summary>
+    public enum GoalKind
+    {
+        Standard,
+
+        [Display(Name = "Emergency fund")]
+        Emergency,
+
+        [Display(Name = "Sinking fund")]
+        SinkingFund
+    }
+
     public enum DebtDirection
     {
         [Display(Name = "Money I owe")]

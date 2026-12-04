@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MyFinances.Data;
+using MyFinances.Entities;
 using MyFinances.Services;
 using MyFinances.ViewModels;
 
@@ -11,15 +12,26 @@ namespace MyFinances.Controllers
         private readonly ApplicationDbContext _context;
         private readonly GoalService _goals;
         private readonly UserPreferences _preferences;
+        private readonly SavingsService _savings;
+        private readonly BillService _bills;
+        private readonly PlanService _plans;
 
-        public GoalsController(ApplicationDbContext context, GoalService goals, UserPreferences preferences)
+        public GoalsController(ApplicationDbContext context, GoalService goals, UserPreferences preferences, SavingsService savings, BillService bills, PlanService plans)
         {
             _context = context;
             _goals = goals;
             _preferences = preferences;
+            _savings = savings;
+            _bills = bills;
+            _plans = plans;
         }
 
-        public async Task<IActionResult> Index() => View(await _goals.ListAsync());
+        /// <summary>The Save view: saving rate, saved so far, the goals in order with their dates, and what waits.</summary>
+        public async Task<IActionResult> Index() => View(new SavingsViewModel
+        {
+            Summary = await _savings.SummaryAsync(UserPreferences.Today),
+            Accounts = await _context.Accounts.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync()
+        });
 
         public async Task<IActionResult> Details(int id)
         {
@@ -31,17 +43,36 @@ namespace MyFinances.Controllers
             return View(await DetailsModelAsync(progress));
         }
 
-        public async Task<IActionResult> Create(string? idea = null)
+        public async Task<IActionResult> Create(string? idea = null, GoalKind? kind = null, string? template = null)
         {
             var settings = await _preferences.GetAsync();
             var pick = GoalFormViewModel.Ideas.FirstOrDefault(i => i.Example == idea);
+            var from = Contracts.Savings.Templates.FirstOrDefault(t => t.Key == template);
 
-            return View("Form", await FillAsync(new GoalFormViewModel
+            if (from != null)
+                kind = GoalKind.SinkingFund;
+            else if (pick.Icon == "shield-check" && kind == null)
+                kind = GoalKind.Emergency;
+
+            var form = new GoalFormViewModel
             {
                 Currency = settings.ReportingCurrency,
-                Name = pick.Example is null or "Something else" ? string.Empty : pick.Example,
-                Icon = pick.Icon ?? "piggy-bank"
-            }));
+                Name = from?.Name ?? (pick.Example is null or "Something else" ? string.Empty : pick.Example),
+                Icon = from?.Icon ?? pick.Icon ?? (kind == GoalKind.Emergency ? "shield-check" : "piggy-bank"),
+                Kind = kind ?? GoalKind.Standard,
+                CoverMonths = kind == GoalKind.Emergency ? Contracts.Savings.DefaultCoverMonths : null,
+                DueDate = kind == GoalKind.SinkingFund ? Periods.Advance(UserPreferences.Today, from?.Frequency ?? Frequency.Yearly) : null,
+                Description = from?.Hint
+            };
+
+            if (form.Kind == GoalKind.Emergency)
+            {
+                var (essentials, currency) = await _plans.EssentialsAsync(UserPreferences.Today);
+                form.Currency = currency;
+                form.TargetAmount = GoalMath.EmergencyTarget(form.CoverMonths ?? Contracts.Savings.DefaultCoverMonths, essentials);
+            }
+
+            return View("Form", await FillAsync(form));
         }
 
         [HttpPost]
@@ -65,7 +96,10 @@ namespace MyFinances.Controllers
                 TargetDate = g.TargetDate,
                 AccountId = g.AccountId,
                 Status = g.Status,
-                Icon = g.Icon
+                Icon = g.Icon,
+                Kind = g.Kind,
+                DueDate = g.DueDate,
+                CoverMonths = g.CoverMonths
             }));
         }
 
@@ -134,6 +168,118 @@ namespace MyFinances.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // ---------- Order, pause, review ----------
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Move(int id, bool up)
+        {
+            var result = await _goals.MoveAsync(id, up);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData["Flash"] = result.Message;
+            return Redirect(Url.Action(nameof(Index)) + "#goals");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Pause(int id, bool pause = true, string? back = null)
+        {
+            var result = await _goals.PauseAsync(id, pause);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+            return back == "index" ? Redirect(Url.Action(nameof(Index)) + "#goals") : RedirectToAction(nameof(Details), new { id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Reviewed(int id, string? back = null)
+        {
+            var result = await _goals.MarkReviewedAsync(id, UserPreferences.Today);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData["Flash"] = result.Message;
+            return back == "index" ? RedirectToAction(nameof(Index)) : RedirectToAction(nameof(Details), new { id });
+        }
+
+        // ---------- Pay yourself first ----------
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Payday(int id, [Bind(Prefix = "Payday")] PaydayFormViewModel form)
+        {
+            var (result, _) = await _goals.SetUpPaydayAsync(id, new Contracts.PaydayTransferRequest
+            {
+                Amount = form.Amount,
+                FromAccountId = form.FromAccountId,
+                NextDueDate = form.NextDueDate,
+                Frequency = form.Frequency
+            });
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        /// <summary>One tap: the payday transfer due now is recorded, moving the money towards its goal.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ConfirmTransfer(int billId)
+        {
+            var bill = await _context.Bills.AsNoTracking().FirstOrDefaultAsync(b => b.Id == billId && b.GoalId != null);
+
+            if (bill == null)
+                return NotFound();
+
+            var result = await _bills.PayAsync(billId, new BillPaymentFormViewModel
+            {
+                PaidDate = UserPreferences.Today < bill.NextDueDate ? UserPreferences.Today : bill.NextDueDate,
+                Amount = bill.Amount
+            });
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+            return RedirectToAction(nameof(Index));
+        }
+
+        // ---------- Extra income ----------
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Allocate(AllocationFormViewModel form)
+        {
+            var (result, _) = await _savings.AllocateAsync(new Contracts.IncomeAllocationRequest
+            {
+                GoalId = form.GoalId,
+                Amount = form.Amount,
+                FromAccountId = form.FromAccountId
+            }, UserPreferences.Today);
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+            return Redirect(Url.Action(nameof(Index)) + "#extra");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UndoAllocation(int id)
+        {
+            var result = await _savings.UndoAllocationAsync(id, UserPreferences.Today);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+            return Redirect(Url.Action(nameof(Index)) + "#extra");
+        }
+
         private async Task<IActionResult> SaveAsync(int? id, GoalFormViewModel form)
         {
             form.Id = id;
@@ -164,24 +310,56 @@ namespace MyFinances.Controllers
                 .OrderBy(a => a.Name)
                 .ToListAsync();
 
+            (form.Essentials, form.EssentialsCurrency) = await _plans.EssentialsAsync(UserPreferences.Today);
+
             return form;
         }
 
-        private async Task<GoalDetailsViewModel> DetailsModelAsync(GoalProgress progress, ContributionFormViewModel? form = null) => new()
+        private async Task<GoalDetailsViewModel> DetailsModelAsync(GoalProgress progress, ContributionFormViewModel? form = null)
         {
-            Progress = progress,
-            Contributions = await _context.GoalContributions.AsNoTracking()
+            var today = UserPreferences.Today;
+            var goal = (await _savings.GoalsAsync(today)).FirstOrDefault(g => g.Id == progress.Goal.Id);
+            var bill = await _context.Bills.AsNoTracking().Include(b => b.Account).FirstOrDefaultAsync(b => b.GoalId == progress.Goal.Id);
+            var settings = await _preferences.GetAsync();
+
+            return new GoalDetailsViewModel
+            {
+                Progress = progress,
+                Timeline = goal?.Timeline,
+                MonthlySetAside = goal?.MonthlySetAside,
+                NeedsReview = goal?.NeedsReview ?? false,
+                PaydayBill = bill,
+                TargetChanges = await _context.GoalTargetChanges.AsNoTracking()
+                    .Where(c => c.GoalId == progress.Goal.Id)
+                    .OrderByDescending(c => c.ChangedOn).ThenByDescending(c => c.Id)
+                    .ToListAsync(),
+                Payday = new PaydayFormViewModel
+                {
+                    Amount = bill?.Amount ?? 0,
+                    FromAccountId = bill?.AccountId ?? settings.DefaultAccountId,
+                    NextDueDate = bill?.NextDueDate ?? today,
+                    Frequency = bill?.Frequency ?? Frequency.Monthly
+                },
+                FromAccounts = await _context.Accounts.AsNoTracking()
+                    .Where(a => !a.IsArchived && a.Currency == progress.Goal.Currency && a.Id != progress.Goal.AccountId)
+                    .OrderBy(a => a.Name)
+                    .ToListAsync(),
+                Contributions = await ContributionsAsync(progress.Goal.Id),
+                Form = form ?? new ContributionFormViewModel(),
+                Accounts = await _context.Accounts.AsNoTracking()
+                    .Where(a => !a.IsArchived && a.Currency == progress.Goal.Currency && a.Id != progress.Goal.AccountId)
+                    .OrderBy(a => a.Name)
+                    .ToListAsync()
+            };
+        }
+
+        private Task<List<GoalContribution>> ContributionsAsync(int goalId) =>
+            _context.GoalContributions.AsNoTracking()
                 .Include(c => c.Transactions).ThenInclude(t => t.Account)
                 .Include(c => c.Transactions).ThenInclude(t => t.ToAccount)
-                .Where(c => c.GoalId == progress.Goal.Id)
+                .Where(c => c.GoalId == goalId)
                 .OrderByDescending(c => c.Date)
                 .ThenByDescending(c => c.Id)
-                .ToListAsync(),
-            Form = form ?? new ContributionFormViewModel(),
-            Accounts = await _context.Accounts.AsNoTracking()
-                .Where(a => !a.IsArchived && a.Currency == progress.Goal.Currency && a.Id != progress.Goal.AccountId)
-                .OrderBy(a => a.Name)
-                .ToListAsync()
-        };
+                .ToListAsync();
     }
 }

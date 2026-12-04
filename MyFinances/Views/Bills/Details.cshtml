@@ -13,7 +13,7 @@
     <div>
         <h1 class="page-heading">@b.Name</h1>
         <p class="page-lede mt-1">
-            @Money.Format(b.Amount, b.Currency) · @b.Frequency.ToString().ToLower() · @b.Category?.Name
+            @Money.Format(b.Amount, b.Currency) · @b.Frequency.ToString().ToLower() · @(b.GoalId != null ? "Payday saving transfer" : b.Category?.Name)
             <span class="ms-1"><partial name="_BillState" model="s" /></span>
         </p>
     </div>
@@ -57,11 +57,18 @@
                             </div>
                         </div>
 
-                        <div class="form-check form-switch mb-3">
-                            <input asp-for="Form.RecordExpense" class="form-check-input" role="switch" />
-                            <label asp-for="Form.RecordExpense" class="form-check-label">Record the expense in my transactions</label>
-                            <div class="form-text">Turn off if you have already recorded this payment, so it is not counted twice.</div>
-                        </div>
+                        @if (b.GoalId != null)
+                        {
+                            <p class="form-text mb-3">This is a payday saving transfer. Confirming it puts the money towards <a asp-controller="Goals" asp-action="Details" asp-route-id="@b.GoalId">the goal</a>, moving it into the goal's account when it has one. It is not an expense.</p>
+                        }
+                        else
+                        {
+                            <div class="form-check form-switch mb-3">
+                                <input asp-for="Form.RecordExpense" class="form-check-input" role="switch" />
+                                <label asp-for="Form.RecordExpense" class="form-check-label">Record the expense in my transactions</label>
+                                <div class="form-text">Turn off if you have already recorded this payment, so it is not counted twice.</div>
+                            </div>
+                        }
 
                         <div class="mb-3">
                             <label asp-for="Form.AccountId" class="form-label">Paid from</label>

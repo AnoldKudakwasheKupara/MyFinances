@@ -18,6 +18,7 @@ namespace MyFinances.Controllers
         private readonly CurrentUser _currentUser;
         private readonly HouseholdService _household;
         private readonly ArrangementService _arrangements;
+        private readonly PlanService _plans;
 
         public TransactionsController(
             ApplicationDbContext context,
@@ -28,8 +29,10 @@ namespace MyFinances.Controllers
             ReceiptStorage receipts,
             CurrentUser currentUser,
             HouseholdService household,
-            ArrangementService arrangements)
+            ArrangementService arrangements,
+            PlanService plans)
         {
+            _plans = plans;
             _household = household;
             _arrangements = arrangements;
             _context = context;
@@ -131,7 +134,14 @@ namespace MyFinances.Controllers
                 return View("Form", await FillAsync(form));
             }
 
-            TempData["Flash"] = $"{form.Type.Text()} of {Money.Format(result.Transaction!.Amount, result.Transaction.Currency)} recorded.";
+            var flash = $"{form.Type.Text()} of {Money.Format(result.Transaction!.Amount, result.Transaction.Currency)} recorded.";
+
+            // What it did to the plan: the line beyond plan, and the days it delays the first goal.
+            if (result.Transaction.Type == TransactionType.Expense &&
+                await _plans.EffectAsync(result.Transaction.Id, null, UserPreferences.Today) is { Status: PlanLineStatus.Stretch or PlanLineStatus.Over, Text: { } effect })
+                flash += " " + effect;
+
+            TempData["Flash"] = flash;
 
             return next == "another"
                 ? RedirectToAction(nameof(Create), new { type = form.Type, accountId = form.AccountId })

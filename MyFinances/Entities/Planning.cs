@@ -61,7 +61,23 @@ namespace MyFinances.Entities
 
         public string Icon { get; set; } = "piggy-bank";
 
+        /// <summary>Where the goal stands in the queue: planned saving goes to the first unfunded, unpaused goal, then the next.</summary>
+        public int Order { get; set; }
+
+        public GoalKind Kind { get; set; } = GoalKind.Standard;
+
+        /// <summary>For a sinking fund: when the cost falls due.</summary>
+        public DateOnly? DueDate { get; set; }
+
+        /// <summary>For an emergency fund: how many months of essential spending it should cover.</summary>
+        public int? CoverMonths { get; set; }
+
+        /// <summary>When the person last checked the amount still fits (sinking funds are reviewed yearly).</summary>
+        public DateOnly? ReviewedOn { get; set; }
+
         public List<GoalContribution> Contributions { get; set; } = new();
+
+        public List<GoalTargetChange> TargetChanges { get; set; } = new();
 
         public DateTime CreatedAt { get; set; }
 
@@ -90,6 +106,66 @@ namespace MyFinances.Entities
         public string? Notes { get; set; }
 
         public List<Transaction> Transactions { get; set; } = new();
+
+        /// <summary>The payday transfer (a bill) this contribution confirmed, if any.</summary>
+        public int? BillPaymentId { get; set; }
+
+        public BillPayment? BillPayment { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+    }
+
+    /// <summary>
+    /// A goal's target or date as it was before a change, so
+    /// re-targeting keeps the history.
+    /// </summary>
+    public class GoalTargetChange : IUserOwned
+    {
+        public int Id { get; set; }
+
+        public int UserId { get; set; }
+
+        public int GoalId { get; set; }
+
+        public SavingsGoal? Goal { get; set; }
+
+        public DateOnly ChangedOn { get; set; }
+
+        public decimal OldTarget { get; set; }
+
+        public decimal NewTarget { get; set; }
+
+        /// <summary>The target date (or a sinking fund's due date) before and after.</summary>
+        public DateOnly? OldDate { get; set; }
+
+        public DateOnly? NewDate { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+    }
+
+    /// <summary>
+    /// Extra income of one cycle given a home: put towards a goal (the
+    /// contribution it recorded) or left as buffer (no contribution). What
+    /// is still to place is the cycle's extra income less these.
+    /// </summary>
+    public class IncomeAllocation : IUserOwned
+    {
+        public int Id { get; set; }
+
+        public int UserId { get; set; }
+
+        /// <summary>The first day of the pay cycle the extra income came in.</summary>
+        public DateOnly CycleStart { get; set; }
+
+        /// <summary>In the plan currency of that cycle.</summary>
+        public decimal Amount { get; set; }
+
+        public Currency Currency { get; set; }
+
+        /// <summary>The contribution it recorded; empty when it was left as buffer.</summary>
+        public int? GoalContributionId { get; set; }
+
+        public GoalContribution? GoalContribution { get; set; }
 
         public DateTime CreatedAt { get; set; }
     }
@@ -195,9 +271,19 @@ namespace MyFinances.Entities
 
         public Currency Currency { get; set; }
 
-        public int CategoryId { get; set; }
+        /// <summary>The expense category; empty for a payday saving transfer, which is not an expense.</summary>
+        public int? CategoryId { get; set; }
 
         public Category? Category { get; set; }
+
+        /// <summary>
+        /// Set for a payday saving transfer ("pay yourself first"):
+        /// confirming it puts the money towards this goal, moving it into
+        /// the goal's account when it has one, instead of an expense.
+        /// </summary>
+        public int? GoalId { get; set; }
+
+        public SavingsGoal? Goal { get; set; }
 
         /// <summary>The account it is usually paid from.</summary>
         public int? AccountId { get; set; }

@@ -413,7 +413,7 @@ namespace MyFinances.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<int>("CategoryId")
+                    b.Property<int?>("CategoryId")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAt")
@@ -428,6 +428,9 @@ namespace MyFinances.Migrations
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
+
+                    b.Property<int?>("GoalId")
+                        .HasColumnType("integer");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
@@ -463,6 +466,8 @@ namespace MyFinances.Migrations
                     b.HasIndex("AccountId");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("GoalId");
 
                     b.HasIndex("UserId", "NextDueDate");
 
@@ -852,6 +857,9 @@ namespace MyFinances.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<int?>("BillPaymentId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -870,11 +878,56 @@ namespace MyFinances.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BillPaymentId");
+
                     b.HasIndex("GoalId");
 
                     b.HasIndex("UserId");
 
                     b.ToTable("GoalContributions");
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.GoalTargetChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("ChangedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("GoalId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("NewDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("NewTarget")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateOnly?>("OldDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("OldTarget")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GoalId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("GoalTargetChanges");
                 });
 
             modelBuilder.Entity("MyFinances.Entities.Holding", b =>
@@ -1005,6 +1058,44 @@ namespace MyFinances.Migrations
                         .HasFilter("\"Role\" = 'AccountHolder'");
 
                     b.ToTable("HouseholdMembers");
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.IncomeAllocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateOnly>("CycleStart")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("GoalContributionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GoalContributionId");
+
+                    b.HasIndex("UserId", "CycleStart");
+
+                    b.ToTable("IncomeAllocations");
                 });
 
             modelBuilder.Entity("MyFinances.Entities.Plan", b =>
@@ -1256,6 +1347,9 @@ namespace MyFinances.Migrations
                     b.Property<int?>("AccountId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("CoverMonths")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1268,15 +1362,29 @@ namespace MyFinances.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("Icon")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("ReviewedOn")
+                        .HasColumnType("date");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1607,8 +1715,12 @@ namespace MyFinances.Migrations
                     b.HasOne("MyFinances.Entities.Category", "Category")
                         .WithMany()
                         .HasForeignKey("CategoryId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("MyFinances.Entities.SavingsGoal", "Goal")
+                        .WithMany()
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("MyFinances.Data.ApplicationUser", null)
                         .WithMany()
@@ -1619,6 +1731,8 @@ namespace MyFinances.Migrations
                     b.Navigation("Account");
 
                     b.Navigation("Category");
+
+                    b.Navigation("Goal");
                 });
 
             modelBuilder.Entity("MyFinances.Entities.BillPayment", b =>
@@ -1724,8 +1838,32 @@ namespace MyFinances.Migrations
 
             modelBuilder.Entity("MyFinances.Entities.GoalContribution", b =>
                 {
+                    b.HasOne("MyFinances.Entities.BillPayment", "BillPayment")
+                        .WithMany()
+                        .HasForeignKey("BillPaymentId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("MyFinances.Entities.SavingsGoal", "Goal")
                         .WithMany("Contributions")
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MyFinances.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BillPayment");
+
+                    b.Navigation("Goal");
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.GoalTargetChange", b =>
+                {
+                    b.HasOne("MyFinances.Entities.SavingsGoal", "Goal")
+                        .WithMany("TargetChanges")
                         .HasForeignKey("GoalId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1772,6 +1910,22 @@ namespace MyFinances.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MyFinances.Entities.IncomeAllocation", b =>
+                {
+                    b.HasOne("MyFinances.Entities.GoalContribution", "GoalContribution")
+                        .WithMany()
+                        .HasForeignKey("GoalContributionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("MyFinances.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GoalContribution");
                 });
 
             modelBuilder.Entity("MyFinances.Entities.Plan", b =>
@@ -2029,6 +2183,8 @@ namespace MyFinances.Migrations
             modelBuilder.Entity("MyFinances.Entities.SavingsGoal", b =>
                 {
                     b.Navigation("Contributions");
+
+                    b.Navigation("TargetChanges");
                 });
 #pragma warning restore 612, 618
         }
