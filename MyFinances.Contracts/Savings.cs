@@ -81,7 +81,31 @@ namespace MyFinances.Contracts
         IReadOnlyList<PaydayTransfer> Transfers,
         ExtraIncomeOffer? Extra,
         IReadOnlyList<string> ToReview,
-        IReadOnlyList<string> MissingRates);
+        IReadOnlyList<string> MissingRates,
+        IReadOnlyList<AccountEarmarks>? Earmarks = null,
+        DateOnly? LedgerStart = null);
+
+    /// <summary>One goal's share of an account's balance.</summary>
+    public record Earmark(int GoalId, string Goal, decimal Amount);
+
+    /// <summary>
+    /// An account's balance and the goals whose money is held in it.
+    /// Earmarked is their total; NotSetAside what is left (never below
+    /// zero); OverBy how far the goals go past the balance, which happens
+    /// only when money left the account by other means. Amounts are in the
+    /// account's currency.
+    /// </summary>
+    public record AccountEarmarks(
+        int AccountId,
+        string Account,
+        AccountType Type,
+        Currency Currency,
+        decimal Balance,
+        decimal Earmarked,
+        decimal NotSetAside,
+        decimal OverBy,
+        IReadOnlyList<Earmark> Goals,
+        string Text);
 
     /// <summary>
     /// Places some of this cycle's extra income: towards a goal (GoalId),

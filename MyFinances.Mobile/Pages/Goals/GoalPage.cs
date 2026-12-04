@@ -161,6 +161,20 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 			_body.Children.Add(PlanParts.Muted(t.Assumption));
 		}
 
+		// The emergency fund in months of essential spending; it falls visibly when it is used.
+		if (g.Kind == GoalKind.Emergency && g.MonthsOfCover is { } cover)
+		{
+			_body.Children.Add(PlanParts.Stat("Months of cover", $"{cover:0.#}",
+				$"Of planned essentials{(g.CoverMonths is { } aim ? $", aiming for {aim}" : "")}",
+				g.CoverMonths is { } target && cover < target ? Palette.Warning : null));
+		}
+
+		if (g.Drawn > 0)
+		{
+			_body.Children.Add(PlanParts.Muted($"{Amounts.Format(g.Drawn, g.Currency)} was taken from this goal to cover spending and not yet put back.",
+				Palette.Warning));
+		}
+
 		_body.Children.Add(PlanParts.Muted(Savings.GrowthRule));
 
 		// A sinking fund's yearly check.
@@ -207,6 +221,10 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 		if (g.Status is GoalStatus.Active or GoalStatus.Paused)
 			_body.Children.Add(await PaydayAsync(g, format));
 
+		// Spending this goal paid for: date, entry and reason, with put back and undo.
+		if (CoverParts.Panel(this, detail.Drawdowns, _changes, _notice, LoadAsync, "Used to cover spending") is { } covers)
+			_body.Children.Add(covers);
+
 		_body.Children.Add(History(detail, format));
 
 		if (detail.TargetChanges is { Count: > 0 } changes)
@@ -248,7 +266,8 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 		{
 			var inflow = c.Amount >= 0;
 			var color = inflow ? Palette.Income : Palette.Expense;
-			var where = c.MovedMoney ? $"transfer {c.FromAccountName} → {c.ToAccountName}" : "earmarked, no money moved";
+			var where = c.IsOpening ? "before your records began"
+				: c.MovedMoney ? $"transfer {c.FromAccountName} → {c.ToAccountName}" : "earmarked, no money moved";
 			var sub = $"{Display.Date(c.Date, format)} · {where}" + (c.Notes != null ? $" · {c.Notes}" : "");
 
 			var remove = new Button
@@ -279,7 +298,11 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 						VerticalOptions = LayoutOptions.Center,
 						Children =
 						{
-							new Label { Text = inflow ? "Contribution" : "Withdrawal", Style = Parts.Style("RowTitle") },
+							new Label
+							{
+								Text = c.IsOpening ? "Already saved" : c.DrawdownId != null ? "Covered spending" : inflow ? "Contribution" : "Withdrawal",
+								Style = Parts.Style("RowTitle")
+							},
 							new Label { Text = sub, Style = Parts.Style("Muted"), LineBreakMode = LineBreakMode.WordWrap }
 						}
 					}.Column(1),

@@ -21,6 +21,7 @@ namespace MyFinances.Controllers
         private readonly CounterpartyService _counterparties;
         private readonly CurrencyService _currency;
         private readonly UserPreferences _preferences;
+        private readonly DrawdownService _drawdowns;
 
         public PlanController(
             ApplicationDbContext context,
@@ -29,8 +30,10 @@ namespace MyFinances.Controllers
             HouseholdService household,
             CounterpartyService counterparties,
             CurrencyService currency,
-            UserPreferences preferences)
+            UserPreferences preferences,
+            DrawdownService drawdowns)
         {
+            _drawdowns = drawdowns;
             _context = context;
             _plans = plans;
             _categories = categories;
@@ -129,6 +132,44 @@ namespace MyFinances.Controllers
             TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
 
             return RedirectToAction(nameof(Index));
+        }
+
+        /// <summary>
+        /// Lines for a learner on an allowance, for the editor to add as rows.
+        /// Categories it needs are found or added; the plan changes only when saved.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> LearnerLines() => Json(await _plans.LearnerTemplateAsync());
+
+        /// <summary>Takes back what covered an overspend; back to the month view, or where the person came from.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Uncover(int id, string? returnUrl = null)
+        {
+            var result = await _drawdowns.UndoAsync(id, UserPreferences.Today);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+            return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl!) : RedirectToAction(nameof(Index));
+        }
+
+        /// <summary>Puts money drawn from a goal back ("Put 50 back").</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Repay(int id, string? returnUrl = null)
+        {
+            var result = await _drawdowns.RepayAsync(id, UserPreferences.Today);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+            return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl!) : RedirectToAction(nameof(Index));
         }
 
         [HttpPost]

@@ -7,6 +7,7 @@
     ViewData["Crumbs"] = new List<(string, string)> { ("Transactions", Url.Action("Index")!) };
     await Preferences.GetAsync();
     var (effect, currency) = Display.Effect(t);
+    var here = Url.Action("Details", new { id = t.Id })!;
 }
 
 <div class="page-head">
@@ -156,6 +157,24 @@
                 }
             </div>
         </div>
+
+        @if (ViewData["Cover"] is MyFinances.Contracts.CoverOffer { Extra: > 0 } offer)
+        {
+            <div class="card">
+                <div class="card-header"><span class="panel-title">Over the line</span></div>
+                <div class="card-body">
+                    <partial name="_CoverOffer" model="(offer, here)" />
+                </div>
+            </div>
+        }
+
+        @if (ViewData["Covers"] is IReadOnlyList<MyFinances.Contracts.DrawdownResponse> { Count: > 0 } covers)
+        {
+            <div class="card">
+                <div class="card-header"><span class="panel-title">What covered it</span></div>
+                <partial name="_Drawdowns" model="(covers, here, false)" />
+            </div>
+        }
 
         @if (t.ReceiptPath != null)
         {

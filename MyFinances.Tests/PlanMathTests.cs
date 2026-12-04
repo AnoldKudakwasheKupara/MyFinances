@@ -402,7 +402,7 @@ namespace MyFinances.Tests
             Source = new Counterparty { Id = payer, Name = $"Payer {payer}" },
             ExpectedAmount = amount,
             Currency = Currency.USD,
-            Frequency = Frequency.Monthly,
+            Frequency = IncomeFrequency.Monthly,
             IsGuaranteed = guaranteed,
             SortOrder = payer
         };

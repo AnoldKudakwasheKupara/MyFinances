@@ -33,6 +33,7 @@ public partial class AppShell : Shell
 		public const string ExchangeRates = "exchange-rates";
 		public const string Reminders = "reminders";
 		public const string CloseAccount = "close-account";
+		public const string Start = "starting-position";
 	}
 
 	/// <summary>The tabs' own routes, for "//transactions?…" and the like.</summary>
@@ -54,6 +55,7 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(Routes.Bills, typeof(BillsPage));
 		Routing.RegisterRoute(Routes.Holdings, typeof(HoldingsPage));
 		Routing.RegisterRoute(Routes.Settings, typeof(SettingsPage));
+		Routing.RegisterRoute(Routes.Start, typeof(StartingPositionPage));
 
 		Routing.RegisterRoute(Routes.Account, typeof(AccountPage));
 		Routing.RegisterRoute(Routes.AccountForm, typeof(AccountFormPage));

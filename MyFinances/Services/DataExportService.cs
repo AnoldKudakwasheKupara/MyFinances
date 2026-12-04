@@ -49,7 +49,7 @@ namespace MyFinances.Services
             var data = new
             {
                 ExportedAt = DateTime.UtcNow,
-                Format = "MyFinances export, version 6",
+                Format = "MyFinances export, version 7",
                 User = user,
                 Settings = await _context.UserSettings.AsNoTracking().FirstOrDefaultAsync(),
                 Accounts = await _context.Accounts.AsNoTracking().OrderBy(a => a.Id).ToListAsync(),
@@ -65,6 +65,7 @@ namespace MyFinances.Services
                 SavingsGoals = await _context.SavingsGoals.AsNoTracking().Include(g => g.Contributions).OrderBy(g => g.Order).ThenBy(g => g.Id).ToListAsync(),
                 GoalTargetChanges = await _context.GoalTargetChanges.AsNoTracking().OrderBy(c => c.Id).ToListAsync(),
                 ExtraIncomeAllocations = await _context.IncomeAllocations.AsNoTracking().OrderBy(a => a.Id).ToListAsync(),
+                Drawdowns = await _context.Drawdowns.AsNoTracking().OrderBy(d => d.Id).ToListAsync(),
                 Debts = await _context.Debts.AsNoTracking().Include(d => d.Payments).OrderBy(d => d.Id).ToListAsync(),
                 Bills = await _context.Bills.AsNoTracking().Include(b => b.Payments).OrderBy(b => b.Id).ToListAsync(),
                 AssetsAndLiabilities = await _context.Holdings.AsNoTracking().Include(h => h.Valuations).OrderBy(h => h.Id).ToListAsync()

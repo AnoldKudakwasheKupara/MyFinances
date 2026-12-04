@@ -1,6 +1,10 @@
+@inject MyFinances.Services.DrawdownService Drawdowns
 @{
     var success = TempData["Flash"] as string;
     var error = TempData["FlashError"] as string;
+    // An expense that took its line past the limit: offer to say what covered the extra.
+    var coverFor = TempData["CoverFor"] as int?;
+    var offer = coverFor is { } tid ? await Drawdowns.OfferAsync(tid, null, MyFinances.Services.UserPreferences.Today) : null;
 }
 
 @if (!string.IsNullOrEmpty(success))
@@ -18,5 +22,14 @@
         <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>
         <span>@error</span>
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (offer is { Extra: > 0 })
+{
+    <div class="card mb-3" role="region" aria-label="What covered the extra">
+        <div class="card-body">
+            <partial name="_CoverOffer" model="(offer, Context.Request.Path + Context.Request.QueryString)" />
+        </div>
     </div>
 }

@@ -13,12 +13,14 @@ namespace MyFinances.Controllers.Api
         private readonly ApplicationDbContext _context;
         private readonly GoalService _goals;
         private readonly SavingsService _savings;
+        private readonly DrawdownService _drawdowns;
 
-        public GoalsApiController(ApplicationDbContext context, GoalService goals, SavingsService savings)
+        public GoalsApiController(ApplicationDbContext context, GoalService goals, SavingsService savings, DrawdownService drawdowns)
         {
             _context = context;
             _goals = goals;
             _savings = savings;
+            _drawdowns = drawdowns;
         }
 
         /// <summary>
@@ -173,6 +175,14 @@ namespace MyFinances.Controllers.Api
                 .Select(c => new GoalTargetChangeResponse(c.Id, c.ChangedOn, c.OldTarget, c.NewTarget, c.OldDate, c.NewDate))
                 .ToListAsync();
 
+            // Which withdrawals covered spending: their drawdown, for the link.
+            var drawdowns = (await _context.Drawdowns.AsNoTracking()
+                .Where(d => d.GoalId == id && d.GoalContributionId != null)
+                .Select(d => new { Id = d.GoalContributionId!.Value, DrawdownId = (int?)d.Id })
+                .ToListAsync())
+                .Select(d => (d.Id, d.DrawdownId))
+                .ToList();
+
             var contributions = await _context.GoalContributions.AsNoTracking()
                 .Include(c => c.Transactions).ThenInclude(t => t.Account)
                 .Include(c => c.Transactions).ThenInclude(t => t.ToAccount)
@@ -187,10 +197,12 @@ namespace MyFinances.Controllers.Api
                 {
                     var transfer = c.Transactions.FirstOrDefault();
                     return new GoalContributionResponse(
-                        c.Id, c.Date, c.Amount, c.Notes, transfer?.Id, transfer?.Account?.Name, transfer?.ToAccount?.Name);
+                        c.Id, c.Date, c.Amount, c.Notes, transfer?.Id, transfer?.Account?.Name, transfer?.ToAccount?.Name,
+                        c.IsOpening, drawdowns.FirstOrDefault(d => d.Id == c.Id).DrawdownId);
                 }).ToList(),
                 message,
-                changes);
+                changes,
+                await _drawdowns.ForGoalAsync(id));
         }
 
         private static GoalFormViewModel Form(GoalRequest r) => new()

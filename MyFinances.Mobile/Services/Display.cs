@@ -165,5 +165,7 @@ public static class Icons
 	public const string UserXmark = "";
 	public const string User = "";
 	public const string ExternalLink = "";
+	public const string Flag = "";
+	public const string Shield = "";
 	public const string Image = "";
 }

@@ -20,7 +20,8 @@ namespace MyFinances.Contracts
         bool EmailAvailable,
         bool ShowArchivedAccounts,
         int? DefaultAccountId,
-        IReadOnlyList<string> DateFormats);
+        IReadOnlyList<string> DateFormats,
+        DateOnly? LedgerStartDate = null);
 
     public class SettingsRequest
     {

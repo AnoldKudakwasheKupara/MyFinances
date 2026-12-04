@@ -28,6 +28,11 @@ namespace MyFinances.ViewModels
         [Display(Name = "Valued on")]
         public DateOnly ValuedOn { get; set; } = UserPreferences.Today;
 
+        /// <summary>For an investment: what was paid in, so the holding can show its gain or loss. Optional.</summary>
+        [Display(Name = "Amount put in")]
+        [Range(0, 9_999_999_999_999, ErrorMessage = "Enter an amount of zero or more.")]
+        public decimal? AmountPutIn { get; set; }
+
         [Display(Name = "Sold or settled")]
         public bool IsClosed { get; set; }
 

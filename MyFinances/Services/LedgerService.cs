@@ -234,6 +234,24 @@ namespace MyFinances.Services
 
             var receipt = transaction.ReceiptPath;
 
+            // What covered this entry goes with it: a goal gets back what was taken from it.
+            var covers = await _context.Drawdowns
+                .Include(d => d.GoalContribution)
+                .Include(d => d.RepaidContribution)
+                .Where(d => d.TransactionId == id)
+                .ToListAsync();
+
+            foreach (var cover in covers)
+            {
+                if (cover.RepaidContribution != null)
+                    _context.GoalContributions.Remove(cover.RepaidContribution);
+
+                if (cover.GoalContribution != null)
+                    _context.GoalContributions.Remove(cover.GoalContribution);
+
+                _context.Drawdowns.Remove(cover);
+            }
+
             _context.Transactions.Remove(transaction);
             await _context.SaveChangesAsync();
 

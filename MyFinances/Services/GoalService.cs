@@ -28,6 +28,18 @@ namespace MyFinances.Services
         }
     }
 
+    /// <summary>What an account holds and how much of it goals already have; Free is the rest (never below zero).</summary>
+    public record EarmarkRoom(string Account, Currency Currency, decimal Balance, decimal Earmarked)
+    {
+        public decimal Free => Math.Max(0, Balance - Earmarked);
+
+        /// <summary>Why setting aside this much is refused, in plain words.</summary>
+        public string Refusal(decimal amount, string? goal = null) =>
+            Free <= 0
+                ? $"Everything in {Account} ({Money.Format(Balance, Currency)}) is already set aside for goals. Move money into it first, or take some back from another goal."
+                : $"{Account} has {Money.Format(Free, Currency)} not set aside, so {(goal == null ? "that" : goal + "'s " + Money.Format(amount, Currency))} is more than it can hold. Move money into it first, or set aside less.";
+    }
+
     /// <summary>
     /// Savings goals and the money set aside for them. A contribution
     /// is never income. When it comes from another account into the
@@ -174,6 +186,15 @@ namespace MyFinances.Services
                 goal.ReviewedOn = today;
             }
 
+            // Moving a goal's money to another account: that account must hold it.
+            if (id != null && account != null && goal.AccountId != account.Id)
+            {
+                var saved = await SavedAsync(goal.Id);
+
+                if (saved > 0 && await EarmarkRoomAsync(account.Id, leaveOut: goal.Id) is { } room && saved > room.Free)
+                    return ServiceResult.Refused(room.Refusal(saved, goal.Name));
+            }
+
             if (id == null)
                 _context.SavingsGoals.Add(goal);
             else
@@ -248,6 +269,10 @@ namespace MyFinances.Services
             if (form.Withdraw && amount > saved)
                 return (null, $"Only {Money.Format(saved, goal.Currency)} has been put towards this goal.");
 
+            // Earmarking money already in the goal's account: the goals held there never come to more than its balance.
+            if (!form.Withdraw && form.OtherAccountId == null && goal.AccountId is { } held && await EarmarkRoomAsync(held) is { } room && amount > room.Free)
+                return (null, room.Refusal(amount));
+
             TransactionInput? move = null;
 
             if (form.OtherAccountId != null)
@@ -313,6 +338,64 @@ namespace MyFinances.Services
                 goal.Status = GoalStatus.Active;
 
             return (contribution, null);
+        }
+
+        // ---------- Earmarks ----------
+
+        /// <summary>
+        /// What an account can still have set aside for goals: its balance
+        /// less what the goals held in it already have (all of them, but the
+        /// one left out with <paramref name="leaveOut"/>). Null when the
+        /// account is not found.
+        /// </summary>
+        public async Task<EarmarkRoom?> EarmarkRoomAsync(int accountId, int? leaveOut = null)
+        {
+            var account = await _context.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == accountId);
+
+            if (account == null)
+                return null;
+
+            var balance = await new BalanceService(_context).BalanceAsync(accountId) ?? 0;
+            var earmarked = await _context.GoalContributions
+                .Where(c => c.Goal!.AccountId == accountId && c.Goal.Status != GoalStatus.Cancelled && c.GoalId != leaveOut)
+                .SumAsync(c => (decimal?)c.Amount) ?? 0;
+
+            return new EarmarkRoom(account.Name, account.Currency, balance, earmarked);
+        }
+
+        /// <summary>
+        /// Each account's money set aside for goals and what is not set
+        /// aside: every savings account, and any other account a goal keeps
+        /// its money in. Archived accounts only while a goal is held there.
+        /// </summary>
+        public static async Task<List<AccountEarmarks>> EarmarksAsync(ApplicationDbContext context, BalanceService balances)
+        {
+            var goals = await context.SavingsGoals.AsNoTracking()
+                .Where(g => g.AccountId != null && g.Status != GoalStatus.Cancelled)
+                .Select(g => new { g.Id, g.Name, AccountId = g.AccountId!.Value, g.Order, Saved = g.Contributions.Sum(c => (decimal?)c.Amount) ?? 0 })
+                .ToListAsync();
+            var held = goals.Select(g => g.AccountId).ToHashSet();
+
+            return (await balances.BalancesAsync(includeArchived: true))
+                .Where(b => held.Contains(b.Account.Id) || (b.Account.Type == AccountType.Savings && !b.Account.IsArchived))
+                .Select(b =>
+                {
+                    var mine = goals.Where(g => g.AccountId == b.Account.Id && g.Saved != 0).OrderBy(g => g.Order).ThenBy(g => g.Id).ToList();
+                    var earmarked = mine.Sum(g => g.Saved);
+                    var free = Math.Max(0, b.Balance - earmarked);
+                    var over = Math.Max(0, earmarked - b.Balance);
+                    string M(decimal v) => Money.Format(v, b.Currency);
+
+                    var text = mine.Count == 0
+                        ? $"{M(b.Balance)} not set aside for any goal."
+                        : over > 0
+                            ? $"The goals held here come to {M(over)} more than the balance of {M(b.Balance)}. Take some back from a goal, or record the money coming back in."
+                            : $"{M(earmarked)} set aside for goals; {M(free)} not set aside.";
+
+                    return new AccountEarmarks(b.Account.Id, b.Account.Name, b.Account.Type, b.Currency, b.Balance, earmarked, free, over,
+                        mine.Select(g => new Earmark(g.Id, g.Name, g.Saved)).ToList(), text);
+                })
+                .ToList();
         }
 
         // ---------- Order, pause and review ----------

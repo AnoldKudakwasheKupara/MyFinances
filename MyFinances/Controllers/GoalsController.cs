@@ -13,11 +13,13 @@ namespace MyFinances.Controllers
         private readonly GoalService _goals;
         private readonly UserPreferences _preferences;
         private readonly SavingsService _savings;
+        private readonly DrawdownService _drawdowns;
         private readonly BillService _bills;
         private readonly PlanService _plans;
 
-        public GoalsController(ApplicationDbContext context, GoalService goals, UserPreferences preferences, SavingsService savings, BillService bills, PlanService plans)
+        public GoalsController(ApplicationDbContext context, GoalService goals, UserPreferences preferences, SavingsService savings, BillService bills, PlanService plans, DrawdownService drawdowns)
         {
+            _drawdowns = drawdowns;
             _context = context;
             _goals = goals;
             _preferences = preferences;
@@ -328,6 +330,8 @@ namespace MyFinances.Controllers
                 Timeline = goal?.Timeline,
                 MonthlySetAside = goal?.MonthlySetAside,
                 NeedsReview = goal?.NeedsReview ?? false,
+                MonthsOfCover = goal?.MonthsOfCover,
+                Drawdowns = await _drawdowns.ForGoalAsync(progress.Goal.Id),
                 PaydayBill = bill,
                 TargetChanges = await _context.GoalTargetChanges.AsNoTracking()
                     .Where(c => c.GoalId == progress.Goal.Id)

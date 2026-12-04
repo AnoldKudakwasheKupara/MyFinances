@@ -51,7 +51,8 @@ namespace MyFinances.Contracts
         string? Notes,
         bool IsClosed,
         decimal? LatestValue,
-        DateOnly? ValuedOn);
+        DateOnly? ValuedOn,
+        decimal? AmountPutIn = null);
 
     public record ValuationResponse(int Id, DateOnly Date, decimal Value, string? Notes);
 
@@ -91,6 +92,9 @@ namespace MyFinances.Contracts
         public bool IsClosed { get; set; }
 
         public string? Notes { get; set; }
+
+        /// <summary>For an investment, the amount put in, if known. Empty keeps what it has (older apps send none); 0 takes it away.</summary>
+        public decimal? AmountPutIn { get; set; }
     }
 
     public class ValuationRequest

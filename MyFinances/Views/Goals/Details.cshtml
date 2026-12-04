@@ -8,6 +8,7 @@
     ViewData["Title"] = g.Name;
     ViewData["Crumbs"] = new List<(string, string)> { ("Savings", Url.Action("Index")!) };
     await Preferences.GetAsync();
+    var here = Url.Action("Details", new { id = g.Id })!;
 }
 
 <div class="page-head">
@@ -98,6 +99,14 @@
             <div class="stat-note">to reach it on time</div>
         </div>
     }
+    @if (g.Kind == GoalKind.Emergency && Model.MonthsOfCover is { } months)
+    {
+        <div class="stat-card">
+            <div class="stat-top"><span class="stat-label">Months of cover</span><span class="stat-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span></div>
+            <div class="stat-value num">@months.ToString("0.#")</div>
+            <div class="stat-note">an estimate, of your essential spending</div>
+        </div>
+    }
 </div>
 
 @if (Model.Timeline is { } tl && g.Kind != GoalKind.SinkingFund && g.Status == GoalStatus.Active && p.Remaining > 0)
@@ -123,18 +132,22 @@
                         <li class="list-row">
                             <span class="cat-icon @(c.Amount >= 0 ? "tone-green" : "tone-rose")"><i class="bi bi-@(c.Amount >= 0 ? "plus-lg" : "dash-lg")" aria-hidden="true"></i></span>
                             <div class="list-row-main">
-                                <span class="list-row-title">@(c.Amount >= 0 ? "Contribution" : "Withdrawal")</span>
+                                <span class="list-row-title">@(c.IsOpening ? "Already saved" : c.Amount >= 0 ? "Contribution" : "Withdrawal")</span>
                                 <span class="list-row-sub">
                                     @Preferences.Date(c.Date)
                                     @if (transfer != null)
                                     {
                                         <span>· transfer @transfer.Account?.Name → @transfer.ToAccount?.Name</span>
                                     }
+                                    else if (c.IsOpening)
+                                    {
+                                        <span>· from your starting position</span>
+                                    }
                                     else
                                     {
                                         <span>· earmarked, no money moved</span>
                                     }
-                                    @if (c.Notes != null)
+                                    @if (c.Notes != null && !(c.IsOpening && c.Notes == "Already saved"))
                                     {
                                         <span>· @c.Notes</span>
                                     }
@@ -153,6 +166,17 @@
                 </ul>
             }
         </div>
+
+        @if (Model.Drawdowns.Any())
+        {
+            <div class="card mt-3">
+                <div class="card-header">
+                    <span class="panel-title">Used to cover spending</span>
+                    <span class="panel-note">@Money.Format(Model.Drawdowns.Where(d => d.RepaidOn == null).Sum(d => d.Amount), g.Currency) not put back</span>
+                </div>
+                <partial name="_Drawdowns" model="((IReadOnlyList<DrawdownResponse>)Model.Drawdowns, here, true)" />
+            </div>
+        }
     </div>
 
     <div class="col-xl-5">

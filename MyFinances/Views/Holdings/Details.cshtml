@@ -51,6 +51,15 @@
             <div class="stat-note">@(first.Value == 0 ? "" : (change / first.Value * 100).ToString("+0.0;-0.0") + "%")</div>
         </div>
     }
+    @if (h.AmountPutIn is { } putIn && latest != null)
+    {
+        var gain = latest.Value - putIn;
+        <div class="stat-card">
+            <div class="stat-top"><span class="stat-label">Amount put in</span><span class="stat-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span></div>
+            <div class="stat-value num">@Money.Format(putIn, h.Currency)</div>
+            <div class="stat-note"><span class="num @(gain < 0 ? "text-danger" : "")">@Money.Signed(gain, h.Currency)</span> @(gain < 0 ? "lost" : "gained") at the latest value@(putIn == 0 ? "" : $" ({(gain / putIn * 100).ToString("+0.0;-0.0")}%)")</div>
+        </div>
+    }
 </div>
 
 <div class="row g-3">

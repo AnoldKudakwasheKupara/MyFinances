@@ -33,7 +33,9 @@ namespace MyFinances.Contracts
         DateOnly? ReviewedOn = null,
         bool NeedsReview = false,
         GoalTimeline? Timeline = null,
-        int? PaydayBillId = null);
+        int? PaydayBillId = null,
+        decimal? MonthsOfCover = null,
+        decimal Drawn = 0);
 
     /// <summary>
     /// When a goal is reached, two ways, both estimates: at the planned
@@ -71,7 +73,9 @@ namespace MyFinances.Contracts
         string? Notes,
         int? TransactionId,
         string? FromAccountName,
-        string? ToAccountName)
+        string? ToAccountName,
+        bool IsOpening = false,
+        int? DrawdownId = null)
     {
         public bool MovedMoney => TransactionId != null;
     }
@@ -81,7 +85,8 @@ namespace MyFinances.Contracts
         GoalResponse Goal,
         IReadOnlyList<GoalContributionResponse> Contributions,
         string? Message = null,
-        IReadOnlyList<GoalTargetChangeResponse>? TargetChanges = null);
+        IReadOnlyList<GoalTargetChangeResponse>? TargetChanges = null,
+        IReadOnlyList<DrawdownResponse>? Drawdowns = null);
 
     /// <summary>A suggestion the website offers for a new goal: its icon and an example name.</summary>
     public record GoalIdea(string Icon, string Example);

@@ -106,7 +106,8 @@ namespace MyFinances.Tests
         {
             var client = await SignedInAsync();
             var bank = await AccountAsync(client, "Bank", 1000);
-            var savings = await AccountAsync(client, "Savings", 0);
+            // The savings account already holds 100 that no goal has.
+            var savings = await AccountAsync(client, "Savings", 100);
             var goal = await GoalAsync(client, "Car", 300, savings);
 
             // Moved from the bank into the goal's own account: a transfer.
@@ -118,7 +119,12 @@ namespace MyFinances.Tests
             Assert.Equal("Bank", entry.FromAccountName);
             Assert.Equal("Savings", entry.ToAccountName);
             Assert.Equal(800m, await BalanceAsync(client, bank));
-            Assert.Equal(200m, await BalanceAsync(client, savings));
+            Assert.Equal(300m, await BalanceAsync(client, savings));
+
+            // Earmarking more than the account holds outside its goals is refused.
+            var tooMuch = await ContributeAsync(client, goal, new ContributionRequest { Amount = 150 });
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, tooMuch.StatusCode);
+            Assert.Contains("$100.00 not set aside", await tooMuch.Content.ReadAsStringAsync());
 
             // Earmarked only: no money moves, and the goal is reached.
             var earmarked = await ContributeAsync(client, goal, new ContributionRequest { Amount = 100, Notes = "Bonus" });
@@ -146,7 +152,7 @@ namespace MyFinances.Tests
             detail = (await removed.Content.ReadFromJsonAsync<GoalDetailResponse>(Json))!;
             Assert.Equal(50m, detail.Goal.Saved);
             Assert.Equal(1000m, await BalanceAsync(client, bank));
-            Assert.Equal(0m, await BalanceAsync(client, savings));
+            Assert.Equal(100m, await BalanceAsync(client, savings));
 
             Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/v1/goals/{goal}/contributions/{entry.Id}")).StatusCode);
             Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/v1/goals/{goal}")).StatusCode);

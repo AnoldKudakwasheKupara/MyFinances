@@ -222,7 +222,7 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 		string M(decimal v) => PlanParts.Format(v, c);
 
 		// The verdict, with its reasons in words.
-		var verdict = new VerticalStackLayout { Spacing = 6, Children = { MonthPlanParts.Status(Plans.Text(m.Verdict), m.Verdict) } };
+		var verdict = new VerticalStackLayout { Spacing = 6, Children = { MonthPlanParts.Status(m.VerdictText ?? Plans.Text(m.Verdict), m.Verdict) } };
 
 		foreach (var reason in m.Reasons)
 			verdict.Children.Add(new Label { Text = reason, Style = Parts.Style("Secondary") });
@@ -294,6 +294,10 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 		var lines = new VerticalStackLayout();
 		HoldingsParts.AddRows(lines, rows);
 		_body.Children.Add(HoldingsParts.Panel(Icons.ListCheck, "Lines", $"{M(m.Spent)} spent", lines));
+
+		// What covered spending beyond a line this cycle, with put back and undo.
+		if (CoverParts.Panel(this, m.Covers, _changes, _notice, LoadAsync) is { } covers)
+			_body.Children.Add(covers);
 
 		// Moving money between lines, this cycle only.
 		if (m.IsCurrent || m.Moves is { Count: > 0 })
@@ -408,6 +412,9 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 
 		if (l.Cost is { } cost)
 			stack.Children.Add(PlanParts.Muted(cost.Text));
+
+		if (l.CoverNote != null)
+			stack.Children.Add(PlanParts.Muted(l.CoverNote));
 
 		foreach (var sub in l.SubLines ?? [])
 		{

@@ -341,6 +341,77 @@ namespace MyFinances.Entities
         CaseByCase
     }
 
+    /// <summary>
+    /// Where money coming in comes from. It sets the words the plan uses
+    /// and how sure the money is by default; the figures follow "how sure"
+    /// and how often, never the kind on its own.
+    /// </summary>
+    public enum IncomeKind
+    {
+        Job,
+
+        [Display(Name = "Own business")]
+        Business,
+
+        [Display(Name = "Side work or gigs")]
+        Casual,
+
+        [Display(Name = "Pocket money or allowance")]
+        Allowance,
+
+        [Display(Name = "Help from family or friends")]
+        Support,
+
+        [Display(Name = "Grant, bursary, pension or benefit")]
+        Benefit,
+
+        [Display(Name = "Rent, interest or investments")]
+        Investment,
+
+        Other
+    }
+
+    /// <summary>
+    /// How often money comes in. The plan is monthly: weekly counts as
+    /// 52 ÷ 12 weeks a month and every two weeks as 26 ÷ 12. Money that
+    /// comes whenever (Irregular) has no expected amount and is never
+    /// counted on; it shows as extra when it arrives.
+    /// </summary>
+    public enum IncomeFrequency
+    {
+        Weekly,
+
+        [Display(Name = "Every two weeks")]
+        Fortnightly,
+
+        Monthly,
+
+        [Display(Name = "Every three months")]
+        Quarterly,
+
+        Yearly,
+
+        [Display(Name = "Whenever it comes")]
+        Irregular
+    }
+
+    /// <summary>
+    /// What covered spending beyond a line's limit: another line with room
+    /// (a move), a savings goal such as the emergency fund (a withdrawal
+    /// from it), or the next cycle's plan (borrowed from that cycle's line).
+    /// </summary>
+    public enum DrawdownSource
+    {
+        [Display(Name = "Another line")]
+        Line,
+
+        [Display(Name = "A savings goal")]
+        Goal,
+
+        [Display(Name = "Next cycle's plan")]
+        NextCycle
+    }
+
     /// <summary>When a change to the plan starts. Cycles already gone never change.</summary>
     public enum PlanStart
     {

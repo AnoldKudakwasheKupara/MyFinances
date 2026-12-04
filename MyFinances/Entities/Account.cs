@@ -132,6 +132,13 @@ namespace MyFinances.Entities
         /// <summary>Picked first on a new transaction.</summary>
         public int? DefaultAccountId { get; set; }
 
+        /// <summary>
+        /// When the records begin. The saving rate, totals and goal pace
+        /// count from here, so months never recorded do not pull them down.
+        /// Empty: from the first record.
+        /// </summary>
+        public DateOnly? LedgerStartDate { get; set; }
+
         public DateTime UpdatedAt { get; set; }
     }
 }

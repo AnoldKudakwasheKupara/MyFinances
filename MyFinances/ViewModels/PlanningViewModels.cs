@@ -169,6 +169,12 @@ namespace MyFinances.ViewModels
 
         public bool NeedsReview { get; init; }
 
+        /// <summary>For the emergency fund: what it holds in months of essentials, an estimate.</summary>
+        public decimal? MonthsOfCover { get; init; }
+
+        /// <summary>What has been taken from this goal to cover spending past a plan line.</summary>
+        public List<Contracts.DrawdownResponse> Drawdowns { get; init; } = new();
+
         public PaydayFormViewModel Payday { get; init; } = new();
 
         /// <summary>Accounts a payday transfer can come from: active, in the goal's currency, not its own.</summary>

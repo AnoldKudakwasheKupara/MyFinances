@@ -13,14 +13,16 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 	private readonly DataStore _data;
 	private readonly Session _session;
 	private readonly SyncService _sync;
+	private readonly Changes _changes;
 
 	private readonly Notice _notice = new();
 	private readonly VerticalStackLayout _body = new() { Spacing = 16 };
 
 	private int _id;
 
-	public TransactionPage(ApiClient api, DataStore data, Session session, SyncService sync)
+	public TransactionPage(ApiClient api, DataStore data, Session session, SyncService sync, Changes changes)
 	{
+		_changes = changes;
 		_api = api;
 		_data = data;
 		_session = session;
@@ -45,7 +47,11 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 	protected override async void OnAppearing()
 	{
 		base.OnAppearing();
+		await LoadAsync();
+	}
 
+	private async Task LoadAsync()
+	{
 		TransactionResponse? t = null;
 
 		try
@@ -151,6 +157,9 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 
 		_body.Children.Add(new Border { Style = Parts.Style("Card"), Content = details });
 
+		if (t.Type == TransactionType.Expense && await CoverAsync(t) is { } cover)
+			_body.Children.Add(cover);
+
 		if (t.HasReceipt)
 			_body.Children.Add(await ReceiptAsync(t));
 
@@ -179,6 +188,56 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 			ColumnSpacing = 10,
 			Children = { delete, edit.Column(1) }
 		});
+	}
+
+	/// <summary>
+	/// When the entry took its line past its limit: "Cover the extra from:"
+	/// and what already covers it, with put back and undo. Needs a connection.
+	/// </summary>
+	private async Task<View?> CoverAsync(TransactionResponse t)
+	{
+		CoverOffer? offer;
+
+		try
+		{
+			offer = await _api.GetAsync<CoverOffer>($"plans/cover?transactionId={t.Id}");
+		}
+		catch (Exception)
+		{
+			return null;
+		}
+
+		if (offer == null || (offer.Extra <= 0 && offer.Existing.Count == 0))
+			return null;
+
+		var stack = new VerticalStackLayout { Spacing = 12 };
+
+		if (offer.Extra > 0)
+		{
+			stack.Children.Add(new Border
+			{
+				Style = Parts.Style("Card"),
+				Content = new VerticalStackLayout
+				{
+					Spacing = 8,
+					Children =
+					{
+						new Label { Text = $"{offer.Line} is past its limit", Style = Parts.Style("RowTitle") },
+						new Label { Text = $"{offer.Text.TrimEnd(':')} another line, a savings goal or next month's plan, or leave it over. Nothing is blocked either way.", Style = Parts.Style("Secondary") },
+						Parts.SmallButton("Choose", async () =>
+						{
+							if (await CoverParts.ChooseAsync(this, offer, _changes, _notice))
+								await LoadAsync();
+						}).Let(b => b.HorizontalOptions = LayoutOptions.Start)
+					}
+				}
+			});
+		}
+
+		if (CoverParts.Panel(this, offer.Existing, _changes, _notice, LoadAsync, "What covered this", showEntry: false) is { } panel)
+			stack.Children.Add(panel);
+
+		return stack;
 	}
 
 	/// <summary>A photo shows here; a PDF opens in the phone's own viewer.</summary>

@@ -63,8 +63,12 @@ namespace MyFinances.ViewModels
                     Source = i.Source,
                     ExpectedAmount = i.ExpectedAmount ?? 0,
                     Currency = i.Currency,
-                    Frequency = i.Frequency,
-                    IsGuaranteed = i.IsGuaranteed
+                    Frequency = IncomeKinds.Legacy(i.HowOften),
+                    HowOften = i.HowOften,
+                    Kind = i.Kind,
+                    // The website always sends the kind, so an empty lowest amount means none.
+                    LowestUsualAmount = i.LowestUsualAmount ?? 0,
+                    IsGuaranteed = i.IsGuaranteed && i.HowOften != IncomeFrequency.Irregular
                 })
                 .ToList(),
             Lines = Lines
@@ -102,7 +106,9 @@ namespace MyFinances.ViewModels
                 Source = i.Source,
                 ExpectedAmount = i.ExpectedAmount,
                 Currency = i.Currency,
-                Frequency = i.Frequency,
+                HowOften = i.HowOften,
+                Kind = i.Kind,
+                LowestUsualAmount = i.LowestUsualAmount,
                 IsGuaranteed = i.IsGuaranteed
             }).ToList(),
             Lines = plan.Lines.Select(l => new PlanLineForm
@@ -134,7 +140,12 @@ namespace MyFinances.ViewModels
 
         public Currency Currency { get; set; }
 
-        public Frequency Frequency { get; set; } = Frequency.Monthly;
+        public IncomeFrequency HowOften { get; set; } = IncomeFrequency.Monthly;
+
+        public IncomeKind Kind { get; set; } = IncomeKind.Job;
+
+        /// <summary>A business owner's lean month: counted instead of the usual amount when it can be counted on.</summary>
+        public decimal? LowestUsualAmount { get; set; }
 
         public bool IsGuaranteed { get; set; } = true;
     }

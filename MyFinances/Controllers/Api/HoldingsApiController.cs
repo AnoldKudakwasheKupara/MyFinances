@@ -91,6 +91,7 @@ namespace MyFinances.Controllers.Api
             var holding = new Holding();
             Copy(form, holding);
             holding.IsClosed = false;
+            holding.AmountPutIn = request.AmountPutIn is > 0 ? Money.Round(request.AmountPutIn.Value) : null;
             holding.Valuations.Add(new HoldingValuation { Date = form.ValuedOn, Value = Money.Round(form.Value!.Value), Notes = "First valuation" });
 
             _context.Holdings.Add(holding);
@@ -116,6 +117,11 @@ namespace MyFinances.Controllers.Api
                 return NotFound();
 
             Copy(form, holding);
+
+            // Empty keeps the amount put in (older apps send none); 0 takes it away.
+            if (request.AmountPutIn != null)
+                holding.AmountPutIn = request.AmountPutIn > 0 ? Money.Round(request.AmountPutIn.Value) : null;
+
             await _context.SaveChangesAsync();
 
             return Ok((await Get(id)).Value);
@@ -240,7 +246,7 @@ namespace MyFinances.Controllers.Api
 
             return new HoldingResponse(
                 h.Id, h.Kind, h.Name, h.Category, h.Currency, h.AcquiredOn, h.Notes, h.IsClosed,
-                latest?.Value, latest?.Date);
+                latest?.Value, latest?.Date, h.AmountPutIn);
         }
 
         private static HoldingDetailResponse Detail(Holding h)

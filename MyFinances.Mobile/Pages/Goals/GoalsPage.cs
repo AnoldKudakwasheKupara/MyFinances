@@ -149,6 +149,11 @@ public sealed class GoalsPage : ContentPage
 			_list.Children.Add(ExtraCard(s, extra));
 
 		_list.Children.Add(SavedSoFarCard(s.SavedSoFar));
+
+		if (s.Earmarks is { Count: > 0 } earmarks)
+			_list.Children.Add(EarmarksCard(earmarks));
+
+		_list.Children.Add(StartCard(s.LedgerStart, format));
 		_list.Children.Add(EmergencyCard(s.Emergency));
 		_list.Children.Add(TemplatesCard());
 
@@ -416,6 +421,89 @@ public sealed class GoalsPage : ContentPage
 				}
 			});
 		}
+
+		return new Border { Style = Parts.Style("Card"), Content = stack };
+	}
+
+	/// <summary>Each account's money set aside per goal, what is not set aside, and any overrun.</summary>
+	private static Border EarmarksCard(IReadOnlyList<AccountEarmarks> earmarks)
+	{
+		var stack = new VerticalStackLayout
+		{
+			Spacing = 10,
+			Children =
+			{
+				new Label { Text = "Set aside in your accounts", Style = Parts.Style("PanelTitle") },
+				PlanParts.Muted("Money held for a goal stays in its account. Here is what each account holds for goals, and what is free.")
+			}
+		};
+
+		foreach (var a in earmarks)
+		{
+			string M(decimal v) => Amounts.Format(v, a.Currency);
+
+			var rows = new VerticalStackLayout { Spacing = 4 };
+			rows.Children.Add(new Grid
+			{
+				ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+				ColumnSpacing = 10,
+				Children =
+				{
+					new Label { Text = a.Account, Style = Parts.Style("RowTitle") },
+					new Label { Text = M(a.Balance), Style = Parts.Style("Amount") }.Column(1)
+				}
+			});
+
+			foreach (var g in a.Goals)
+				rows.Children.Add(Line($"For {g.Goal}", M(g.Amount), null));
+
+			rows.Children.Add(Line("Not set aside", M(a.NotSetAside), null));
+
+			if (a.OverBy > 0)
+				rows.Children.Add(Line("Goals go past the balance by", M(a.OverBy), Palette.Warning));
+
+			rows.Children.Add(PlanParts.Muted(a.Text));
+			stack.Children.Add(rows);
+		}
+
+		return new Border { Style = Parts.Style("Card"), Content = stack };
+
+		static Grid Line(string label, string amount, Color? colour)
+		{
+			var name = new Label { Text = label, Style = Parts.Style("Secondary") };
+			var value = new Label { Text = amount, Style = Parts.Style("Secondary"), HorizontalTextAlignment = TextAlignment.End };
+
+			if (colour != null)
+			{
+				name.TextColor = colour;
+				value.TextColor = colour;
+			}
+
+			return new Grid
+			{
+				ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+				ColumnSpacing = 10,
+				Children = { name, value.Column(1) }
+			};
+		}
+	}
+
+	/// <summary>The ledger start date, if set, and the way to the starting position.</summary>
+	private static Border StartCard(DateOnly? ledgerStart, string? format)
+	{
+		var stack = new VerticalStackLayout
+		{
+			Spacing = 8,
+			Children =
+			{
+				new Label { Text = "Starting position", Style = Parts.Style("PanelTitle") },
+				PlanParts.Muted(ledgerStart is { } start
+					? $"Your records count from {Display.Date(start, format)}. {StartingPosition.LedgerStartHelp}"
+					: "Where your money stood when you began: balances, what goals already had, investments and who owes whom."),
+				Parts.SmallButton(ledgerStart == null ? "Set your starting position" : "Change your starting position",
+					() => Shell.Current.GoToAsync(AppShell.Routes.Start))
+			}
+		};
 
 		return new Border { Style = Parts.Style("Card"), Content = stack };
 	}

@@ -20,7 +20,9 @@ namespace MyFinances.Services
         List<GoalState> States,
         Dictionary<int, GoalTimeline> Timelines,
         List<PlanMonthResponse> Cycles,
-        PlanMonthResponse Month);
+        PlanMonthResponse Month,
+        decimal Essentials = 0,
+        IReadOnlyDictionary<int, decimal>? Drawn = null);
 
     /// <summary>
     /// The Save view: saving rate and what was saved (this cycle, this
@@ -37,7 +39,15 @@ namespace MyFinances.Services
     /// investments (investment accounts and investment holdings), then
     /// the goals' money that is not already inside one of those accounts.
     /// Goals never take a savings account's balance on their own: they
-    /// grow only from recorded contributions and transfers.
+    /// grow only from recorded contributions and transfers. A goal held in
+    /// an account is an earmark on its balance: the goals held in one
+    /// account never come to more than it holds, and the rest shows as
+    /// "not set aside".
+    ///
+    /// The ledger start date: the saving rate, the totals and the goal
+    /// pace count from it. Cycles that ended before it are left out of the
+    /// trend and this year's totals; the pace uses only whole cycles that
+    /// started on or after it.
     /// </remarks>
     public class SavingsService
     {
@@ -69,9 +79,11 @@ namespace MyFinances.Services
             var currency = month.Currency;
             var rates = await _currency.LoadAsync();
             var states = await GoalService.StatesAsync(_context, currency, rates, today);
+            var start = (await _context.UserSettings.AsNoTracking().FirstOrDefaultAsync())?.LedgerStartDate;
 
             var whole = cycles
                 .Where(c => c.CycleEnd < today && c.Currency == currency && !Empty(c))
+                .Where(c => start == null || c.CycleStart >= start)
                 .Select(c => c.Saving.SoFar)
                 .ToList();
             var pace = GoalMath.Pace(whole);
@@ -80,8 +92,14 @@ namespace MyFinances.Services
             var planned = month.HasPlan ? month.Saving.Planned : null;
 
             var timelines = GoalMath.Timelines(states, planned, pace, paceCycles, setAside, currency, today);
+            var (essentials, _) = await _plans.EssentialsAsync(today);
+            var drawn = await _context.Drawdowns.AsNoTracking()
+                .Where(d => d.GoalId != null && d.RepaidOn == null)
+                .GroupBy(d => d.GoalId!.Value)
+                .Select(g => new { g.Key, Total = g.Sum(d => d.Amount) })
+                .ToDictionaryAsync(x => x.Key, x => x.Total);
 
-            return new SavingsOutlook(currency, planned, pace, paceCycles, setAside, states, timelines, cycles, month);
+            return new SavingsOutlook(currency, planned, pace, paceCycles, setAside, states, timelines, cycles, month, essentials, drawn);
         }
 
         /// <summary>A goal as the API sends it, with its timeline and, for a sinking fund, its set-aside.</summary>
@@ -103,7 +121,9 @@ namespace MyFinances.Services
                 g.ReviewedOn,
                 GoalService.NeedsReview(g, today) && p.Remaining > 0,
                 state != null && outlook!.Timelines.TryGetValue(state.Id, out var t) ? t : null,
-                paydayBillId);
+                paydayBillId,
+                g.Kind == GoalKind.Emergency && outlook != null && (g.Currency == outlook.Currency) ? GoalMath.MonthsOfCover(p.Saved, outlook.Essentials) : null,
+                outlook?.Drawn?.GetValueOrDefault(g.Id) ?? 0);
         }
 
         /// <summary>Every goal in order, mapped with its timeline.</summary>
@@ -119,7 +139,8 @@ namespace MyFinances.Services
         {
             var outlook = await OutlookAsync(today);
             var currency = outlook.Currency;
-            var cycles = outlook.Cycles.Where(c => c.Currency == currency).ToList();
+            var start = (await _context.UserSettings.AsNoTracking().FirstOrDefaultAsync())?.LedgerStartDate;
+            var cycles = outlook.Cycles.Where(c => c.Currency == currency && (start == null || c.CycleEnd >= start)).ToList();
             var running = cycles.LastOrDefault(c => c.IsCurrent) ?? outlook.Month;
 
             var trend = cycles
@@ -176,7 +197,9 @@ namespace MyFinances.Services
                 transfers,
                 extra,
                 review,
-                missing);
+                missing,
+                await GoalService.EarmarksAsync(_context, _balances),
+                start);
         }
 
         /// <summary>

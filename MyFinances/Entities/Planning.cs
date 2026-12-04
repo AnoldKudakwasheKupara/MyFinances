@@ -107,6 +107,12 @@ namespace MyFinances.Entities
 
         public List<Transaction> Transactions { get; set; } = new();
 
+        /// <summary>
+        /// Money already set aside before the records began ("already
+        /// saved"), given on the starting position. At most one per goal.
+        /// </summary>
+        public bool IsOpening { get; set; }
+
         /// <summary>The payday transfer (a bill) this contribution confirmed, if any.</summary>
         public int? BillPaymentId { get; set; }
 
@@ -359,6 +365,9 @@ namespace MyFinances.Entities
 
         public string? Notes { get; set; }
 
+        /// <summary>For an investment: the amount put in, if known (a simple cost basis).</summary>
+        public decimal? AmountPutIn { get; set; }
+
         /// <summary>Sold or settled: kept for history, left out of net worth.</summary>
         public bool IsClosed { get; set; }
 
@@ -384,6 +393,75 @@ namespace MyFinances.Entities
         public decimal Value { get; set; }
 
         public string? Notes { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+    }
+}
+
+namespace MyFinances.Entities
+{
+    /// <summary>
+    /// What covered an entry that took a line past its ceiling (or past
+    /// its plan, with no ceiling): another line (the move it made), a
+    /// savings goal (the withdrawal it recorded, so the goal's balance stays
+    /// true) or the next cycle's plan (borrowed from that cycle's same
+    /// line). Lines are named by their key, so the link holds when the plan
+    /// is saved again. A drawdown never blocks an entry; it only makes the
+    /// cover visible.
+    /// </summary>
+    public class Drawdown : IUserOwned
+    {
+        public int Id { get; set; }
+
+        public int UserId { get; set; }
+
+        /// <summary>The entry that went past the line's limit.</summary>
+        public int TransactionId { get; set; }
+
+        public Transaction? Transaction { get; set; }
+
+        public DrawdownSource Source { get; set; }
+
+        /// <summary>The first day of the entry's cycle.</summary>
+        public DateOnly CycleStart { get; set; }
+
+        /// <summary>The line it covers, by <see cref="Services.PlanMath.Key"/>, and its name then.</summary>
+        public string LineKey { get; set; } = string.Empty;
+
+        public string LineName { get; set; } = string.Empty;
+
+        /// <summary>In the plan currency of the entry's cycle.</summary>
+        public decimal Amount { get; set; }
+
+        public Currency Currency { get; set; }
+
+        /// <summary>For a goal: the goal and the withdrawal from it.</summary>
+        public int? GoalId { get; set; }
+
+        public SavingsGoal? Goal { get; set; }
+
+        public int? GoalContributionId { get; set; }
+
+        public GoalContribution? GoalContribution { get; set; }
+
+        /// <summary>For another line: the move it made, and that line's name.</summary>
+        public int? AdjustmentId { get; set; }
+
+        public PlanAdjustment? Adjustment { get; set; }
+
+        public string? FromLine { get; set; }
+
+        /// <summary>For the next cycle's plan: the first day of the cycle it is borrowed from.</summary>
+        public DateOnly? NextCycleStart { get; set; }
+
+        public string? Reason { get; set; }
+
+        /// <summary>Put back into the goal ("Put 50 back"): when, and the contribution that did it.</summary>
+        public DateOnly? RepaidOn { get; set; }
+
+        public int? RepaidContributionId { get; set; }
+
+        public GoalContribution? RepaidContribution { get; set; }
 
         public DateTime CreatedAt { get; set; }
     }

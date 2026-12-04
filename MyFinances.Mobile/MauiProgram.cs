@@ -90,6 +90,7 @@ public static class MauiProgram
 		builder.Services.AddTransient<OnboardingPage>();
 		builder.Services.AddTransient<RemindersPage>();
 		builder.Services.AddTransient<CloseAccountPage>();
+		builder.Services.AddTransient<StartingPositionPage>();
 		builder.Services.AddTransient<AppShell>();
 
 #if DEBUG

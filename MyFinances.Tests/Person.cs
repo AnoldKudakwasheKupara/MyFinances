@@ -50,6 +50,10 @@ namespace MyFinances.Tests
 
         public SavingsService Savings { get; private init; } = default!;
 
+        public DrawdownService Drawdowns { get; private init; } = default!;
+
+        public StartService Start { get; private init; } = default!;
+
         public static async Task<Person> SignUpAsync(TestDatabase database, Entities.Currency reporting = Entities.Currency.USD)
         {
             int id;
@@ -88,6 +92,7 @@ namespace MyFinances.Tests
             var arrangements = new ArrangementService(db, currency, preferences);
             var goals = new GoalService(db, ledger);
             var plans = new PlanService(db, currency, preferences, counterparties, arrangements);
+            var debts = new DebtService(db, ledger, counterparties);
 
             return new Person
             {
@@ -100,7 +105,7 @@ namespace MyFinances.Tests
                 Ledger = ledger,
                 Budgets = budgets,
                 Goals = goals,
-                Debts = new DebtService(db, ledger, counterparties),
+                Debts = debts,
                 Counterparties = counterparties,
                 Household = household,
                 Bills = new BillService(db, ledger, goals),
@@ -108,7 +113,9 @@ namespace MyFinances.Tests
                 Analytics = new Analytics(db, preferences),
                 Plans = plans,
                 Arrangements = arrangements,
-                Savings = new SavingsService(db, plans, goals, balances, currency)
+                Savings = new SavingsService(db, plans, goals, balances, currency),
+                Drawdowns = new DrawdownService(db, plans, goals, currency),
+                Start = new StartService(db, balances, goals, debts, preferences)
             };
         }
 

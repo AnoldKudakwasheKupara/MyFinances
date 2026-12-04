@@ -28,6 +28,18 @@
     </div>
 </div>
 
+<p class="small text-muted">
+    @if (s.LedgerStart is { } start)
+    {
+        <span>Counted from @Preferences.Date(start), when your records start. @StartingPosition.LedgerStartHelp</span>
+    }
+    else
+    {
+        <span>Money you had before you started recording here?</span>
+    }
+    <a asp-controller="Start" asp-action="Index">Set your starting position</a>
+</p>
+
 @if (s.ToReview.Any())
 {
     <div class="alert alert-info" role="status">
@@ -309,6 +321,15 @@
                 }
             </div>
         </div>
+
+        @if (s.Earmarks is { Count: > 0 } earmarks)
+        {
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">Where the goals' money is</span></div>
+                <partial name="_Earmarks" model="earmarks" />
+                <div class="card-footer small"><a asp-controller="Start" asp-action="Index">Starting position</a></div>
+            </div>
+        }
 
         <div class="card mb-3">
             <div class="card-header"><span class="panel-title">Emergency fund</span></div>

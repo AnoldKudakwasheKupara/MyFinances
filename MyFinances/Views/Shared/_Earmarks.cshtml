@@ -1,0 +1,38 @@
+@model IReadOnlyList<MyFinances.Contracts.AccountEarmarks>
+@using MyFinances.Contracts
+@using MyFinances.Services
+@* Each account's balance and the goals' money set aside inside it; what is left is "not set aside". *@
+<ul class="list-rows">
+    @foreach (var a in Model)
+    {
+        string M(decimal v) => Money.Format(v, a.Currency);
+        <li class="list-row align-items-start">
+            <span class="cat-icon @(a.OverBy > 0 ? "tone-amber" : "tone-blue")"><i class="bi bi-@(a.OverBy > 0 ? "exclamation-triangle" : "bank")" aria-hidden="true"></i></span>
+            <div class="list-row-main">
+                <a class="list-row-title" asp-controller="Accounts" asp-action="Details" asp-route-id="@a.AccountId">@a.Account</a>
+                <span class="list-row-sub">@a.Text</span>
+                <ul class="list-unstyled small mt-2 mb-0">
+                    @foreach (var e in a.Goals)
+                    {
+                        <li class="d-flex justify-content-between gap-2">
+                            <a asp-controller="Goals" asp-action="Details" asp-route-id="@e.GoalId">@e.Goal</a>
+                            <span class="num">@M(e.Amount)</span>
+                        </li>
+                    }
+                    <li class="d-flex justify-content-between gap-2 text-muted">
+                        <span>Not set aside</span>
+                        <span class="num">@M(a.NotSetAside)</span>
+                    </li>
+                    @if (a.OverBy > 0)
+                    {
+                        <li class="d-flex justify-content-between gap-2">
+                            <span>Goals are more than the balance by</span>
+                            <span class="num">@M(a.OverBy)</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <span class="list-row-end amount num">@M(a.Balance)</span>
+        </li>
+    }
+</ul>

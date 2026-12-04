@@ -19,6 +19,7 @@ namespace MyFinances.Controllers
         private readonly HouseholdService _household;
         private readonly ArrangementService _arrangements;
         private readonly PlanService _plans;
+        private readonly DrawdownService _drawdowns;
 
         public TransactionsController(
             ApplicationDbContext context,
@@ -30,9 +31,11 @@ namespace MyFinances.Controllers
             CurrentUser currentUser,
             HouseholdService household,
             ArrangementService arrangements,
-            PlanService plans)
+            PlanService plans,
+            DrawdownService drawdowns)
         {
             _plans = plans;
+            _drawdowns = drawdowns;
             _household = household;
             _arrangements = arrangements;
             _context = context;
@@ -87,7 +90,57 @@ namespace MyFinances.Controllers
                 .Include(t => t.Spender)
                 .FirstOrDefaultAsync(t => t.Id == id);
 
-            return transaction == null ? NotFound() : View(transaction);
+            if (transaction == null)
+                return NotFound();
+
+            if (transaction.Type == TransactionType.Expense)
+            {
+                // This page shows its own cover block, so the flash need not repeat it.
+                TempData.Remove("CoverFor");
+                ViewData["Cover"] = await _drawdowns.OfferAsync(id, null, UserPreferences.Today);
+                ViewData["Covers"] = await _drawdowns.ForTransactionAsync(id);
+            }
+
+            return View(transaction);
+        }
+
+        /// <summary>
+        /// Records what covered an entry's extra: another line, the emergency
+        /// fund, a goal or next month's plan; "leave it over" records nothing.
+        /// Pick is "Line:12", "EmergencyFund", "Goal:5", "NextCycle" or "LeaveOver".
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Cover(int transactionId, string? pick, decimal? amount, string? reason, string? returnUrl = null)
+        {
+            var parts = (pick ?? "").Split(':', 2);
+            var request = new Contracts.CoverRequest { TransactionId = transactionId, Amount = amount, Reason = reason };
+
+            if (!Enum.TryParse<Contracts.CoverChoice>(parts[0], out var choice))
+            {
+                TempData["FlashError"] = "Pick where the extra came from.";
+                TempData["CoverFor"] = transactionId;
+            }
+            else
+            {
+                request.Choice = choice;
+
+                if (parts.Length == 2 && int.TryParse(parts[1], out var id))
+                {
+                    if (choice == Contracts.CoverChoice.Line)
+                        request.LineId = id;
+                    else
+                        request.GoalId = id;
+                }
+
+                var (result, _) = await _drawdowns.CoverAsync(request, UserPreferences.Today);
+                TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+                if (!result.Succeeded)
+                    TempData["CoverFor"] = transactionId;
+            }
+
+            return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl!) : RedirectToAction(nameof(Details), new { id = transactionId });
         }
 
         public async Task<IActionResult> Create(TransactionType type = TransactionType.Expense, int? accountId = null)
@@ -138,8 +191,14 @@ namespace MyFinances.Controllers
 
             // What it did to the plan: the line beyond plan, and the days it delays the first goal.
             if (result.Transaction.Type == TransactionType.Expense &&
-                await _plans.EffectAsync(result.Transaction.Id, null, UserPreferences.Today) is { Status: PlanLineStatus.Stretch or PlanLineStatus.Over, Text: { } effect })
+                await _drawdowns.EffectAsync(result.Transaction.Id, null, UserPreferences.Today) is { Status: PlanLineStatus.Stretch or PlanLineStatus.Over, Text: { } effect } full)
+            {
                 flash += " " + effect;
+
+                // Past the line's limit: the next page asks what covered the extra.
+                if (full.Cover is { Extra: > 0 })
+                    TempData["CoverFor"] = result.Transaction.Id;
+            }
 
             TempData["Flash"] = flash;
 

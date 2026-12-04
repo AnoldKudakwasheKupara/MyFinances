@@ -10,6 +10,7 @@
     string D(DateOnly d) => d.ToString("d MMM yyyy");
     var ratesJson = JsonSerializer.Serialize(Model.Rates);
     var blank = (Index: "__i__", Line: new PlanLineForm(), Form: Model);
+    var blankIncome = (Index: "__i__", Income: new PlanIncomeForm { Key = "__i__", Currency = Model.Currency, Kind = IncomeKind.Other, IsGuaranteed = true }, Form: Model);
     var blankSub = (Index: "__i__", Line: new PlanLineForm(), ParentKey: "__p__", Form: Model);
 }
 
@@ -39,7 +40,7 @@
                         <div class="col-md-3">
                             <label class="form-label" for="PayDay">Payday</label>
                             <input class="form-control num" id="PayDay" name="PayDay" type="number" min="1" max="28" value="@Model.PayDay" aria-describedby="payday-help" />
-                            <div class="form-text" id="payday-help">Day 1 to 28. Each cycle runs from payday to the day before the next.</div>
+                            <div class="form-text" id="payday-help" data-payday-help data-new="@(hasPlan ? "false" : "true")">Day 1 to 28. Each cycle runs from payday to the day before the next.</div>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label" for="Currency">Plan currency</label>
@@ -58,46 +59,21 @@
                 <div data-incomes>
                     @for (var i = 0; i < Model.Incomes.Count; i++)
                     {
-                        var x = Model.Incomes[i];
-                        <div class="card-body border-bottom" data-row>
-                            <input type="hidden" name="Incomes[@i].Key" value="@x.Key" data-key />
-                            <div class="row g-2 align-items-end">
-                                <div class="col-md-3">
-                                    <label class="form-label small">Who pays it</label>
-                                    <input class="form-control" name="Incomes[@i].Source" value="@x.Source" list="plan-payers" placeholder="e.g. My employer" data-source-name />
-                                </div>
-                                <div class="col-6 col-md-2">
-                                    <label class="form-label small">Amount</label>
-                                    <input class="form-control num" name="Incomes[@i].ExpectedAmount" type="number" step="0.01" min="0" value="@x.ExpectedAmount?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" data-amount-input />
-                                </div>
-                                <div class="col-6 col-md-2">
-                                    <label class="form-label small">Currency</label>
-                                    <select class="form-select" name="Incomes[@i].Currency" asp-items="EnumText.Options<Currency>(x.Currency)" data-currency></select>
-                                </div>
-                                <div class="col-6 col-md-2">
-                                    <label class="form-label small">How often</label>
-                                    <select class="form-select" name="Incomes[@i].Frequency" data-frequency>
-                                        @foreach (var f in Enum.GetValues<Frequency>())
-                                        {
-                                            <option value="@f" selected="@(f == x.Frequency)">@Plans.Text(f)</option>
-                                        }
-                                    </select>
-                                </div>
-                                <div class="col-6 col-md-3 d-flex gap-2 align-items-center">
-                                    <div class="form-check mb-2">
-                                        <input class="form-check-input" type="checkbox" name="Incomes[@i].IsGuaranteed" value="true" id="g-@i" checked="@x.IsGuaranteed" data-guaranteed />
-                                        <input type="hidden" name="Incomes[@i].IsGuaranteed" value="false" />
-                                        <label class="form-check-label small" for="g-@i">Count on it</label>
-                                    </div>
-                                    <button type="button" class="btn btn-sm btn-light ms-auto" data-remove aria-label="Remove this income"><i class="bi bi-trash3" aria-hidden="true"></i></button>
-                                </div>
-                            </div>
-                        </div>
+                        var row = (Index: i.ToString(), Income: Model.Incomes[i], Form: Model);
+                        <partial name="_PlanIncomeRow" model="row" />
                     }
                 </div>
                 <div class="card-body">
                     <button type="button" class="btn btn-sm btn-light" data-add="income-template"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another source</button>
                     <span class="small text-muted ms-2">Money that comes and goes is shown as extra when it arrives, never counted in advance.</span>
+                </div>
+                <div class="card-body border-top" data-learner hidden>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <i class="bi bi-mortarboard" aria-hidden="true"></i>
+                        <span class="small flex-grow-1">On pocket money or an allowance? Start with lines for school or university life: data and airtime, transport, lunch and snacks, supplies and fun. What is left is your saving jar.</span>
+                        <button type="button" class="btn btn-sm btn-light" data-learner-add data-url="@Url.Action("LearnerLines")">Add learner lines</button>
+                    </div>
+                    <p class="small text-muted mt-2 mb-0" data-learner-note role="status"></p>
                 </div>
             </div>
 
@@ -165,6 +141,15 @@
                 </div>
             </div>
 
+            <div class="card mb-3" aria-live="polite">
+                <div class="card-header">
+                    <span class="panel-title">Your money coming in</span>
+                    <span class="panel-note">A month</span>
+                </div>
+                <ul class="list-rows" data-income-summary></ul>
+                <div class="card-footer small text-muted">Counted money sets the plan. Extra money is shown when it arrives, and you choose where it goes.</div>
+            </div>
+
             @if (o.Versions.Any())
             {
                 <div class="card mb-3">
@@ -206,40 +191,7 @@
 }
 
 <template id="income-template">
-    <div class="card-body border-bottom" data-row>
-        <input type="hidden" name="Incomes[__i__].Key" value="__i__" data-key />
-        <div class="row g-2 align-items-end">
-            <div class="col-md-3">
-                <label class="form-label small">Who pays it</label>
-                <input class="form-control" name="Incomes[__i__].Source" list="plan-payers" placeholder="e.g. My employer" data-source-name />
-            </div>
-            <div class="col-6 col-md-2">
-                <label class="form-label small">Amount</label>
-                <input class="form-control num" name="Incomes[__i__].ExpectedAmount" type="number" step="0.01" min="0" data-amount-input />
-            </div>
-            <div class="col-6 col-md-2">
-                <label class="form-label small">Currency</label>
-                <select class="form-select" name="Incomes[__i__].Currency" asp-items="EnumText.Options<Currency>(Model.Currency)" data-currency></select>
-            </div>
-            <div class="col-6 col-md-2">
-                <label class="form-label small">How often</label>
-                <select class="form-select" name="Incomes[__i__].Frequency" data-frequency>
-                    @foreach (var f in Enum.GetValues<Frequency>())
-                    {
-                        <option value="@f" selected="@(f == Frequency.Monthly)">@Plans.Text(f)</option>
-                    }
-                </select>
-            </div>
-            <div class="col-6 col-md-3 d-flex gap-2 align-items-center">
-                <div class="form-check mb-2">
-                    <input class="form-check-input" type="checkbox" name="Incomes[__i__].IsGuaranteed" value="true" id="g-__i__" checked data-guaranteed />
-                    <input type="hidden" name="Incomes[__i__].IsGuaranteed" value="false" />
-                    <label class="form-check-label small" for="g-__i__">Count on it</label>
-                </div>
-                <button type="button" class="btn btn-sm btn-light ms-auto" data-remove aria-label="Remove this income"><i class="bi bi-trash3" aria-hidden="true"></i></button>
-            </div>
-        </div>
-    </div>
+    <partial name="_PlanIncomeRow" model="blankIncome" />
 </template>
 
 <template id="line-template">

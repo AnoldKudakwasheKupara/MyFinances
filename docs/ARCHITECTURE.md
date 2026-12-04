@@ -69,7 +69,7 @@ Enums are stored as text so the database stays readable.
 | --- | --- | --- |
 | Microsoft SQL Server | PostgreSQL 16+ (Npgsql) | Same database setup as HrPortal, and the free host that works from Zimbabwe (Neon) offers PostgreSQL; a hosted SQL Server needs a card. EF Core keeps the code provider-neutral. |
 | `AspNetUsers` | `FullName` | Identity, `int` keys |
-| `UserSettings` | `UserId` (PK/FK), `ReportingCurrency`, `DateFormat`, `FinancialYearStartMonth`, `DefaultDashboardPeriod`, `BudgetWarningPercent`, `BudgetLimitPercent`, `Theme`, `BillReminderDays`, `EmailReminders` | one row per user |
+| `UserSettings` | `UserId` (PK/FK), `ReportingCurrency`, `DateFormat`, `FinancialYearStartMonth`, `DefaultDashboardPeriod`, `BudgetWarningPercent`, `BudgetLimitPercent`, `Theme`, `BillReminderDays`, `EmailReminders`, `LedgerStartDate` (set on the starting position page; empty = from the first entry) | one row per user |
 | `Accounts` | `Name`, `Type`, `Currency`, `OpeningBalance`, `OpeningDate`, `Description`, `IsArchived` | balance is never stored |
 | `Categories` | `Name`, `Kind` (Income/Expense), `Icon`, `IsActive`, `Group` (expense only; empty = guessed from the name), `IsHabit`, `MonthlyLimit` (expense only; reporting currency) | defaults seeded per user at sign-up; unique (`UserId`, `Kind`, `Name`) |
 | `ExchangeRates` | `FromCurrency`, `ToCurrency`, `Rate`, `EffectiveDate` | entered by hand; unique per pair and day |
@@ -78,12 +78,13 @@ Enums are stored as text so the database stays readable.
 | `HouseholdMembers` | `Name`, `Role` (AccountHolder/Partner/Child/Other), `IsActive`, `CreatedAt`, `UpdatedAt` | who spent it; one account holder per user (unique filtered index), made on sign-up, on first use, or by the migration for existing users |
 | `Budgets` | `Name`, `CategoryId`, `Period`, `Amount`, `Currency`, `StartDate`, `EndDate` | kept as "Budget history"; the plan replaces them |
 | `Plans` | `Name`, `EffectiveFrom`, `PayDay` (1–28, default 1), `Currency`, `Notes`, `CreatedAt`, `UpdatedAt` | one row per version; unique (`UserId`, `EffectiveFrom`); a version runs until the next one starts |
-| `PlanIncomes` | `PlanId`, `CounterpartyId` (the payer), `ExpectedAmount`, `Currency`, `Frequency`, `IsGuaranteed`, `SortOrder` | cascades from the plan; a payer used here cannot be deleted, and a merge moves it |
+| `PlanIncomes` | `PlanId`, `CounterpartyId` (the payer), `ExpectedAmount`, `Currency`, `Frequency` (Weekly/Fortnightly/Monthly/Quarterly/Yearly/Irregular), `Kind` (Job/Business/Casual/Allowance/Support/Benefit/Investment/Other, default Other; the `StartingPositionAndCovers` migration made incomes from an employer Job), `LowestUsualAmount` (optional), `IsGuaranteed`, `SortOrder` | cascades from the plan; a payer used here cannot be deleted, and a merge moves it |
 | `PlanLines` | `PlanId`, `ParentId` (a sub-line's line; one level deep), `CounterpartyId` (sub-lines only), `Name`, `CategoryId` or `Group`, `MemberId`, `Mode` (Fixed/PercentOfIncome), `Value`, `PlanIncomeId` (the income a percent is of; empty = all income counted on), `Behaviour` (Fixed/Variable/Lumpy), `Rollover`, `Ceiling`, `Notes`, `SortOrder` | cascades from the plan, sub-lines from their line; a category, member or payee used here cannot be deleted |
 | `PlanAdjustments` | `PlanId`, `CycleStart`, `FromLineId`, `ToLineId`, `Amount`, `Notes`, `CreatedAt` | a move of money between lines for one cycle; an empty line is saving. The plan itself never changes |
 | `Arrangements` | `CounterpartyId`, `Amount`, `Currency`, `Frequency` (Monthly/PerTerm/Yearly/CaseByCase), `Note`, `CreatedAt`, `UpdatedAt` | a standing arrangement with a payee; unique (`UserId`, `CounterpartyId`), cascades from the payee; a merge moves it |
 | `SavingsGoals` | `Name`, `Description`, `TargetAmount`, `Currency`, `TargetDate`, `AccountId`, `Status`, `Order` (planned saving reaches goals in this order), `Kind` (Standard/Emergency/SinkingFund), `DueDate` (sinking funds), `CoverMonths` (emergency fund, 1–24, default 3), `ReviewedOn` (sinking funds' yearly check) | one emergency fund per person; the `SavingsAndGoalTimelines` migration made the first goal named like an emergency fund one, put it first, and numbered the rest in the order the goals page showed them |
-| `GoalContributions` | `GoalId`, `Date`, `Amount` (negative = withdrawal), `TransactionId`, `BillPaymentId` (a confirmed payday transfer) | cascades from the goal and from the bill payment |
+| `GoalContributions` | `GoalId`, `Date`, `Amount` (negative = withdrawal), `TransactionId`, `BillPaymentId` (a confirmed payday transfer), `IsOpening` (the "already saved" amount from the starting position; at most one per goal) | cascades from the goal and from the bill payment |
+| `Drawdowns` | `TransactionId` (the expense), `Source` (Line/Goal/NextCycle), `CycleStart`, `LineKey`, `LineName`, `Amount`, `Currency` (the plan's), `GoalId` and `GoalContributionId` (the withdrawal), `AdjustmentId` (a line move), `FromLine`, `NextCycleStart` (a borrow), `Reason`, `RepaidOn`, `RepaidContributionId`, `CreatedAt` | what covered an overspend; index (`UserId`, `CycleStart`); cascades from the transaction, the goal and the withdrawal |
 | `GoalTargetChanges` | `GoalId`, `ChangedOn`, `OldTarget`, `NewTarget`, `OldDate`, `NewDate`, `CreatedAt` | a goal re-targeted keeps its history; cascades from the goal |
 | `IncomeAllocations` | `CycleStart`, `Amount`, `Currency` (the plan's), `GoalContributionId` (empty = left as buffer), `CreatedAt` | extra income given a home; index (`UserId`, `CycleStart`); cascades from the contribution |
 | `Debts` | `Direction` (IOwe/OwedToMe), `Description`, `Counterparty`, `CounterpartyId`, `Type`, `OriginalAmount`, `Currency`, `StartDate`, `DueDate`, `InterestRate`, `RepaymentFrequency`, `RepaymentAmount`, `Notes`, `Status` | outstanding balance is calculated |
@@ -355,6 +356,80 @@ the website, the API (`api/v1/savings`) and the saving rate report.
   its cycle runs.
 - *Re-targeting* a goal (target or date) records the old and new values
   in `GoalTargetChanges`; the contributions stay as they were.
+- *Earmarks.* A goal linked to an account earmarks part of that
+  account's balance; it is not extra money. The goals linked to an
+  account may never earmark more than its balance: a contribution that
+  only earmarks, the starting position and moving a goal to another
+  account are refused past it ("$X not set aside"). Spending from the
+  account is never blocked; if the balance later falls below the
+  earmarks the Save view shows by how much. The rest of the balance reads
+  "not set aside" (`GoalService.EarmarksAsync`).
+- *Ledger start.* `UserSettings.LedgerStartDate`, when set, is where the
+  person's records begin: the pace counts only cycles that started on or
+  after it; the trend and the year and in-all totals leave out cycles that
+  ended before it.
+
+**Starting position** (`StartService`, `GET`/`PUT api/v1/start`, the
+website's Settings › Starting position and the phone's More › Starting
+position). Everything is optional and can be changed later.
+
+- *Balance on a date*: the account's opening balance becomes balance −
+  the ledger's movement up to that date, so the balance on that date is
+  the one given and later entries count from it. The opening date moves
+  to that date only when there are no earlier entries.
+- *Already saved* per goal: one opening contribution
+  (`GoalContributions.IsOpening`), changed in place and removed with 0,
+  inside the earmark rule.
+- *Investments*: a current value (a valuation on the date) and an
+  optional amount put in (`Holdings.AmountPutIn`), or a new holding.
+- *People*: who owes you or whom you owe becomes an informal debt, with
+  no ledger entry.
+- *Import*: Phase 8's spreadsheet import will fill the same request
+  (`StartingPosition.ImportNote`); no import is built.
+
+**Overspend covers** (`DrawdownService`; contracts in `Contracts.Covers`).
+When an expense leaves its plan line over in the running or a future
+cycle, the effect (`GET api/v1/plans/effect`, and `GET api/v1/plans/cover`)
+offers "Cover the extra X from:", where X = the part of the over not
+already covered, up to the entry's amount:
+
+- *another line* with room (only while the cycle runs): a Phase 3 move;
+- *the emergency fund* or *a goal* (in the plan currency, with money in
+  it): a withdrawal from the goal, so its dates move; the emergency fund
+  says how many months of cover remain;
+- *next cycle's plan* (when the next cycle's plan has the same line, and
+  only while the cycle runs): this cycle's line grows by X and next
+  cycle's shrinks by X;
+- *leave it over*: nothing is recorded.
+
+A cover never blocks an entry and is recorded in `Drawdowns`
+(`POST api/v1/plans/cover`). "Put X back" repays a goal cover in full
+with a contribution (`POST api/v1/plans/cover/{id}/repay`); a move or a
+borrow can be undone while its cycle runs (`DELETE api/v1/plans/cover/{id}`).
+Deleting the expense removes its drawdowns and their goal contributions;
+a move stays, as a move made by hand does. In the month view a covered
+line reads "Groceries is 50 over. Covered from the emergency fund.", a
+line covered from a goal no longer counts against the verdict, and the
+verdict counts the target as planned + moved − drawn: "On track, with 50
+drawn from savings". Goal pages list their drawdowns. The emergency
+fund's months of cover = saved ÷ essentials a month, to one decimal.
+`DrawdownService.WatchAsync` gathers drawdowns per cycle for Phase 7's
+watch list; nothing shows it yet.
+
+**Money coming in** (4.19). Each plan income has a kind, how often it
+comes and an optional lowest usual amount. Monthly = expected × 52/12
+(weekly), × 26/12 (fortnightly), × 1 (monthly), ÷ 3 (quarterly), ÷ 12
+(yearly), 0 (irregular). The amount the plan counts on is the lowest
+usual amount, when one is set and the income is counted on, otherwise
+the expected amount; an irregular income is never counted on. A source
+is *Counted* when it is counted on and has a monthly amount, otherwise
+*Extra*. How sure defaults from the kind (job, own business, allowance,
+benefit and other are counted on; side work, help from family and
+investment income are extra; a business is asked for its lowest usual
+month) and stays the person's to change. A pay
+cycle starts on payday for a job and on the 1st otherwise. The rules
+live in `Contracts.IncomeKinds`. Apps that only know `Frequency` keep the
+stored kind, how often and lowest amount when they save a plan.
 
 **Debts.** Outstanding = original amount − principal repaid. A payment
 splits principal from interest: interest is an expense (money I owe) or

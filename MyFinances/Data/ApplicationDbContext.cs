@@ -43,6 +43,7 @@ namespace MyFinances.Data
         public DbSet<GoalContribution> GoalContributions => Set<GoalContribution>();
         public DbSet<GoalTargetChange> GoalTargetChanges => Set<GoalTargetChange>();
         public DbSet<IncomeAllocation> IncomeAllocations => Set<IncomeAllocation>();
+        public DbSet<Drawdown> Drawdowns => Set<Drawdown>();
         public DbSet<Debt> Debts => Set<Debt>();
         public DbSet<DebtPayment> DebtPayments => Set<DebtPayment>();
         public DbSet<Bill> Bills => Set<Bill>();
@@ -232,7 +233,8 @@ namespace MyFinances.Data
 
             builder.Entity<PlanIncome>(e =>
             {
-                e.Property(i => i.Frequency).HasConversion<string>().HasMaxLength(10);
+                e.Property(i => i.Frequency).HasConversion<string>().HasMaxLength(12);
+                e.Property(i => i.Kind).HasConversion<string>().HasMaxLength(12);
                 e.HasOne(i => i.Plan)
                     .WithMany(p => p.Incomes)
                     .HasForeignKey(i => i.PlanId)
@@ -359,6 +361,41 @@ namespace MyFinances.Data
                     .HasForeignKey(a => a.GoalContributionId)
                     .OnDelete(DeleteBehavior.Cascade);
                 e.HasIndex(a => new { a.UserId, a.CycleStart });
+                Owned(e);
+            });
+
+            builder.Entity<Drawdown>(e =>
+            {
+                e.Property(d => d.Source).HasConversion<string>().HasMaxLength(10);
+                e.Property(d => d.LineKey).HasMaxLength(120);
+                e.Property(d => d.LineName).HasMaxLength(120);
+                e.Property(d => d.FromLine).HasMaxLength(120);
+                e.Property(d => d.Reason).HasMaxLength(200);
+                // Deleting the entry takes its covers with it (the ledger clears the goal withdrawal first).
+                e.HasOne(d => d.Transaction)
+                    .WithMany()
+                    .HasForeignKey(d => d.TransactionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(d => d.Goal)
+                    .WithMany()
+                    .HasForeignKey(d => d.GoalId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                // Removing the withdrawal from the goal's page removes the drawdown with it.
+                e.HasOne(d => d.GoalContribution)
+                    .WithMany()
+                    .HasForeignKey(d => d.GoalContributionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                // Removing the put-back makes it a drawdown to repay again.
+                e.HasOne(d => d.RepaidContribution)
+                    .WithMany()
+                    .HasForeignKey(d => d.RepaidContributionId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                // Saving the plan again remakes its moves; the drawdown keeps the line's name.
+                e.HasOne(d => d.Adjustment)
+                    .WithMany()
+                    .HasForeignKey(d => d.AdjustmentId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(d => new { d.UserId, d.CycleStart });
                 Owned(e);
             });
 

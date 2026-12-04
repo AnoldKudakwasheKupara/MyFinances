@@ -93,7 +93,7 @@
 
 <div class="card mb-3">
     <div class="card-body d-flex gap-3 align-items-start flex-wrap">
-        <span class="status-pill @PlanLook.Tone(m.Verdict)"><i class="bi bi-@PlanLook.Icon(m.Verdict)" aria-hidden="true"></i> @Plans.Text(m.Verdict)</span>
+        <span class="status-pill @PlanLook.Tone(m.Verdict)"><i class="bi bi-@PlanLook.Icon(m.Verdict)" aria-hidden="true"></i> @(m.VerdictText ?? Plans.Text(m.Verdict))</span>
         <ul class="mb-0 ps-3 flex-grow-1">
             @foreach (var reason in m.Reasons)
             {
@@ -187,6 +187,10 @@
                                             }
                                         </ul>
                                     }
+                                    @if (line.CoverNote != null)
+                                    {
+                                        <div class="small mt-1"><i class="bi bi-shield-check text-muted" aria-hidden="true"></i> @line.CoverNote</div>
+                                    }
                                     @foreach (var a in arrangements[line.LineId])
                                     {
                                         <div class="small mt-1"><i class="bi bi-people text-muted" aria-hidden="true"></i> <a asp-controller="Counterparties" asp-action="Details" asp-route-id="@a.CounterpartyId">@a.Name</a>: @a.Text</div>
@@ -201,6 +205,14 @@
                                     @if (line.Carried > 0)
                                     {
                                         <div class="small text-muted">incl. @M(line.Carried) carried over</div>
+                                    }
+                                    @if (line.Borrowed > 0)
+                                    {
+                                        <div class="small text-muted">incl. @M(line.Borrowed) from next cycle</div>
+                                    }
+                                    else if (line.Borrowed < 0)
+                                    {
+                                        <div class="small text-muted">less @M(-line.Borrowed) lent to last cycle</div>
                                     }
                                     @if (line.Ceiling is { } ceiling && ceiling > line.Amount)
                                     {
@@ -345,6 +357,20 @@
                         </form>
                     </div>
                 }
+            </div>
+        }
+
+        @if (m.Covers is { Count: > 0 } covers)
+        {
+            <div class="card mb-3">
+                <div class="card-header">
+                    <span class="panel-title">What covered the extra</span>
+                    @if (m.Drawn > 0)
+                    {
+                        <span class="panel-note">@M(m.Drawn) from savings</span>
+                    }
+                </div>
+                <partial name="_Drawdowns" model="(covers, Context.Request.Path + Context.Request.QueryString, true)" />
             </div>
         }
 

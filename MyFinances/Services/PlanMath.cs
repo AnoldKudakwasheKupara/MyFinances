@@ -29,6 +29,25 @@ namespace MyFinances.Services
     /// <summary>Asks the month view to put each cost in days of planned saving, naming the first goal (none: days of saving).</summary>
     public sealed record PlanGoalDays(string? FirstGoal);
 
+    /// <summary>
+    /// A drawdown as the month view reads it: what covered spending beyond
+    /// a line (by its key) in the cycle starting CycleStart. A borrow from
+    /// the next cycle (NextCycle) adds to the line in its own cycle and
+    /// takes the same from that line in NextCycleStart's cycle. A goal
+    /// cover (Goal) leaves the line's amount alone and is counted as drawn
+    /// from savings. A line cover (Line) is a move, already in the line's
+    /// amount; it is here for the words.
+    /// </summary>
+    public sealed record PlanCover(
+        int Id,
+        DrawdownSource Source,
+        string LineKey,
+        DateOnly CycleStart,
+        DateOnly? NextCycleStart,
+        decimal Amount,
+        string From,
+        bool Repaid);
+
     /// <summary>A cycle worked out: the month view, and each line's amount and spending for the next cycle's rollover.</summary>
     public sealed record PlanEvaluation(PlanMonthResponse Month, IReadOnlyDictionary<string, (decimal Amount, decimal Spent)> Lines);
 
@@ -99,10 +118,15 @@ namespace MyFinances.Services
             : e.ReportingCurrency == to && e.ReportingAmount != null ? e.ReportingAmount
             : rates.Convert(e.Amount, e.Currency, to, e.Date);
 
-        /// <summary>Expected income as a monthly figure in the plan currency, at the rate of the given day; null with no rate.</summary>
+        /// <summary>
+        /// Income as the monthly figure the plan works with, in the plan
+        /// currency at the rate of the given day (null with no rate): the
+        /// lowest usual amount when it is set and the money is counted on,
+        /// else the expected amount; nothing for money that comes whenever.
+        /// </summary>
         public static decimal? IncomeMonthly(PlanIncome income, Currency to, RateBook rates, DateOnly on)
         {
-            var monthly = Plans.Monthly(income.ExpectedAmount, income.Frequency);
+            var monthly = IncomeKinds.Monthly(income.ExpectedAmount, income.Frequency, income.IsGuaranteed, income.LowestUsualAmount);
             return income.Currency == to ? monthly : rates.Convert(monthly, income.Currency, to, on);
         }
 
@@ -110,7 +134,7 @@ namespace MyFinances.Services
         public static (Dictionary<PlanIncome, decimal?> PerIncome, decimal Guaranteed) Incomes(Plan plan, RateBook rates, DateOnly on)
         {
             var per = plan.Incomes.ToDictionary(i => i, i => IncomeMonthly(i, plan.Currency, rates, on));
-            var guaranteed = per.Where(p => p.Key.IsGuaranteed).Sum(p => p.Value ?? 0);
+            var guaranteed = per.Where(p => IncomeKinds.IsCounted(p.Key.IsGuaranteed, p.Key.Frequency)).Sum(p => p.Value ?? 0);
 
             return (per, guaranteed);
         }
@@ -279,7 +303,8 @@ namespace MyFinances.Services
             Currency fallbackCurrency,
             DateOnly? next,
             IReadOnlyList<PlanAdjustment>? adjustments = null,
-            PlanGoalDays? goalDays = null)
+            PlanGoalDays? goalDays = null,
+            IReadOnlyList<PlanCover>? covers = null)
         {
             var plan = cycle.Plan;
             var currency = plan?.Currency ?? fallbackCurrency;
@@ -327,7 +352,7 @@ namespace MyFinances.Services
 
             // Income: expected at the rate of the cycle's first day.
             var (perIncome, guaranteed) = Incomes(plan, rates, cycle.Start);
-            var hasGuaranteed = plan.Incomes.Any(i => i.IsGuaranteed);
+            var hasGuaranteed = plan.Incomes.Any(i => IncomeKinds.IsCounted(i.IsGuaranteed, i.Frequency));
 
             foreach (var gap in perIncome.Where(p => p.Value == null))
                 missing.Insert(0, new PlanMissingRate(0, cycle.Start, TransactionType.Income, $"Expected from {gap.Key.Source?.Name ?? "a source"}", gap.Key.ExpectedAmount, gap.Key.Currency));
@@ -346,10 +371,10 @@ namespace MyFinances.Services
                     income.Id,
                     income.CounterpartyId,
                     income.Source?.Name ?? "A source",
-                    income.IsGuaranteed,
+                    IncomeKinds.IsCounted(income.IsGuaranteed, income.Frequency),
                     expected,
                     mine,
-                    income.IsGuaranteed ? Math.Max(0, expected - mine) : 0));
+                    IncomeKinds.IsCounted(income.IsGuaranteed, income.Frequency) ? Math.Max(0, expected - mine) : 0));
             }
 
             var noSource = received.Where(r => r.Entry.CounterpartyId == null || !claimed.Contains(r.Entry.CounterpartyId.Value)).Sum(r => r.Amount);
@@ -398,6 +423,11 @@ namespace MyFinances.Services
                 .ToList();
             var savingMoved = moves.Where(a => a.ToLineId == null).Sum(a => a.Amount) - moves.Where(a => a.FromLineId == null).Sum(a => a.Amount);
 
+            // What covered spending beyond a line: borrowed from the next
+            // cycle (or lent to the one before), drawn from goals, or moved.
+            var coverList = covers ?? [];
+            var drawnCovers = coverList.Where(c => c.Source == DrawdownSource.Goal && c.CycleStart == cycle.Start).ToList();
+
             var rows = new List<PlanMonthLine>();
             var keyed = new Dictionary<string, (decimal Amount, decimal Spent)>();
             var plannedLines = 0m;
@@ -408,7 +438,12 @@ namespace MyFinances.Services
                 var carry = line.Rollover ? carried.GetValueOrDefault(Key(line)) : 0;
                 var moved = line.Id == 0 ? 0
                     : moves.Where(a => a.ToLineId == line.Id).Sum(a => a.Amount) - moves.Where(a => a.FromLineId == line.Id).Sum(a => a.Amount);
-                var amount = planned + carry + moved;
+                var key = Key(line);
+                var borrowed =
+                    coverList.Where(c => c.Source == DrawdownSource.NextCycle && c.CycleStart == cycle.Start && c.LineKey == key).Sum(c => c.Amount)
+                    - coverList.Where(c => c.Source == DrawdownSource.NextCycle && c.NextCycleStart == cycle.Start && c.LineKey == key).Sum(c => c.Amount);
+                var covered = drawnCovers.Where(c => c.LineKey == key).Sum(c => c.Amount);
+                var amount = planned + carry + moved + borrowed;
                 var spent = spentBy[line];
                 var projected = Project(line.Behaviour, amount, spent, elapsed);
                 var status = Status(spent, amount, line.Ceiling);
@@ -451,7 +486,10 @@ namespace MyFinances.Services
                     moved,
                     MovedNote(line.Id, moves, names, currency),
                     Cost(amount, spent, projected, isPast, currency),
-                    children.Count == 0 ? null : children));
+                    children.Count == 0 ? null : children,
+                    borrowed,
+                    covered,
+                    CoverNote(name, key, cycle.Start, coverList, currency)));
             }
 
             var carriedTotal = rows.Sum(r => r.Carried);
@@ -474,7 +512,9 @@ namespace MyFinances.Services
             var leftToSpend = rows.Sum(r => r.Left) + unallocated;
             decimal? perDay = isCurrent && daysLeft > 0 ? Money.Round(leftToSpend / daysLeft) : null;
 
-            var (verdict, reasons) = Verdict(rows, plannedSaving, saving.Projected!.Value, unplanned, missing.Count, currency, isPast, receivedTotal + stillExpected > 0, savingMoved);
+            var drawnTotal = drawnCovers.Sum(c => c.Amount);
+            var drawnOpen = drawnCovers.Where(c => !c.Repaid).Sum(c => c.Amount);
+            var (verdict, reasons) = Verdict(rows, plannedSaving, saving.Projected!.Value, unplanned, missing.Count, currency, isPast, receivedTotal + stillExpected > 0, savingMoved, drawnTotal);
 
             var moveRows = moves
                 .Select(a => new PlanMonthMove(
@@ -514,7 +554,10 @@ namespace MyFinances.Services
                 missing,
                 moveRows,
                 isCurrent ? Suggest(rows, plannedSaving is { } ps ? ps + savingMoved : null, currency) : [],
-                null);
+                null,
+                null,
+                drawnOpen,
+                VerdictText(verdict, drawnOpen, currency));
 
             return new PlanEvaluation(month, keyed);
         }
@@ -523,6 +566,50 @@ namespace MyFinances.Services
             null, Plans.NotInPlan, "dash-circle", null, null, null, PlanLineBehaviour.Lumpy,
             0, 0, 0, null, spent, 0, spent, null, PlanLineStatus.OnTrack, null, 0,
             "Spending no line of the plan takes.");
+
+        /// <summary>
+        /// The verdict in words, honest about savings used: "On track, with
+        /// $50.00 drawn from savings", not a quiet "On track".
+        /// </summary>
+        public static string VerdictText(PlanVerdict verdict, decimal drawn, Currency currency) =>
+            drawn > 0 ? $"{Plans.Text(verdict)}, with {Money.Format(drawn, currency)} drawn from savings" : Plans.Text(verdict);
+
+        /// <summary>
+        /// What covered a line this cycle, in plain words: "Groceries is
+        /// $50.00 over. Covered from the emergency fund." Borrowing shows on
+        /// both cycles: "$50.00 borrowed from next cycle's plan" here, and
+        /// "$50.00 went to last cycle's Groceries" there.
+        /// </summary>
+        public static string? CoverNote(string name, string key, DateOnly cycleStart, IReadOnlyList<PlanCover> covers, Currency currency)
+        {
+            string M(decimal v) => Money.Format(v, currency);
+
+            var mine = covers.Where(c => c.LineKey == key && c.CycleStart == cycleStart).ToList();
+            var lent = covers.Where(c => c.Source == DrawdownSource.NextCycle && c.LineKey == key && c.NextCycleStart == cycleStart).Sum(c => c.Amount);
+            var notes = new List<string>();
+
+            if (mine.Count > 0)
+            {
+                var total = mine.Sum(c => c.Amount);
+                var from = mine
+                    .GroupBy(c => c.From)
+                    .Select(g => mine.Select(c => c.From).Distinct().Count() == 1 ? g.Key : $"{g.Key} ({M(g.Sum(c => c.Amount))})")
+                    .ToList();
+                var sources = from.Count == 1 ? from[0] : string.Join(", ", from.Take(from.Count - 1)) + " and " + from[^1];
+
+                notes.Add($"{name} is {M(total)} over. Covered from {sources}.");
+
+                var back = mine.Where(c => c.Source == DrawdownSource.Goal && c.Repaid).Sum(c => c.Amount);
+
+                if (back > 0)
+                    notes.Add($"{M(back)} has been put back since.");
+            }
+
+            if (lent > 0)
+                notes.Add($"{M(lent)} of this went to last cycle's {name}, so it plans less.");
+
+            return notes.Count == 0 ? null : string.Join(" ", notes);
+        }
 
         /// <summary>"+$50.00 moved from Transport", for each move into or out of a line this cycle.</summary>
         public static string? MovedNote(int lineId, IReadOnlyList<PlanAdjustment> moves, IReadOnlyDictionary<int, string> names, Currency currency)
@@ -669,19 +756,23 @@ namespace MyFinances.Services
             Currency currency,
             bool isPast,
             bool hasIncome,
-            decimal moved = 0)
+            decimal moved = 0,
+            decimal drawn = 0)
         {
             string M(decimal v) => Money.Format(v, currency);
 
             var reasons = new List<string>();
-            var over = lines.Where(l => l.Status == PlanLineStatus.Over).OrderByDescending(l => l.Over).ToList();
+            // A line whose spending past its limit was covered from savings is not over for the verdict; the drawdown is said instead.
+            var over = lines.Where(l => l.Status == PlanLineStatus.Over && Uncovered(l) > 0.005m).OrderByDescending(l => l.Over).ToList();
+            var coveredLines = lines.Where(l => l.Status == PlanLineStatus.Over && l.Covered > 0 && Uncovered(l) <= 0.005m).ToList();
             var stretch = lines.Where(l => l.Status == PlanLineStatus.Stretch).OrderByDescending(l => l.Over).ToList();
             var heading = lines
                 .Where(l => l.Status == PlanLineStatus.OnTrack && l.ProjectedStatus is PlanLineStatus.Over or PlanLineStatus.Stretch)
                 .OrderByDescending(l => l.Projected!.Value - l.Amount)
                 .ToList();
             // Moves this cycle change what this cycle plans to save; the plan itself stays.
-            decimal? target = plannedSaving is { } p ? p + moved : null;
+            // Savings drawn to cover spending explain that much of a shortfall.
+            decimal? target = plannedSaving is { } p ? p + moved - drawn : null;
             var shortfall = target is { } t && projectedSaving < t - 0.005m;
 
             if (plannedSaving < 0)
@@ -707,6 +798,12 @@ namespace MyFinances.Services
                 }
             }
 
+            foreach (var l in coveredLines.Take(1))
+            {
+                if (l.CoverNote != null)
+                    reasons.Add(l.CoverNote);
+            }
+
             if (unplanned > 0)
                 reasons.Add($"{M(unplanned)} was spent outside the plan's lines.");
 
@@ -730,7 +827,7 @@ namespace MyFinances.Services
                 : over.Count > 0 || stretch.Count > 0 || (!isPast && heading.Count > 0) || shortfall ? PlanVerdict.AtRisk
                 : PlanVerdict.OnTrack;
 
-            if (verdict == PlanVerdict.OnTrack)
+            if (verdict == PlanVerdict.OnTrack && coveredLines.Count == 0)
             {
                 reasons.Insert(0, lines.Count == 0
                     ? "The plan has no lines yet."
@@ -746,6 +843,13 @@ namespace MyFinances.Services
             }
 
             return (verdict, reasons.Take(2).ToList());
+        }
+
+        /// <summary>Spending past a line's limit (its ceiling, or its amount with none) that no goal covered.</summary>
+        public static decimal Uncovered(PlanMonthLine line)
+        {
+            var limit = line.Ceiling is { } c && c > line.Amount ? c : line.Amount;
+            return Math.Max(0, line.Spent - limit - line.Covered);
         }
 
         private static string Percent(decimal part, decimal whole) =>

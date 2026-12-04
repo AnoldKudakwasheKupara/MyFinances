@@ -1194,12 +1194,11 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	/// after saving: only when its line is now stretched or over, with
 	/// how much later the first goal comes. Nothing when it can't be had.
 	/// </summary>
-	private async Task<string?> EffectAsync()
+	private async Task<PlanEntryEffect?> EffectAsync()
 	{
 		try
 		{
-			var effect = await _api.GetAsync<PlanEntryEffect>($"plans/effect?clientId={_clientId}");
-			return effect is { Status: PlanLineStatus.Stretch or PlanLineStatus.Over, Text: { } text } ? text : null;
+			return await _api.GetAsync<PlanEntryEffect>($"plans/effect?clientId={_clientId}");
 		}
 		catch (Exception)
 		{
@@ -1275,10 +1274,26 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 			var offline = outcome is SyncOutcome.Offline or SyncOutcome.TryLater;
 			var effect = !offline && _kind == TransactionType.Expense ? await EffectAsync() : null;
-
-			Feedback.Done(offline
+			var effectText = effect is { Status: PlanLineStatus.Stretch or PlanLineStatus.Over, Text: { } text } ? text : null;
+			var message = offline
 				? "Saved on your phone — it goes when you're back online"
-				: effect != null ? $"{_kind} saved. {effect}" : $"{_kind} saved");
+				: effectText != null ? $"{_kind} saved. {effectText}" : $"{_kind} saved";
+
+			// Past the line's limit: offer to say what covered the extra.
+			if (effect?.Cover is { Extra: > 0 } offer)
+			{
+				Feedback.WithAction($"{message} Say what covers the extra {Amounts.Format(offer.Extra, offer.Currency)}?", "Cover it", async () =>
+				{
+					var changes = IPlatformApplication.Current?.Services.GetService<Changes>();
+
+					if (changes != null && Shell.Current?.CurrentPage is { } page)
+						await CoverParts.ChooseAsync(page, offer, changes);
+				});
+			}
+			else
+			{
+				Feedback.Done(message);
+			}
 
 			_closing = true;
 			await Shell.Current.GoToAsync("..");

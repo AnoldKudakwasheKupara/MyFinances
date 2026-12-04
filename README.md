@@ -51,6 +51,16 @@ The architecture, schema and money rules are in
   essentials, sinking funds for costs that come round, a payday transfer
   you confirm with one tap, extra income given a home, and the days an
   overspend delays your first goal.
+- **Starting position and covers** — say where you stand today: balances
+  on a date, what each goal already holds, investments and who owes whom,
+  and the date your records start from; a goal never earmarks more than
+  its account holds. When a line goes over, choose what covers it:
+  another line, the emergency fund, a goal (put it back later), next
+  cycle's plan, or leave it over; the month view and verdict say so.
+- **Money coming in, for everyone** — a job, a business, side work, an
+  allowance, help from family, grants or investments, weekly to yearly
+  or whenever it comes, with a lowest usual amount the plan counts on,
+  and a starter plan for a learner on an allowance.
 - **Budgets, savings goals, debts & loans, bills** — budgets stay as
   budget history; goals, debts and bills with warnings,
   progress, principal/interest split, pay-once bills and reminders.

@@ -104,6 +104,7 @@ namespace MyFinances.Controllers
                 Category = h.Category,
                 Currency = h.Currency,
                 AcquiredOn = h.AcquiredOn,
+                AmountPutIn = h.AmountPutIn,
                 IsClosed = h.IsClosed,
                 Notes = h.Notes
             });
@@ -211,6 +212,10 @@ namespace MyFinances.Controllers
             holding.Category = form.Category;
             holding.Currency = form.Currency;
             holding.AcquiredOn = form.AcquiredOn;
+            // Only an investment keeps what was put in; empty or 0 means not known.
+            holding.AmountPutIn = form.Kind == HoldingKind.Asset && form.Category == HoldingCategory.Investment && form.AmountPutIn is > 0
+                ? Money.Round(form.AmountPutIn.Value)
+                : null;
             holding.IsClosed = form.IsClosed;
             holding.Notes = string.IsNullOrWhiteSpace(form.Notes) ? null : form.Notes.Trim();
         }

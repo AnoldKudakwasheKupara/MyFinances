@@ -200,7 +200,8 @@ namespace MyFinances.Controllers.Api
             _email.IsEnabled,
             s.ShowArchivedAccounts,
             s.DefaultAccountId,
-            DateFormats.All);
+            DateFormats.All,
+            s.LedgerStartDate);
 
         /// <summary>The website links each reminder to a page; the app wants the record.</summary>
         private static ReminderResponse Map(Reminder r)
