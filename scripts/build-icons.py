@@ -67,6 +67,7 @@ SECTIONS = {
  "Goals": "piggy-bank", "Debts": "hand-coins", "Bills": "calendar-check", "Holdings": "vault",
  "Reports": "chart-column", "Settings": "settings", "Categories": "tag",
  "ExchangeRates": "arrow-right-left", "Notifications": "bell", "Counterparties": "users",
+ "Plan": "target", "Household": "users",
 }
 DEFAULT_SECTION_ICON = "user"
 LIGHT_INK, DARK_INK = "#2F3B8F", "#B4BFFF"   # --brand-ink, light and dark

@@ -61,7 +61,7 @@
                         <div class="card-body border-bottom" data-row>
                             <input type="hidden" name="Incomes[@i].Key" value="@x.Key" data-key />
                             <div class="row g-2 align-items-end">
-                                <div class="col-md-4">
+                                <div class="col-md-3">
                                     <label class="form-label small">Who pays it</label>
                                     <input class="form-control" name="Incomes[@i].Source" value="@x.Source" list="plan-payers" placeholder="e.g. My employer" data-source-name />
                                 </div>
@@ -82,11 +82,11 @@
                                         }
                                     </select>
                                 </div>
-                                <div class="col-6 col-md-2 d-flex gap-2 align-items-center">
+                                <div class="col-6 col-md-3 d-flex gap-2 align-items-center">
                                     <div class="form-check mb-2">
                                         <input class="form-check-input" type="checkbox" name="Incomes[@i].IsGuaranteed" value="true" id="g-@i" checked="@x.IsGuaranteed" data-guaranteed />
                                         <input type="hidden" name="Incomes[@i].IsGuaranteed" value="false" />
-                                        <label class="form-check-label small" for="g-@i">I can count on it</label>
+                                        <label class="form-check-label small" for="g-@i">Count on it</label>
                                     </div>
                                     <button type="button" class="btn btn-sm btn-light ms-auto" data-remove aria-label="Remove this income"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                                 </div>
@@ -202,7 +202,7 @@
     <div class="card-body border-bottom" data-row>
         <input type="hidden" name="Incomes[__i__].Key" value="__i__" data-key />
         <div class="row g-2 align-items-end">
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <label class="form-label small">Who pays it</label>
                 <input class="form-control" name="Incomes[__i__].Source" list="plan-payers" placeholder="e.g. My employer" data-source-name />
             </div>
@@ -223,11 +223,11 @@
                     }
                 </select>
             </div>
-            <div class="col-6 col-md-2 d-flex gap-2 align-items-center">
+            <div class="col-6 col-md-3 d-flex gap-2 align-items-center">
                 <div class="form-check mb-2">
                     <input class="form-check-input" type="checkbox" name="Incomes[__i__].IsGuaranteed" value="true" id="g-__i__" checked data-guaranteed />
                     <input type="hidden" name="Incomes[__i__].IsGuaranteed" value="false" />
-                    <label class="form-check-label small" for="g-__i__">I can count on it</label>
+                    <label class="form-check-label small" for="g-__i__">Count on it</label>
                 </div>
                 <button type="button" class="btn btn-sm btn-light ms-auto" data-remove aria-label="Remove this income"><i class="bi bi-trash3" aria-hidden="true"></i></button>
             </div>
