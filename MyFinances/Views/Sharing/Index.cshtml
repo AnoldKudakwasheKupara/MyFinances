@@ -1,0 +1,277 @@
+@model MyFinances.Contracts.SharingResponse
+@using MyFinances.Contracts
+@{
+    ViewData["Title"] = "Sharing";
+    var inviteLink = ViewBag.InviteLink as string;
+    var members = (List<MemberResponse>)ViewBag.Members;
+    var open = Model.Shares.Where(s => s.Status == ShareStatus.Active || (s.Status == ShareStatus.Invited && !s.InviteExpired)).ToList();
+    var past = Model.Shares.Except(open).ToList();
+    string When(DateTime utc) => MyFinances.Services.Clock.ToLocal(utc).ToString("d MMM yyyy");
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Sharing</h1>
+        <p class="page-lede">
+            Let a partner see your household plan with their own MyFinances account: the lines and goals you choose, read-only.
+            Nothing is shared until you share it, and you can stop at any time.
+        </p>
+    </div>
+</div>
+
+<div class="alert alert-light d-flex align-items-start gap-2" role="status">
+    <i class="bi bi-house-heart" aria-hidden="true"></i>
+    <span>@Model.Statement</span>
+</div>
+
+@if (inviteLink != null)
+{
+    <div class="card mb-3">
+        <div class="card-header"><span class="panel-title">Send this link yourself</span></div>
+        <div class="card-body">
+            <p class="small text-muted">Email is not set up here, so no email went out. Send this link to them by message. It works once, for @Sharing.InviteDays days, and only for an account with the address you invited. It is shown this once.</p>
+            <input class="form-control" type="text" readonly value="@inviteLink" aria-label="Invite link" onclick="this.select()" />
+        </div>
+    </div>
+}
+
+<div class="row g-3">
+
+    <div class="col-xl-7">
+
+        <div class="card mb-3">
+            <div class="card-header">
+                <span class="panel-title">People you share with</span>
+                <span class="panel-note">@open.Count of @Sharing.MaxOpen</span>
+            </div>
+            @if (open.Count == 0)
+            {
+                <div class="card-body"><p class="text-muted mb-0">No one yet.</p></div>
+            }
+            else
+            {
+                <ul class="list-rows">
+                    @foreach (var s in open)
+                    {
+                        <li class="list-row">
+                            <span class="cat-icon tone-teal"><i class="bi bi-@(s.Status == ShareStatus.Active ? "people" : "envelope")" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <span class="list-row-title">@(s.PartnerName ?? s.InviteEmail)</span>
+                                <span class="list-row-sub">
+                                    @Sharing.Text(s.Status)
+                                    @if (s.Status == ShareStatus.Active)
+                                    {
+                                        <text>· since @When(s.AcceptedAt ?? s.CreatedAt) · they can see what is shared below</text>
+                                    }
+                                    else if (s.InviteExpiresAt is { } expires)
+                                    {
+                                        <text>· sent to @s.InviteEmail · the link works until @When(expires)</text>
+                                    }
+                                    @if (s.MemberName != null)
+                                    {
+                                        <text>· in the household as @s.MemberName</text>
+                                    }
+                                </span>
+                            </div>
+                            <div class="list-row-end">
+                                <form asp-action="Revoke" method="post" data-confirm="Stop sharing with @(s.PartnerName ?? s.InviteEmail)? They will see nothing of yours from now on.">
+                                    <input type="hidden" name="id" value="@s.Id" />
+                                    <button class="btn btn-sm btn-light" type="submit">@(s.Status == ShareStatus.Active ? "Stop sharing" : "Cancel invite")</button>
+                                </form>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="card-body border-top">
+                <form asp-action="Invite" method="post" class="row g-2 align-items-end">
+                    <div class="col-sm-6">
+                        <label class="form-label" for="invite-email">Their email</label>
+                        <input class="form-control" id="invite-email" name="email" type="email" maxlength="@Sharing.MaxEmail" autocomplete="off" required />
+                    </div>
+                    <div class="col-sm-4">
+                        <label class="form-label" for="invite-member">In your household as</label>
+                        <select class="form-select" id="invite-member" name="memberId">
+                            <option value="">Not recorded</option>
+                            @foreach (var m in members)
+                            {
+                                <option value="@m.Id">@m.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-sm-2">
+                        <button class="btn btn-primary w-100" type="submit">Invite</button>
+                    </div>
+                    <div class="col-12 form-text">
+                        They sign in with their own account (or make one with this address) and accept. The link works once, for @Sharing.InviteDays days.
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">What is shared</span></div>
+            <div class="card-body">
+                <p class="small text-muted">Each line and goal is private until you share it. A shared line shows its planned amount, what was spent, what is left and where the money went. A personal allowance can be shared as one total, never what it went on.</p>
+                <h2 class="h6 fw-bold mt-3">Plan lines this cycle</h2>
+                @if (Model.Lines.Count == 0)
+                {
+                    <p class="text-muted small mb-0">No plan yet. <a asp-controller="Plan" asp-action="Index">Make a plan</a> to share its lines.</p>
+                }
+                else
+                {
+                    <ul class="list-rows">
+                        @foreach (var l in Model.Lines)
+                        {
+                            var shared = l.Visibility == ShareVisibility.Shared;
+                            <li class="list-row">
+                                <span class="cat-icon tone-teal"><i class="bi bi-@l.Icon" aria-hidden="true"></i></span>
+                                <div class="list-row-main">
+                                    <span class="list-row-title">@l.Name</span>
+                                    <span class="list-row-sub">@(!shared ? "Private" : l.PrivateAllowance ? "Shared as one total" : "Shared")</span>
+                                </div>
+                                <div class="list-row-end d-flex gap-1 flex-wrap justify-content-end">
+                                    @if (!shared || l.PrivateAllowance)
+                                    {
+                                        <form asp-action="Line" method="post">
+                                            <input type="hidden" name="id" value="@l.LineId" /><input type="hidden" name="shared" value="true" />
+                                            <button class="btn btn-sm btn-light" type="submit">Share</button>
+                                        </form>
+                                    }
+                                    @if (l.CanBePrivateAllowance && !(shared && l.PrivateAllowance))
+                                    {
+                                        <form asp-action="Line" method="post">
+                                            <input type="hidden" name="id" value="@l.LineId" /><input type="hidden" name="shared" value="true" /><input type="hidden" name="privateAllowance" value="true" />
+                                            <button class="btn btn-sm btn-light" type="submit">Share as one total</button>
+                                        </form>
+                                    }
+                                    @if (shared)
+                                    {
+                                        <form asp-action="Line" method="post">
+                                            <input type="hidden" name="id" value="@l.LineId" /><input type="hidden" name="shared" value="false" />
+                                            <button class="btn btn-sm btn-light" type="submit">Keep private</button>
+                                        </form>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                <h2 class="h6 fw-bold mt-4">Goals</h2>
+                @if (Model.Goals.Count == 0)
+                {
+                    <p class="text-muted small mb-0">No goals yet.</p>
+                }
+                else
+                {
+                    <ul class="list-rows">
+                        @foreach (var g in Model.Goals)
+                        {
+                            var shared = g.Visibility == ShareVisibility.Shared;
+                            <li class="list-row">
+                                <span class="cat-icon tone-teal"><i class="bi bi-@g.Icon" aria-hidden="true"></i></span>
+                                <div class="list-row-main">
+                                    <span class="list-row-title">@g.Name</span>
+                                    <span class="list-row-sub">@(shared ? "Shared, with its progress" : "Private")</span>
+                                </div>
+                                <div class="list-row-end">
+                                    <form asp-action="Goal" method="post">
+                                        <input type="hidden" name="id" value="@g.GoalId" /><input type="hidden" name="shared" value="@((!shared).ToString().ToLowerInvariant())" />
+                                        <button class="btn btn-sm btn-light" type="submit">@(shared ? "Keep private" : "Share")</button>
+                                    </form>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                <h2 class="h6 fw-bold mt-4">Habit limits</h2>
+                <form asp-action="Habits" method="post" class="d-flex align-items-center gap-2 flex-wrap">
+                    <input type="hidden" name="shared" value="@((!Model.ShareHabitLimits).ToString().ToLowerInvariant())" />
+                    <span class="small flex-grow-1">@(Model.ShareHabitLimits ? "Shared: each habit's monthly limit, who set it and when, and this month's spending against it." : "Private.")</span>
+                    <button class="btn btn-sm btn-light" type="submit">@(Model.ShareHabitLimits ? "Keep private" : "Share")</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-5">
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">What they see</span></div>
+            <ul class="list-unstyled card-body mb-0 small">
+                @foreach (var item in Model.Shared)
+                {
+                    <li class="mb-2"><i class="bi bi-eye text-muted" aria-hidden="true"></i> @item</li>
+                }
+            </ul>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Never shared</span></div>
+            <ul class="list-unstyled card-body mb-0 small">
+                @foreach (var item in Model.NeverShared)
+                {
+                    <li class="mb-2"><i class="bi bi-eye-slash text-muted" aria-hidden="true"></i> @item</li>
+                }
+            </ul>
+            <div class="card-body pt-0 small text-muted">
+                Sharing is open on both sides: they see the same figures you do, and the shared page tells them you can see that they have it.
+                MyFinances does not support tracking another adult in secret.
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Shared with you</span></div>
+            @if (Model.SharedWithMe.Count == 0)
+            {
+                <div class="card-body"><p class="text-muted small mb-0">No one shares a household with you. When someone does, open their invite link to accept.</p></div>
+            }
+            else
+            {
+                <ul class="list-rows">
+                    @foreach (var s in Model.SharedWithMe)
+                    {
+                        <li class="list-row">
+                            <span class="cat-icon tone-teal"><i class="bi bi-house-heart" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <a class="list-row-title" asp-controller="SharedHousehold" asp-action="Index" asp-route-id="@s.ShareId">@s.OwnerName's household</a>
+                                <span class="list-row-sub">since @When(s.SharedSince)</span>
+                            </div>
+                            <div class="list-row-end">
+                                <form asp-action="Leave" method="post" data-confirm="Stop seeing @s.OwnerName's household?">
+                                    <input type="hidden" name="id" value="@s.ShareId" />
+                                    <button class="btn btn-sm btn-light" type="submit">Leave</button>
+                                </form>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        @if (past.Count > 0)
+        {
+            <div class="card">
+                <div class="card-header"><span class="panel-title">Ended</span></div>
+                <ul class="list-rows">
+                    @foreach (var s in past)
+                    {
+                        <li class="list-row">
+                            <div class="list-row-main">
+                                <span class="list-row-title">@(s.PartnerName ?? s.InviteEmail)</span>
+                                <span class="list-row-sub">
+                                    @(s.Status == ShareStatus.Invited ? "Invite expired" : Sharing.Text(s.Status))
+                                    @if (s.EndedAt is { } ended)
+                                    {
+                                        <text>· @When(ended)</text>
+                                    }
+                                </span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+</div>

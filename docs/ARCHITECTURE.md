@@ -58,6 +58,59 @@ Every financial row carries `UserId`. Two independent guards keep users apart:
 Receipts are served only through a controller that loads the
 transaction through the filtered context first.
 
+### Household sharing
+
+Household sharing (migration `HouseholdSharing`) is the one place where
+one person reads another person's rows. It is built so that the two
+guards above stay exactly as they are:
+
+- **The filters are never weakened.** No global filter knows about
+  shares. Everything the partner sees comes from one service,
+  `SharedHouseholdService`, the only code that calls
+  `IgnoreQueryFilters()` on another person's data. Every query it makes
+  carries an explicit `UserId == ownerId` and, for lines and goals,
+  `Visibility == Shared`.
+- **Reached only through an active share.** The owner's id is taken from
+  a `HouseholdShares` row with `Status == Active` and
+  `PartnerUserId == ` the signed-in user, looked up on each request. Any
+  other share id, an ended share, or an owner's own share returns 404
+  (the same answer as a share that does not exist), so ids reveal
+  nothing. The partner has no other way in: every owner endpoint still
+  goes through the filtered context and returns 404 to the partner (a
+  test walks the API and checks).
+- **Read-only.** The shared view is built in memory from the owner's
+  rows and returned as `SharedHouseholdResponse`; there is no write
+  path. The partner's own two writes (accept and leave) change only the
+  share row, with `ExecuteUpdateAsync` conditioned on the token or on
+  `PartnerUserId`, because the write guard would rightly refuse a
+  tracked save of a row the owner owns.
+- **Invites.** A 32-byte random token (base64url) is sent in the link;
+  only its SHA-256 hash is stored. It works once (the accept clears the
+  hash in the same conditional update), for 7 days, and only for an
+  account whose email matches the invited address. The accept page sends
+  `Referrer-Policy: no-referrer`. When email is off, the link is shown
+  to the owner once and never stored.
+- **What is shared.** Lines and goals are private by default
+  (`Visibility`), shared one by one on Settings › Sharing, and carried
+  over when the plan is saved again. The partner sees the running
+  cycle's shared lines (planned, spent, left, status and where the money
+  went), shared goals with their progress, spending per member on the
+  shared lines, allowance limits, and habit limits only when
+  `ShareHabitLimits` is on. A member line can be shared as a private
+  allowance: one total, never what it went on. Accounts, entries,
+  notes, income, saving, the verdict, payers and debts are never shared.
+- **Open on both sides.** Both pages say in plain words what is shared
+  and that the other person can see it. There is no hidden mode.
+- **Ending.** The owner revokes, the partner leaves; either is
+  immediate. Closing the owner's account deletes the shares (cascade);
+  closing the partner's account marks theirs Left first. The data
+  download lists the shares (no token) and the households shared with
+  you.
+
+Insights (`InsightsService`) are computed on the server from the same
+flows as the reports, over whole plan cycles (or calendar months) only,
+so their totals reconcile with the ledger.
+
 ## Database schema
 
 Money is `numeric(18,2)`; exchange rates are `numeric(18,8)`. Audit
@@ -69,9 +122,9 @@ Enums are stored as text so the database stays readable.
 | --- | --- | --- |
 | Microsoft SQL Server | PostgreSQL 16+ (Npgsql) | Same database setup as HrPortal, and the free host that works from Zimbabwe (Neon) offers PostgreSQL; a hosted SQL Server needs a card. EF Core keeps the code provider-neutral. |
 | `AspNetUsers` | `FullName` | Identity, `int` keys |
-| `UserSettings` | `UserId` (PK/FK), `ReportingCurrency`, `DateFormat`, `FinancialYearStartMonth`, `DefaultDashboardPeriod`, `BudgetWarningPercent`, `BudgetLimitPercent`, `Theme`, `BillReminderDays`, `EmailReminders`, `LedgerStartDate` (set on the starting position page; empty = from the first entry), `TipsEnabled` (default on) | one row per user |
+| `UserSettings` | `UserId` (PK/FK), `ReportingCurrency`, `DateFormat`, `FinancialYearStartMonth`, `DefaultDashboardPeriod`, `BudgetWarningPercent`, `BudgetLimitPercent`, `Theme`, `BillReminderDays`, `EmailReminders`, `LedgerStartDate` (set on the starting position page; empty = from the first entry), `TipsEnabled` (default on), `ShareHabitLimits` (default off; household sharing shows habit limits only when on) | one row per user |
 | `Accounts` | `Name`, `Type`, `Currency`, `OpeningBalance`, `OpeningDate`, `Description`, `IsArchived` | balance is never stored |
-| `Categories` | `Name`, `Kind` (Income/Expense), `Icon`, `IsActive`, `Group` (expense only; empty = guessed from the name), `IsHabit`, `MonthlyLimit` (expense only; reporting currency) | defaults seeded per user at sign-up; unique (`UserId`, `Kind`, `Name`) |
+| `Categories` | `Name`, `Kind` (Income/Expense), `Icon`, `IsActive`, `Group` (expense only; empty = guessed from the name), `IsHabit`, `MonthlyLimit` (expense only; reporting currency), `LimitSetAt` (when the limit last changed, for the shared view) | defaults seeded per user at sign-up; unique (`UserId`, `Kind`, `Name`) |
 | `ExchangeRates` | `FromCurrency`, `ToCurrency`, `Rate`, `EffectiveDate` | entered by hand; unique per pair and day |
 | `Transactions` | `Date`, `Type`, `Description`, `Amount`, `Currency`, `AccountId`, `ToAccountId`, `ToAmount`, `TransferRate`, `CategoryId`, `Notes`, receipt columns, `ReportingCurrency`, `ReportingRate`, `ReportingAmount`, `ReportingRateDate`, `CounterpartyId`, `SpenderId` (expenses only), `OutsideArrangement` (expenses to someone with a standing arrangement; empty = worked out), `Intent` (expenses only: Planned/Unplanned/Impulse; empty = not tagged), `Source`, `CreatedAt`, `UpdatedAt` | the ledger |
 | `Counterparties` | `Name`, `NormalizedName`, `Kind` (Person/Employer/Organisation/Merchant), `Relationship`, `Notes`, `IsActive`, `RemindOn` (People › reminder to ask for repayment), `GiftAskAfter` ("Was this a gift or a loan?" waits until this day after a Gift answer) | payers and payees; unique (`UserId`, `NormalizedName`) — spacing and case ignored |
@@ -79,10 +132,10 @@ Enums are stored as text so the database stays readable.
 | `Budgets` | `Name`, `CategoryId`, `Period`, `Amount`, `Currency`, `StartDate`, `EndDate` | kept as "Budget history"; the plan replaces them |
 | `Plans` | `Name`, `EffectiveFrom`, `PayDay` (1–28, default 1), `Currency`, `Notes`, `CreatedAt`, `UpdatedAt` | one row per version; unique (`UserId`, `EffectiveFrom`); a version runs until the next one starts |
 | `PlanIncomes` | `PlanId`, `CounterpartyId` (the payer), `ExpectedAmount`, `Currency`, `Frequency` (Weekly/Fortnightly/Monthly/Quarterly/Yearly/Irregular), `Kind` (Job/Business/Casual/Allowance/Support/Benefit/Investment/Other, default Other; the `StartingPositionAndCovers` migration made incomes from an employer Job), `LowestUsualAmount` (optional), `IsGuaranteed`, `SortOrder` | cascades from the plan; a payer used here cannot be deleted, and a merge moves it |
-| `PlanLines` | `PlanId`, `ParentId` (a sub-line's line; one level deep), `CounterpartyId` (sub-lines only), `Name`, `CategoryId` or `Group`, `MemberId`, `Mode` (Fixed/PercentOfIncome), `Value`, `PlanIncomeId` (the income a percent is of; empty = all income counted on), `Behaviour` (Fixed/Variable/Lumpy), `Rollover`, `Ceiling`, `Notes`, `SortOrder` | cascades from the plan, sub-lines from their line; a category, member or payee used here cannot be deleted |
+| `PlanLines` | `PlanId`, `ParentId` (a sub-line's line; one level deep), `CounterpartyId` (sub-lines only), `Name`, `CategoryId` or `Group`, `MemberId`, `Mode` (Fixed/PercentOfIncome), `Value`, `PlanIncomeId` (the income a percent is of; empty = all income counted on), `Behaviour` (Fixed/Variable/Lumpy), `Rollover`, `Ceiling`, `Notes`, `SortOrder`, `Visibility` (Private/Shared, default Private), `IsPrivateAllowance` (a shared member line shown as one total) | cascades from the plan, sub-lines from their line; a category, member or payee used here cannot be deleted |
 | `PlanAdjustments` | `PlanId`, `CycleStart`, `FromLineId`, `ToLineId`, `Amount`, `Notes`, `CreatedAt` | a move of money between lines for one cycle; an empty line is saving. The plan itself never changes |
 | `Arrangements` | `CounterpartyId`, `Amount`, `Currency`, `Frequency` (Monthly/PerTerm/Yearly/CaseByCase), `Note`, `CreatedAt`, `UpdatedAt` | a standing arrangement with a payee; unique (`UserId`, `CounterpartyId`), cascades from the payee; a merge moves it |
-| `SavingsGoals` | `Name`, `Description`, `TargetAmount`, `Currency`, `TargetDate`, `AccountId`, `Status`, `Order` (planned saving reaches goals in this order), `Kind` (Standard/Emergency/SinkingFund), `DueDate` (sinking funds), `CoverMonths` (emergency fund, 1–24, default 3), `ReviewedOn` (sinking funds' yearly check) | one emergency fund per person; the `SavingsAndGoalTimelines` migration made the first goal named like an emergency fund one, put it first, and numbered the rest in the order the goals page showed them |
+| `SavingsGoals` | `Name`, `Description`, `TargetAmount`, `Currency`, `TargetDate`, `AccountId`, `Status`, `Order` (planned saving reaches goals in this order), `Kind` (Standard/Emergency/SinkingFund), `DueDate` (sinking funds), `CoverMonths` (emergency fund, 1–24, default 3), `ReviewedOn` (sinking funds' yearly check), `Visibility` (Private/Shared, default Private) | one emergency fund per person; the `SavingsAndGoalTimelines` migration made the first goal named like an emergency fund one, put it first, and numbered the rest in the order the goals page showed them |
 | `GoalContributions` | `GoalId`, `Date`, `Amount` (negative = withdrawal), `TransactionId`, `BillPaymentId` (a confirmed payday transfer), `IsOpening` (the "already saved" amount from the starting position; at most one per goal) | cascades from the goal and from the bill payment |
 | `Drawdowns` | `TransactionId` (the expense), `Source` (Line/Goal/NextCycle), `CycleStart`, `LineKey`, `LineName`, `Amount`, `Currency` (the plan's), `GoalId` and `GoalContributionId` (the withdrawal), `AdjustmentId` (a line move), `FromLine`, `NextCycleStart` (a borrow), `Reason`, `RepaidOn`, `RepaidContributionId`, `CreatedAt` | what covered an overspend; index (`UserId`, `CycleStart`); cascades from the transaction, the goal and the withdrawal |
 | `GoalTargetChanges` | `GoalId`, `ChangedOn`, `OldTarget`, `NewTarget`, `OldDate`, `NewDate`, `CreatedAt` | a goal re-targeted keeps its history; cascades from the goal |
@@ -103,6 +156,7 @@ Enums are stored as text so the database stays readable.
 | `ImportRows` | `BatchId`, `Line`, `Raw`, `Date`, `Description`, `Amount` (positive), `Type`, `Currency`, `AccountId`, `CategoryId`, `CounterpartyId`, `Payer`, `Balance`, `Status` (Waiting/Posted/Skipped), `Problem`, `DuplicateOfId`, `RuleId`, `TransactionId` | nothing is posted until reviewed; a likely duplicate is flagged, not blocked; cascades from its import and is removed before the ledger on closing |
 | `MatchRules` | `Contains` (normalised words), `CounterpartyId`, `CategoryId`, `Learned`, `Used` | unique (`UserId`, `Contains`); the longest match wins |
 | `TransactionChanges` | `TransactionId`, `Batch` (one save), `ChangedAt`, `ChangedBy` (website/phone/import/undo/recurring), `Field`, `OldValue`, `NewValue` (as shown), `OldRaw` (for undo) | the edit history; a "Created" row marks a new entry; cascades from its ledger row and is removed before the ledger on closing |
+| `HouseholdShares` | `UserId` (the owner), `PartnerUserId` (empty until accepted; `SET NULL` if the partner's sign-in goes), `InviteEmail`, `TokenHash` (SHA-256 of the invite token; cleared on accept), `TokenExpiresAt`, `Status` (Invited/Active/Revoked/Left), `MemberId` (who the partner is in the household; `SET NULL`), `CreatedAt`, `AcceptedAt`, `EndedAt` | one invite or share; unique `TokenHash` where set; indexes (`PartnerUserId`, `Status`) and (`UserId`, `Status`); cascades from the owner |
 
 Foreign keys from the ledger to accounts and categories are `NO ACTION`
 and the services refuse the delete: an account or category with history

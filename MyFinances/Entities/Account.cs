@@ -72,6 +72,9 @@ namespace MyFinances.Entities
         /// <summary>The habit's monthly limit in the reporting currency; empty for none.</summary>
         public decimal? MonthlyLimit { get; set; }
 
+        /// <summary>When the habit limit was last set or changed, for "set by … on …" in the shared view.</summary>
+        public DateTime? LimitSetAt { get; set; }
+
         public DateTime CreatedAt { get; set; }
     }
 
@@ -147,6 +150,9 @@ namespace MyFinances.Entities
         /// Exports and downloads always carry the real figures.
         /// </summary>
         public bool HideAmounts { get; set; }
+
+        /// <summary>Habit limits, and this month's spending against them, show in the shared household view.</summary>
+        public bool ShareHabitLimits { get; set; }
 
         public DateTime UpdatedAt { get; set; }
     }

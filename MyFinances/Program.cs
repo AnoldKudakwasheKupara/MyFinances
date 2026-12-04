@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
@@ -205,6 +205,9 @@ builder.Services.AddScoped<MyFinances.Services.Reporting.Analytics>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<MyFinances.Services.Reporting.ReportService>();
 builder.Services.AddScoped<DataExportService>();
+builder.Services.AddScoped<SharedHouseholdService>();
+builder.Services.AddScoped<SharingService>();
+builder.Services.AddScoped<InsightsService>();
 builder.Services.AddScoped<MyFinances.Controllers.Api.IdempotencyFilter>();
 builder.Services.AddHostedService<ReminderEmailWorker>();
 

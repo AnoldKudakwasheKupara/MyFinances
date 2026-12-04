@@ -104,6 +104,9 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(ImportRoutes.Review, typeof(ImportReviewPage));
 		Routing.RegisterRoute(ImportRoutes.Row, typeof(ImportRowPage));
 		Routing.RegisterRoute(ImportRoutes.Rules, typeof(RulesPage));
+		Routing.RegisterRoute(SharingRoutes.Sharing, typeof(SharingPage));
+		Routing.RegisterRoute(SharingRoutes.Shared, typeof(SharedHouseholdPage));
+		Routing.RegisterRoute(SharingRoutes.Insights, typeof(InsightsPage));
 
 		foreach (var (route, page) in SettingsRoutes.All)
 			Routing.RegisterRoute(route, page);

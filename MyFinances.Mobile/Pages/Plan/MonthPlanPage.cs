@@ -1,4 +1,4 @@
-using MyFinances.Contracts;
+﻿using MyFinances.Contracts;
 using MyFinances.Entities;
 using MyFinances.Mobile.Services;
 using MyFinances.Mobile.ViewModels;
@@ -220,7 +220,15 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 		_notice.Show(loaded.Problem);
 
 		if (loaded.Value != null)
+		{
+			// The running cycle also feeds the plan widget.
+			if (shown == null && !loaded.FromCache)
+				Widget.UpdatePlan(loaded.Value is { HasPlan: true, IsCurrent: true } m
+					? new PlanCycleSummary(m.CycleStart, m.CycleEnd, m.DaysLeft, m.Currency, m.LeftToSpend, m.Verdict, null)
+					: null);
+
 			Draw(loaded.Value);
+		}
 	}
 
 	private void Draw(PlanMonthResponse m)

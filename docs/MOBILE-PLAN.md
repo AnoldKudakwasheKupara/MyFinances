@@ -6,7 +6,7 @@ Decided on 2 December 2026:
 | --- | --- |
 | How it is built | .NET MAUI in C#, so the app shares its models with the website |
 | Phones | Android first; iPhone later (needs a Mac or a cloud build and an Apple developer account) |
-| What it does | Everything the website does: every module and all twenty-two reports |
+| What it does | Everything the website does: every module and all twenty-three reports |
 | Without signal | Record now, send later; everything last seen stays readable |
 
 ## How the pieces fit
@@ -93,6 +93,8 @@ page points the app elsewhere.
 - **App lock**: a 4–6 digit PIN, with fingerprint or face where the phone has it; asks on opening and after a minute away; blocks screenshots while on.
 - **Settings** as short pages: Profile, Security, Money & dates, Budgets & bills, Notifications, Appearance, Your data, App version.
 - **Home-screen widget** with the balance, this month's spending and "+ Add".
+- **Plan widget** with what is left to spend this cycle, the verdict and the days left ("Hidden" when amounts are hidden; a tap opens the Plan page).
+- **Sharing** (Settings › Sharing), **Shared household** and **Insights** (More), as on the website; sharing changes need a connection.
 - **Bill reminders** have Mark paid and Snooze (until the next morning) on the notification.
 - **First-run guide** for someone with no accounts: currency, first account, optional budget.
 - **Accessibility**: 48 dp touch targets, darker grey text, descriptions on icon-only buttons.

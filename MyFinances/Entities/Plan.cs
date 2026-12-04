@@ -148,6 +148,18 @@ namespace MyFinances.Entities
 
         public int SortOrder { get; set; }
 
+        /// <summary>
+        /// Shown in the shared household view, or kept private (the default).
+        /// Carried to the same line when the plan is saved again.
+        /// </summary>
+        public ShareVisibility Visibility { get; set; } = ShareVisibility.Private;
+
+        /// <summary>
+        /// A personal allowance the household agreed to keep private: the
+        /// shared view shows its total only, never what it went on.
+        /// </summary>
+        public bool IsPrivateAllowance { get; set; }
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime UpdatedAt { get; set; }

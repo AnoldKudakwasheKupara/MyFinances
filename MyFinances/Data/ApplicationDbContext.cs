@@ -61,6 +61,7 @@ namespace MyFinances.Data
         public DbSet<MatchRule> MatchRules => Set<MatchRule>();
         public DbSet<TransactionChange> TransactionChanges => Set<TransactionChange>();
         public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
+        public DbSet<HouseholdShare> HouseholdShares => Set<HouseholdShare>();
 
         /// <summary>
         /// The keys that sign cookies and antiforgery tokens. Kept in the
@@ -280,6 +281,7 @@ namespace MyFinances.Data
                 e.Property(l => l.Group).HasConversion<string>().HasMaxLength(20);
                 e.Property(l => l.Mode).HasConversion<string>().HasMaxLength(20);
                 e.Property(l => l.Behaviour).HasConversion<string>().HasMaxLength(10);
+                e.Property(l => l.Visibility).HasConversion<string>().HasMaxLength(10);
                 e.HasOne(l => l.Plan)
                     .WithMany(p => p.Lines)
                     .HasForeignKey(l => l.PlanId)
@@ -348,6 +350,7 @@ namespace MyFinances.Data
                 e.Property(g => g.Icon).HasMaxLength(40);
                 e.Property(g => g.Status).HasConversion<string>().HasMaxLength(10);
                 e.Property(g => g.Kind).HasConversion<string>().HasMaxLength(12);
+                e.Property(g => g.Visibility).HasConversion<string>().HasMaxLength(10);
                 e.HasOne(g => g.Account)
                     .WithMany()
                     .HasForeignKey(g => g.AccountId)
@@ -626,6 +629,23 @@ namespace MyFinances.Data
                 e.Property(r => r.Path).HasMaxLength(300);
                 e.HasIndex(r => new { r.UserId, r.Key }).IsUnique();
                 e.HasIndex(r => r.CreatedAt);
+                Owned(e);
+            });
+
+            builder.Entity<HouseholdShare>(e =>
+            {
+                e.Property(s => s.InviteEmail).HasMaxLength(256);
+                e.Property(s => s.TokenHash).HasMaxLength(64);
+                e.Property(s => s.Status).HasConversion<string>().HasMaxLength(10);
+                // The partner's account: closing it ends the share (see
+                // UserSetupService.ClearLedgerAsync) and empties this link.
+                e.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.PartnerUserId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(s => s.Member).WithMany().HasForeignKey(s => s.MemberId).OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(s => s.TokenHash).IsUnique().HasFilter("\"TokenHash\" IS NOT NULL");
+                e.HasIndex(s => new { s.PartnerUserId, s.Status });
+                e.HasIndex(s => new { s.UserId, s.Status });
+                // The owner's rows only, like every other table. The partner's
+                // side reads it through SharedHouseholdService alone.
                 Owned(e);
             });
 

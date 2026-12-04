@@ -65,7 +65,8 @@ public sealed class SettingsPage : ContentPage
 			SettingsParts.Group("Organise",
 				Menu(Icons.Tags, "Categories", AppShell.Routes.Categories, "Income and expense categories"),
 				Menu(Icons.Exchange, "Exchange rates", AppShell.Routes.ExchangeRates, "Rates between your currencies"),
-				Menu(Icons.Bell, "Reminders", AppShell.Routes.Reminders, "Bills due, budgets over, debts late")),
+				Menu(Icons.Bell, "Reminders", AppShell.Routes.Reminders, "Bills due, budgets over, debts late"),
+				Menu(Icons.HouseUser, "Sharing", SharingRoutes.Sharing, "Let a partner see the plan lines you choose")),
 			SettingsParts.Group("Your data",
 				Menu(Icons.Download, "Your data", SettingsRoutes.Data, "Download a copy, or close your account")),
 			SettingsParts.Group("About", _version));

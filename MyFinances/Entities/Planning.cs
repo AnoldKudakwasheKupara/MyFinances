@@ -75,6 +75,9 @@ namespace MyFinances.Entities
         /// <summary>When the person last checked the amount still fits (sinking funds are reviewed yearly).</summary>
         public DateOnly? ReviewedOn { get; set; }
 
+        /// <summary>Shown, with its progress, in the shared household view; private by default.</summary>
+        public ShareVisibility Visibility { get; set; } = ShareVisibility.Private;
+
         public List<GoalContribution> Contributions { get; set; } = new();
 
         public List<GoalTargetChange> TargetChanges { get; set; } = new();

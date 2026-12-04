@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The plan widget's colours, copied from docs/design-tokens/myfinances.tokens.json
+  (light theme): the hero band and the verdict pills. RemoteViews cannot read
+  the app's XAML resources, so the values live here; keep them in step.
+-->
+<resources>
+    <color name="plan_widget_hero_from">#222C70</color>
+    <color name="plan_widget_hero_to">#161C4D</color>
+    <color name="plan_widget_on_hero">#FFFFFF</color>
+    <color name="plan_widget_on_hero_dim">#B7BEEA</color>
+    <color name="plan_widget_in">#1B7350</color>
+    <color name="plan_widget_in_bg">#E3F3EB</color>
+    <color name="plan_widget_amber">#8A5200</color>
+    <color name="plan_widget_amber_bg">#FFF0D1</color>
+    <color name="plan_widget_over">#BF2A2A</color>
+    <color name="plan_widget_over_bg">#FBE7E5</color>
+</resources>

@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
@@ -24,13 +24,16 @@ namespace MyFinances.Services
         private readonly TransactionSearch _search;
         private readonly ReceiptStorage _receipts;
         private readonly CurrentUser _currentUser;
+        private readonly SharedHouseholdService _sharedWithMe;
 
         public DataExportService(
             ApplicationDbContext context,
             TransactionSearch search,
             ReceiptStorage receipts,
-            CurrentUser currentUser)
+            CurrentUser currentUser,
+            SharedHouseholdService sharedWithMe)
         {
+            _sharedWithMe = sharedWithMe;
             _context = context;
             _search = search;
             _receipts = receipts;
@@ -49,7 +52,7 @@ namespace MyFinances.Services
             var data = new
             {
                 ExportedAt = DateTime.UtcNow,
-                Format = "MyFinances export, version 10",
+                Format = "MyFinances export, version 11",
                 Warning = Contracts.Reviews.PersonalDataWarning,
                 User = user,
                 Settings = await _context.UserSettings.AsNoTracking().FirstOrDefaultAsync(),
@@ -77,7 +80,12 @@ namespace MyFinances.Services
                 RegularEntries = await _context.RecurringEntries.AsNoTracking().OrderBy(r => r.Id).ToListAsync(),
                 Imports = await _context.ImportBatches.AsNoTracking().Include(b => b.Rows.OrderBy(r => r.Line)).OrderBy(b => b.Id).ToListAsync(),
                 MatchRules = await _context.MatchRules.AsNoTracking().OrderBy(r => r.Id).ToListAsync(),
-                EditHistory = await _context.TransactionChanges.AsNoTracking().OrderBy(c => c.Id).ToListAsync()
+                EditHistory = await _context.TransactionChanges.AsNoTracking().OrderBy(c => c.Id).ToListAsync(),
+                // Who the household is shared with; never the invite tokens.
+                HouseholdShares = await _context.HouseholdShares.AsNoTracking().OrderBy(s => s.Id)
+                    .Select(s => new { s.Id, s.InviteEmail, Status = s.Status.ToString(), s.MemberId, s.CreatedAt, s.AcceptedAt, s.EndedAt })
+                    .ToListAsync(),
+                SharedWithMe = await _sharedWithMe.SharedWithMeAsync()
             };
 
             using var buffer = new MemoryStream();

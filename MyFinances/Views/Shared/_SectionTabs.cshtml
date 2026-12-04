@@ -1,5 +1,6 @@
 @* Plan and People each hold several of the older pages. The selector pill switches
-   between them (Month, Save, Invest, where projects live too; People, Payers and payees, Debts, Household), as the style
+   between them (Month, Save, Invest, where projects live too; People, Payers and payees, Debts, Household, Shared household;
+   Activity's Entries, Insights, Import and Rules), as the style
    direction asks, instead of giving every page its own sidebar item. *@
 @{
     var current = ViewContext.RouteData.Values["controller"] as string;
@@ -12,16 +13,18 @@
             ("Save", "Goals"),
             ("Invest", "Holdings")
         ],
-        "People" or "Counterparties" or "Debts" or "Household" =>
+        "People" or "Counterparties" or "Debts" or "Household" or "SharedHousehold" =>
         [
             ("People", "People"),
             ("Payers and payees", "Counterparties"),
             ("Debts and loans", "Debts"),
-            ("Household", "Household")
+            ("Household", "Household"),
+            ("Shared household", "SharedHousehold")
         ],
-        "Transactions" or "Imports" or "Rules" =>
+        "Transactions" or "Imports" or "Rules" or "Insights" =>
         [
             ("Entries", "Transactions"),
+            ("Insights", "Insights"),
             ("Import", "Imports"),
             ("Rules", "Rules")
         ],
@@ -36,7 +39,7 @@
     var sectionName = current switch
     {
         "Plan" or "Budgets" or "Goals" or "Holdings" or "Projects" or "Reviews" => "Plan",
-        "Transactions" or "Imports" or "Rules" => "Activity",
+        "Transactions" or "Imports" or "Rules" or "Insights" => "Activity",
         "Bills" or "Recurring" => "Bills",
         _ => "People"
     };

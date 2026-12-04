@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MyFinances.Contracts;
 using MyFinances.Data;
 using MyFinances.Entities;
@@ -472,6 +472,18 @@ namespace MyFinances.Services
                 }
             }
 
+            // What the owner shared stays shared on the same line (Settings › Sharing).
+            var sharing = await StoredSharingAsync(id, from);
+
+            foreach (var line in lines)
+            {
+                if (sharing.TryGetValue(PlanMath.Key(line), out var shared))
+                {
+                    line.Visibility = shared.Visibility;
+                    line.IsPrivateAllowance = shared.IsPrivateAllowance && line.MemberId != null && line.CategoryId == null && line.Group == null;
+                }
+            }
+
             Plan plan;
 
             try
@@ -565,6 +577,24 @@ namespace MyFinances.Services
         /// The incomes a save replaces or follows: the version being changed,
         /// else the one running just before the new one starts.
         /// </summary>
+        private async Task<Dictionary<string, (ShareVisibility Visibility, bool IsPrivateAllowance)>> StoredSharingAsync(int? id, DateOnly from)
+        {
+            var planId = id ?? await _context.Plans
+                .Where(p => p.EffectiveFrom <= from)
+                .OrderByDescending(p => p.EffectiveFrom)
+                .Select(p => (int?)p.Id)
+                .FirstOrDefaultAsync();
+
+            if (planId == null)
+                return [];
+
+            var stored = await _context.PlanLines.AsNoTracking().Include(l => l.Counterparty).Where(l => l.PlanId == planId).ToListAsync();
+
+            return stored
+                .GroupBy(PlanMath.Key)
+                .ToDictionary(g => g.Key, g => (g.First().Visibility, g.First().IsPrivateAllowance));
+        }
+
         private async Task<List<PlanIncome>> StoredIncomesAsync(int? id, DateOnly from)
         {
             var planId = id ?? await _context.Plans
@@ -1086,6 +1116,17 @@ namespace MyFinances.Services
         {
             entries ??= await EntriesAsync(Back(versions, cycle).Start, cycle.End);
             var covers = await CoversAsync();
+
+            return Evaluate(versions, cycle, today, rates, reporting, entries, adjustments, covers, goalDays);
+        }
+
+        /// <summary>
+        /// A cycle worked out from records already loaded, rollover included:
+        /// the same sums as the month view. The shared household view loads
+        /// the owner's records itself and calls this, so the figures match.
+        /// </summary>
+        public static PlanEvaluation Evaluate(List<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry> entries, IReadOnlyList<PlanAdjustment> adjustments, IReadOnlyList<PlanCover> covers, PlanGoalDays? goalDays = null)
+        {
             var carried = Carried(versions, cycle, today, rates, reporting, entries, adjustments, covers);
 
             return PlanMath.Evaluate(cycle, versions.Count > 0, today, entries, rates, carried, reporting, cycle.End.AddDays(1), adjustments, goalDays, covers);
@@ -1202,7 +1243,7 @@ namespace MyFinances.Services
         }
 
         /// <summary>The earliest cycle a rollover into this one can come from.</summary>
-        private static PlanCycle Back(IReadOnlyList<Plan> versions, PlanCycle cycle)
+        public static PlanCycle Back(IReadOnlyList<Plan> versions, PlanCycle cycle)
         {
             var earliest = cycle;
 
@@ -1257,8 +1298,11 @@ namespace MyFinances.Services
         }
 
         /// <summary>Every drawdown, as the month view reads it: what covered spending beyond a line, and from where.</summary>
-        public async Task<List<PlanCover>> CoversAsync() =>
-            (await _context.Drawdowns
+        public Task<List<PlanCover>> CoversAsync() => CoversAsync(_context.Drawdowns);
+
+        /// <summary>The same from the drawdowns given (the shared view passes the owner's).</summary>
+        public static async Task<List<PlanCover>> CoversAsync(IQueryable<Drawdown> drawdowns) =>
+            (await drawdowns
                 .AsNoTracking()
                 .Select(d => new
                 {
@@ -1291,9 +1335,12 @@ namespace MyFinances.Services
             .ToList();
 
         /// <summary>Income and expenses in a range, with what the plan needs to place them.</summary>
-        private async Task<List<PlanEntry>> EntriesAsync(DateOnly from, DateOnly to)
+        private Task<List<PlanEntry>> EntriesAsync(DateOnly from, DateOnly to) => EntriesAsync(_context.Transactions, from, to);
+
+        /// <summary>The same from the ledger given (the shared view passes the owner's).</summary>
+        public static async Task<List<PlanEntry>> EntriesAsync(IQueryable<Transaction> ledger, DateOnly from, DateOnly to)
         {
-            var rows = await _context.Transactions
+            var rows = await ledger
                 .AsNoTracking()
                 .Where(t => (t.Type == TransactionType.Income || t.Type == TransactionType.Expense) && t.Date >= from && t.Date <= to)
                 .Select(t => new

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MyFinances.Data;
 using MyFinances.Entities;
 
@@ -24,6 +24,7 @@ namespace MyFinances.Services.Reporting
             new("spending-by-member", "Spending by member", "people", "What each person in the household spent, the account holder included, by group."),
             new("family-support-and-giving", "Family support and giving", "gift", "Per person and month: what went inside their standing arrangement, outside it, and in all."),
             new("habit-spending", "Habit spending", "cup-hot", "Each habit category month by month, against its limit."),
+            new("insights", "Spending insights", "lightning-charge", "Each group's share of spending over the last cycles, the biggest changes, and costs that come at the same time each year.", UsesRange: false),
             new("intent", "Planned, unplanned and impulse", "signpost-split", "Spending each month by whether it was planned, unplanned or on impulse, as you tagged it."),
             new("account-balances", "Account balances", "bank", "What each account held on a day, in its own currency and yours.", UsesRange: false),
             new("cash-flow", "Monthly cash flow", "water", "Everything that moved in and out of your accounts, including debt principal."),
@@ -52,6 +53,7 @@ namespace MyFinances.Services.Reporting
         private readonly ArrangementService _arrangements;
         private readonly PeopleService _people;
         private readonly ProjectService _projects;
+        private readonly InsightsService _insights;
 
         public ReportService(
             ApplicationDbContext context,
@@ -67,8 +69,10 @@ namespace MyFinances.Services.Reporting
             PlanService plans,
             ArrangementService arrangements,
             PeopleService people,
-            ProjectService projects)
+            ProjectService projects,
+            InsightsService insights)
         {
+            _insights = insights;
             _people = people;
             _projects = projects;
             _plans = plans;
@@ -149,6 +153,7 @@ namespace MyFinances.Services.Reporting
                 case "family-support-and-giving": await GivingAsync(report); break;
                 case "habit-spending": await HabitsAsync(report); break;
                 case "intent": await IntentAsync(report); break;
+                case "insights": await InsightsAsync(report); break;
                 case "account-balances": await BalancesAsync(report); break;
                 case "cash-flow": await CashFlowAsync(report); break;
                 case "plan-vs-actual": await PlanVsActualAsync(report); break;
@@ -163,6 +168,42 @@ namespace MyFinances.Services.Reporting
             }
 
             return report;
+        }
+
+        /// <summary>
+        /// The insights as a table: each group's share of spending per whole
+        /// cycle, with the drift, the biggest changes and the month-of-year
+        /// patterns as notes. The same figures as the Insights page.
+        /// </summary>
+        private async Task InsightsAsync(Report report)
+        {
+            var insights = await _insights.BuildAsync(report.Range.End);
+
+            report.Columns.Add(new("Group"));
+            report.Columns.AddRange(insights.Periods.Select(p => new ReportColumn(p.Label, true)));
+
+            foreach (var g in insights.Groups)
+                report.Add([g.Name, .. g.Shares.Select(s => ReportCell.Percent(s))]);
+
+            if (insights.Periods.Count > 0)
+                report.Totals = [$"Spent ({report.Currency})", .. insights.Periods.Select(p => ReportCell.Money(p.Spent, report.Currency))];
+
+            report.Notes.Add($"Shares of spending per {(insights.Basis.StartsWith("Pay") ? "pay cycle" : "calendar month")}, the running one left out.");
+            report.Notes.AddRange(insights.Drift);
+
+            if (insights.ChangesBetween != null && insights.Changes.Count > 0)
+            {
+                report.Notes.Add($"Biggest changes, {insights.ChangesBetween}:");
+                report.Notes.AddRange(insights.Changes.Select(c => c.Text));
+            }
+
+            report.Notes.AddRange(insights.Patterns.Select(p => p.Text));
+            report.Notes.Add(insights.PatternsNote);
+
+            if (insights.Periods.Count == 0)
+                report.Notes.Add("No whole cycle has spending yet. Insights show once there is one.");
+
+            NoteUnconverted(report, insights.Unconverted);
         }
 
         private static void NoteUnconverted(Report report, int count)

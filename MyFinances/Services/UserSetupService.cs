@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MyFinances.Data;
 using MyFinances.Entities;
 
@@ -107,11 +107,16 @@ namespace MyFinances.Services
         /// <summary>
         /// Removes a person's ledger and the tables that hang off it (the
         /// edit history and import rows), the ones the database does not
-        /// clear when their sign-in is deleted. Run it in the same
+        /// clear when their sign-in is deleted, and ends every household
+        /// share they are the partner of. Run it in the same
         /// database transaction as the delete.
         /// </summary>
         public async Task<int> ClearLedgerAsync(int userId)
         {
+            // Households shared with this person stop being shared; the ones
+            // they share go with their records.
+            await SharedHouseholdService.EndForPartnerAsync(_context, userId);
+
             await _context.TransactionChanges.IgnoreQueryFilters().Where(c => c.UserId == userId).ExecuteDeleteAsync();
             await _context.ImportRows.IgnoreQueryFilters().Where(r => r.UserId == userId).ExecuteDeleteAsync();
 

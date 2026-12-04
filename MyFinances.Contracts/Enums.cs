@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace MyFinances.Entities
 {
@@ -483,5 +483,33 @@ namespace MyFinances.Entities
         Posted = 1,
 
         Skipped = 2
+    }
+
+    /// <summary>
+    /// Whether a plan line or a goal shows in the shared household view.
+    /// Private until the owner shares it: nothing is shared by default.
+    /// </summary>
+    public enum ShareVisibility
+    {
+        Private = 0,
+
+        Shared = 1
+    }
+
+    /// <summary>
+    /// Where a household share stands. Invited until the partner accepts
+    /// the link; Active while they can see the shared view; Revoked when
+    /// the owner stops it; Left when the partner leaves or closes their
+    /// account. Only Active gives access.
+    /// </summary>
+    public enum ShareStatus
+    {
+        Invited = 0,
+
+        Active = 1,
+
+        Revoked = 2,
+
+        Left = 3
     }
 }

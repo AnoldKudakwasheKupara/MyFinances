@@ -87,6 +87,9 @@ public static class MauiProgram
 		builder.Services.AddTransient<ImportReviewPage>();
 		builder.Services.AddTransient<ImportRowPage>();
 		builder.Services.AddTransient<RulesPage>();
+		builder.Services.AddTransient<SharingPage>();
+		builder.Services.AddTransient<SharedHouseholdPage>();
+		builder.Services.AddTransient<InsightsPage>();
 		builder.Services.AddTransient<ReportsPage>();
 		builder.Services.AddTransient<ReportPage>();
 		builder.Services.AddTransient<SettingsPage>();

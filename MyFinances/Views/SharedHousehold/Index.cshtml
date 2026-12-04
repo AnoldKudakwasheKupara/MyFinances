@@ -1,0 +1,224 @@
+@model MyFinances.Contracts.SharedHouseholdResponse?
+@using MyFinances.Contracts
+@using MyFinances.Services
+@{
+    ViewData["Title"] = "Shared household";
+    var shares = (List<SharedWithMe>)ViewBag.Shares;
+    var m = Model;
+    string M(decimal v) => Money.Format(v, m!.Currency);
+    string Width(decimal percent) => Math.Clamp(percent, 0, 100).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    string Window(DateOnly from, DateOnly to) => from.Year == to.Year ? $"{from:d MMM} – {to:d MMM yyyy}" : $"{from:d MMM yyyy} – {to:d MMM yyyy}";
+}
+
+@if (m == null)
+{
+    <div class="page-head">
+        <div>
+            <h1 class="page-heading">Shared household</h1>
+            <p class="page-lede">A household plan someone shares with you, read-only.</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-house-heart" aria-hidden="true"></i></div>
+            <div class="empty-title">No one shares a household with you</div>
+            <p class="empty-text">
+                When a partner shares their plan, they send you a link. Open it while signed in to accept.
+                To share your own plan, go to <a asp-controller="Sharing" asp-action="Index">Settings › Sharing</a>.
+            </p>
+        </div>
+    </div>
+    return;
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">@m.OwnerName's household</h1>
+        <p class="page-lede">@m.Statement</p>
+    </div>
+    <div class="page-actions">
+        <form asp-controller="Sharing" asp-action="Leave" method="post" data-confirm="Stop seeing @m.OwnerName's household?">
+            <input type="hidden" name="id" value="@m.ShareId" />
+            <button class="btn btn-light" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Leave</button>
+        </form>
+    </div>
+</div>
+
+@if (shares.Count > 1)
+{
+    <nav class="d-flex gap-2 flex-wrap mb-3" aria-label="Households shared with you">
+        @foreach (var s in shares)
+        {
+            <a class="btn btn-sm @(s.ShareId == m.ShareId ? "btn-primary" : "btn-light")" asp-route-id="@s.ShareId">@s.OwnerName</a>
+        }
+    </nav>
+}
+
+<p class="small text-muted mb-3">
+    @(m.HasPlan ? Window(m.CycleStart, m.CycleEnd) : "No plan is running") · @m.DaysLeft @(m.DaysLeft == 1 ? "day" : "days") to go · read-only
+</p>
+
+<div class="stat-grid">
+    <div class="stat-card is-hero">
+        <div class="stat-top"><span class="stat-label">Left on the shared lines</span><span class="stat-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@M(m.Left)</div>
+        <div class="stat-note">of @M(m.Planned) planned</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Spent on them</span><span class="stat-icon"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@M(m.Spent)</div>
+        <div class="stat-note">this cycle</div>
+    </div>
+</div>
+
+<div class="row g-3 mt-1">
+    <div class="col-xl-8">
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Shared lines</span><span class="panel-note">in @m.Currency</span></div>
+            @if (m.Lines.Count == 0)
+            {
+                <div class="card-body"><p class="text-muted mb-0">No line is shared yet.</p></div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-stack mb-0">
+                        <thead>
+                            <tr>
+                                <th>Line</th>
+                                <th class="text-end">Planned</th>
+                                <th class="text-end">Spent</th>
+                                <th class="text-end">Left</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var line in m.Lines)
+                            {
+                                var percent = line.Planned > 0 ? line.Spent / line.Planned * 100 : line.Spent > 0 ? 100 : 0;
+                                <tr>
+                                    <td data-label="Line">
+                                        <div class="d-flex align-items-center gap-2 fw-semibold"><i class="bi bi-@line.Icon text-muted" aria-hidden="true"></i> @line.Name</div>
+                                        <div class="meter mt-2 @PlanLook.Meter(line.Status)" role="progressbar" aria-valuenow="@((int)percent)" aria-valuemin="0" aria-valuemax="100" aria-label="@line.Name: @percent.ToString("0")% of the plan used">
+                                            <span style="width:@Width(percent)%"></span>
+                                        </div>
+                                        @if (line.PrivateAllowance)
+                                        {
+                                            <div class="small text-muted mt-1"><i class="bi bi-lock" aria-hidden="true"></i> A private allowance: shown as one total.</div>
+                                        }
+                                        else if (line.ByCategory.Count > 0)
+                                        {
+                                            <ul class="list-unstyled small mt-2 mb-0 ps-3 border-start">
+                                                @foreach (var c in line.ByCategory)
+                                                {
+                                                    <li class="d-flex justify-content-between gap-2"><span>@c.Name</span><span class="num">@M(c.Amount)</span></li>
+                                                }
+                                            </ul>
+                                        }
+                                        @if (line.Ceiling is { } ceiling && ceiling > line.Planned)
+                                        {
+                                            <div class="small text-muted">may stretch to @M(ceiling)</div>
+                                        }
+                                    </td>
+                                    <td data-label="Planned" class="text-end num">@M(line.Planned)</td>
+                                    <td data-label="Spent" class="text-end num">@M(line.Spent)</td>
+                                    <td data-label="Left" class="text-end num">@M(line.Left)</td>
+                                    <td data-label="Status">
+                                        <span class="status-pill @PlanLook.Tone(line.Status, null)"><i class="bi bi-@PlanLook.Icon(line.Status, null)" aria-hidden="true"></i> @line.StatusText</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        @if (m.Limits.Count > 0)
+        {
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">Agreed limits</span></div>
+                <ul class="list-rows">
+                    @foreach (var l in m.Limits)
+                    {
+                        <li class="list-row">
+                            <span class="cat-icon tone-teal"><i class="bi bi-@(l.MemberName != null ? "person" : "cup-hot")" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <span class="list-row-title">@l.Name</span>
+                                <span class="list-row-sub">@l.Sentence</span>
+                                <span class="list-row-sub">@l.Kind · set by @l.SetBy on @Clock.ToLocal(l.SetOn).ToString("d MMM yyyy")</span>
+                            </div>
+                            <div class="list-row-end"><span class="amount num">@Money.Format(l.Spent, l.Currency) of @Money.Format(l.Limit, l.Currency)</span></div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Spent by each person</span></div>
+            @if (m.Members.Count == 0)
+            {
+                <div class="card-body"><p class="text-muted small mb-0">Nothing spent on the shared lines yet.</p></div>
+            }
+            else
+            {
+                <ul class="list-rows">
+                    @foreach (var p in m.Members)
+                    {
+                        <li class="list-row">
+                            <span class="cat-icon tone-teal"><i class="bi bi-person" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <span class="list-row-title">@p.Name@(p.IsYou ? " (you)" : "")</span>
+                                <span class="list-row-sub">@string.Join(" · ", p.ByLine.Select(b => $"{b.Name} {M(b.Amount)}"))</span>
+                            </div>
+                            <div class="list-row-end"><span class="amount num">@M(p.Spent)</span></div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Shared goals</span></div>
+            @if (m.Goals.Count == 0)
+            {
+                <div class="card-body"><p class="text-muted small mb-0">No goal is shared.</p></div>
+            }
+            else
+            {
+                <ul class="list-rows">
+                    @foreach (var g in m.Goals)
+                    {
+                        <li class="list-row d-block">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="cat-icon tone-teal"><i class="bi bi-@g.Icon" aria-hidden="true"></i></span>
+                                <div class="list-row-main">
+                                    <span class="list-row-title">@g.Name</span>
+                                    <span class="list-row-sub">@Money.Format(g.Saved, g.Currency) of @Money.Format(g.Target, g.Currency)@(g.DueDate is { } due ? $" · by {due:d MMM yyyy}" : "")</span>
+                                </div>
+                                <span class="amount num">@g.Percent.ToString("0")%</span>
+                            </div>
+                            <div class="meter mt-2" role="progressbar" aria-valuenow="@((int)g.Percent)" aria-valuemin="0" aria-valuemax="100" aria-label="@g.Name: @g.Percent.ToString("0")% saved">
+                                <span style="width:@Width(g.Percent)%"></span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="card">
+            <div class="card-header"><span class="panel-title">What is shared with you</span></div>
+            <ul class="list-unstyled card-body mb-0 small">
+                @foreach (var item in m.Shared)
+                {
+                    <li class="mb-2"><i class="bi bi-eye text-muted" aria-hidden="true"></i> @item</li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>

@@ -94,7 +94,13 @@ The architecture, schema and money rules are in
   saving and an edit history on each entry; a note of days with nothing
   recorded on the month view; and an eye that hides every amount on
   screen. Every download says it holds personal data.
-- **Reports** — twenty-two reports, including planned, unplanned and impulse spending, plan vs actual, project spending, investments (put in, value, gain or loss), family support and giving, spending by group (needs, family
+- **Sharing and insights** — invite a partner to see the plan lines and
+  goals you choose, read-only, with their own account (nothing is shared
+  until you share it, and either of you can stop at any time); insights
+  on how each group's share of spending has moved, the biggest changes
+  and costs that come at the same time each year; and an Android widget
+  with what is left to spend this cycle.
+- **Reports** — twenty-three reports, including spending insights, including planned, unplanned and impulse spending, plan vs actual, project spending, investments (put in, value, gain or loss), family support and giving, spending by group (needs, family
   support, giving…), income by source, spending by recipient, spending by
   household member, habit spending, the saving rate and who owes whom, each exportable to CSV and PDF with exactly
   the figures shown.
