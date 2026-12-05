@@ -23,12 +23,13 @@
     </div>
 </div>
 
-<form method="post" asp-action="Edit" data-plan-editor data-rates="@ratesJson">
+<form method="post" asp-action="Edit" data-steps data-plan-editor data-rates="@ratesJson">
     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
     <div class="row g-3">
         <div class="col-xl-8">
 
+            <div data-step data-step-title="The basics">
             <div class="card mb-3">
                 <div class="card-header"><span class="panel-title">The plan</span></div>
                 <div class="card-body">
@@ -50,7 +51,9 @@
                     </div>
                 </div>
             </div>
+            </div>
 
+            <div data-step data-step-title="Money coming in">
             <div class="card mb-3">
                 <div class="card-header">
                     <span class="panel-title">Money coming in</span>
@@ -76,7 +79,9 @@
                     <p class="small text-muted mt-2 mb-0" data-learner-note role="status"></p>
                 </div>
             </div>
+            </div>
 
+            <div data-step data-step-title="What you spend">
             <div class="card mb-3">
                 <div class="card-header">
                     <span class="panel-title">Plan lines</span>
@@ -100,7 +105,9 @@
                     <span class="small text-muted ms-2">Each expense counts on the most specific line: someone's line first, then a category, then a group. The rest shows as "Not in the plan".</span>
                 </div>
             </div>
+            </div>
 
+            <div data-step data-step-title="Start and save">
             <div class="card mb-3">
                 <div class="card-body">
                     <fieldset>
@@ -121,6 +128,7 @@
                         <button class="btn btn-primary" type="submit">Save plan</button>
                     </div>
                 </div>
+            </div>
             </div>
         </div>
 

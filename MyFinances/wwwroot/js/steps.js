@@ -22,7 +22,7 @@
         bar.setAttribute("role", "group");
         bar.setAttribute("aria-label", "Progress");
         bar.innerHTML = '<div class="mf-steps__label" aria-live="polite"></div><div class="mf-steps__dots" aria-hidden="true"></div>';
-        form.insertBefore(bar, steps[0]);
+        steps[0].parentNode.insertBefore(bar, steps[0]);
         var label = bar.querySelector(".mf-steps__label");
         var dots = bar.querySelector(".mf-steps__dots");
         steps.forEach(function () { dots.appendChild(document.createElement("i")); });
@@ -38,8 +38,20 @@
 
         var back = button("Back", "mf-btn mf-btn--ghost", function () { show(current - 1); });
         var next = button("Next", "mf-btn mf-btn--primary", function () { advance(); });
-        actions.insertBefore(back, actions.firstChild);
-        actions.appendChild(next);
+
+        // Normally Back and Next join the form's own buttons. When those sit inside a step (the
+        // plan editor), the buttons would vanish with it, so Back and Next get a bar of their own.
+        var lastStep = steps[steps.length - 1];
+        if (lastStep.contains(actions)) {
+            var nav = document.createElement("div");
+            nav.className = "form-actions mf-steps__nav";
+            nav.appendChild(back);
+            nav.appendChild(next);
+            lastStep.parentNode.insertBefore(nav, lastStep.nextSibling);
+        } else {
+            actions.insertBefore(back, actions.firstChild);
+            actions.appendChild(next);
+        }
 
         function stepValid(index) {
             var fields = steps[index].querySelectorAll("input, select, textarea");
