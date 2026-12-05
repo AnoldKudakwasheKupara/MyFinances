@@ -1,6 +1,6 @@
 # MyFinances: UI/UX Improvement Plan
 
-Status: in progress on branch `ui-revamp`. The web is being built first; the phone app has not been started. Last updated 4 December 2026.
+Status: in progress. The web is being built first (work now lands on `master`); the phone app has not been started. Last updated 5 December 2026.
 
 ### Build progress
 
@@ -17,6 +17,26 @@ Status: in progress on branch `ui-revamp`. The web is being built first; the pho
 | UX-5 Quick add | Started | "Who spent it" chips with "+ New" on the web entry form | Payer chips, docked Save, effect toast with Undo, repeat last, the W4 dialog; the phone |
 | UX-6 to UX-8 | Not started | | |
 | UX-9 Web | Started | The shell above | Tables with bulk actions, master and detail, dialogs, print and export, web onboarding split view |
+
+### Progress on `master`, 5 December 2026 (web)
+
+The feature work from the app plan (phases 1 to 9) is built. This is where the look and ease of use stands.
+
+**Done, against the style guide**
+- Plan Month copies example W3: title line with the cycle controls, hero and cards, a sticky-header table beside a side column. The move form asks for the amount first.
+- Entry form: what it needs first (amount, date, description, account, category, payee, who spent it); planned or not, project, note and receipt sit under "More details", which opens by itself when it holds a value or an error.
+- Activity: a day-grouped table with one search box; the other filters sit under "More filters".
+- Long forms are steps (`form[data-steps]`, `steps.js`): Plan editor (4 steps), Debts, Bills, Goals, Holdings, Recurring (3 each), Accounts (2). Progress dots, Back and Next, Save on the last step; a refused field reopens its step.
+- Accounts are optional everywhere on the web: an entry or regular entry with no account goes to a hidden automatic account (`Accounts.IsAutomatic`), left out of every list, net worth and the balance report. A transfer still needs two accounts.
+- New components in the tokens and the guide: DataTable, SplitLayout and TitleLine, MoreDetails, FormSteps.
+
+**Still open (nothing below has been restyled or stepped)**
+- New entry as a dialog over the list (example W4: Out, In, Move, Lend; payee chips; category tiles; N to open, Ctrl+Enter to save). Today it is a page with the same grouping.
+- Phone width of the new screens has not been seen in a browser (the app refuses to be framed, and the test window would not resize). The stacking rules are written but unchecked.
+- Pages with no guide example yet, to add to the guide first: Imports, Sharing, Insights, Projects, People ledger, Start (starting position), Watch list, Reviews, Rules, Recurring list, Counterparties, Budgets, Exchange rates, Categories, Reports, Settings.
+- Bills, Debts and Goals saves still need an account on the server (their forms list real accounts only); Imports and the starting position likewise. Route them through the automatic account as entries and regular entries are.
+- The phone app is unchanged: it still asks for an account and has its own first-run guide.
+- Dark theme not walked through page by page; UX-0, UX-3, UX-2b and the backend side of UX-2a are not started.
 
 ### Handover: where we stopped and how to continue
 
