@@ -34,8 +34,8 @@ The feature work from the app plan (phases 1 to 9) is built. This is where the l
 - New entry as a dialog over the list (example W4: Out, In, Move, Lend; payee chips; category tiles; N to open, Ctrl+Enter to save). Today it is a page with the same grouping.
 - Phone width of the new screens has not been seen in a browser (the app refuses to be framed, and the test window would not resize). The stacking rules are written but unchecked.
 - Pages with no guide example yet, to add to the guide first: Imports, Sharing, Insights, Projects, People ledger, Start (starting position), Watch list, Reviews, Rules, Recurring list, Counterparties, Budgets, Exchange rates, Categories, Reports, Settings.
-- Bills, Debts and Goals saves still need an account on the server (their forms list real accounts only); Imports and the starting position likewise. Route them through the automatic account as entries and regular entries are.
-- The phone app is unchanged: it still asks for an account and has its own first-run guide.
+- Checked: Bills, Debts, Goals, Imports and the starting position only check an account when one is given, so they were already optional; a posted entry with none goes to the hidden account.
+- The phone no longer asks for an account (App 3.2, on `master`). Its screens have not been restyled to the guide, and its first-run guide is unchanged.
 - Dark theme not walked through page by page; UX-0, UX-3, UX-2b and the backend side of UX-2a are not started.
 
 ### Handover: where we stopped and how to continue
