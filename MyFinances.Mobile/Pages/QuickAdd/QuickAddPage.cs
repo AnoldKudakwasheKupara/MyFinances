@@ -612,16 +612,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			_scroll.Content = _body;
 		}
 
-		if (Active().Count == 0)
-		{
-			_notice.Show("Add an account first: transactions are recorded against one. That needs a connection the first time.", Icons.Warning);
-			_save.IsEnabled = false;
-		}
-		else
-		{
-			_notice.Hide();
-			_save.IsEnabled = true;
-		}
+		// An account is optional, as on the website; only a transfer needs one.
+		_notice.Hide();
+		_save.IsEnabled = true;
 
 		// The first time: the default account, else the last one used, else the first.
 		if (!_filled)
@@ -636,6 +629,10 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		if (Account(_toAccountId) is not { IsArchived: false })
 			_toAccountId = null;
+
+		// With no accounts at all, entries start on "None".
+		if (_accountId == null)
+			_noAccount = true;
 
 		if (_categoryId != null && !Choosable().Any(c => c.Id == _categoryId))
 			_categoryId = null;
@@ -826,6 +823,17 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private Currency? LendCurrency() =>
 		_noAccount ? _lendCurrency ?? _session.Me?.ReportingCurrency : Account(_accountId)?.Currency;
 
+	/// <summary>
+	/// Spending or income with no account is kept in the reporting currency
+	/// (the server files it in a hidden automatic account); a transfer always has one.
+	/// </summary>
+	private bool NoAccount => _noAccount && _kind != TransactionType.Transfer;
+
+	private Currency? EntryCurrency() =>
+		Lending ? LendCurrency()
+		: NoAccount ? _session.Me?.ReportingCurrency ?? Currency.USD
+		: Account(_accountId)?.Currency;
+
 	private void ShowAccounts()
 	{
 		_accountRow.Children.Clear();
@@ -835,7 +843,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		{
 			var account = a;
 
-			_accountRow.Children.Add(Chip(a.Name, a.Id == _accountId && !(Lending && _noAccount), () =>
+			_accountRow.Children.Add(Chip(a.Name, a.Id == _accountId && !NoAccount, () =>
 			{
 				_accountId = account.Id;
 				_noAccount = false;
@@ -858,8 +866,10 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			}
 		}
 
-		// A loan already in the records needs no account.
-		if (Lending)
+		// An account is optional for everything but a transfer. A loan with
+		// none is already in my records; spending or income with none is kept
+		// without one.
+		if (_kind != TransactionType.Transfer)
 		{
 			_accountRow.Children.Add(Chip("None", _noAccount, () =>
 			{
@@ -868,7 +878,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 				ShowAccounts();
 				ShowLend();
 				ShowAmounts();
-			}, sub: "in my records", description: "No account: the money is already in my records"));
+			}, sub: Lending ? "in my records" : "no account",
+				description: Lending ? "No account: the money is already in my records" : "No account"));
 		}
 	}
 
@@ -1163,15 +1174,18 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		var last = QuickAddMemory.Last(_session.Me?.Id);
 		var account = Account(last?.AccountId);
 
-		if (last == null || account is not { IsArchived: false })
+		// An entry with no account (0) can be repeated too, in the reporting currency.
+		if (last == null || (last.AccountId > 0 && account is not { IsArchived: false }))
 			return;
+
+		var lastCurrency = account?.Currency ?? _session.Me?.ReportingCurrency ?? Currency.USD;
 
 		var what = last.Description
 			?? (last.Type == TransactionType.Transfer
 				? Account(last.ToAccountId)?.Name is { } to ? $"Transfer to {to}" : "Transfer"
 				: _categories.FirstOrDefault(c => c.Id == last.CategoryId)?.Name ?? last.Type.ToString());
 
-		var amount = Amounts.Format(last.Amount, account.Currency);
+		var amount = Amounts.Format(last.Amount, lastCurrency);
 
 		_repeatRow.Children.Add(Chip("Repeat last", false, () => Repeat(last), Icons.Retry, $"{what} · {amount}",
 			$"Repeat last: {what}, {amount}"));
@@ -1181,7 +1195,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	{
 		var from = Account(_accountId);
 		var to = Account(_toAccountId);
-		var currency = Lending ? LendCurrency() : from?.Currency;
+		var currency = EntryCurrency();
 		var symbol = currency == null ? string.Empty : MyFinances.Services.Money.Symbol(currency.Value);
 
 		_amountText.Text = symbol + _amount.Display;
@@ -1303,7 +1317,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private void Repeat(QuickAddEntry last)
 	{
 		_kind = last.Type;
-		_accountId = last.AccountId;
+		// 0 was "None": keep the chosen account in the background for a later switch.
+		_noAccount = last.AccountId <= 0;
+		_accountId = last.AccountId > 0 ? last.AccountId : _accountId;
 		_toAccountId = Account(last.ToAccountId) is { IsArchived: false } ? last.ToAccountId : null;
 		_categoryId = last.CategoryId;
 		_payer = last.Counterparty;
@@ -1365,7 +1381,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	{
 		var query = new Dictionary<string, object> { ["type"] = _kind.ToString() };
 
-		if (_accountId is { } account)
+		if (!NoAccount && _accountId is { } account)
 			query["accountId"] = account;
 
 		// Read by the full form once it takes them (see the report); ignored until then.
@@ -1550,7 +1566,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	{
 		var amount = _amount.Value;
 		var received = _received.Value;
-		var from = Account(_accountId);
+		var from = NoAccount ? null : Account(_accountId);
 		var to = Account(_toAccountId);
 		var category = _kind == TransactionType.Transfer ? null : _categories.FirstOrDefault(c => c.Id == _categoryId);
 		var typed = _description.Text?.Trim() ?? string.Empty;
@@ -1563,7 +1579,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		_amountError.Show(_amount.IsEmpty || amount <= 0 ? "Enter an amount above zero."
 			: amount > MaxAmount ? "That amount is too large." : null);
-		_accountError.Show(from == null ? "Choose an account." : null);
+		_accountError.Show(from == null && !NoAccount
+			? _kind == TransactionType.Transfer ? "A transfer needs two accounts. Choose where the money comes from." : "Choose an account, or None."
+			: null);
 		_categoryError.Show(_kind != TransactionType.Transfer && category == null ? "Choose a category." : null);
 		_toError.Show(_kind == TransactionType.Transfer
 			? to == null ? "Choose where the money went." : to.Id == from?.Id ? "Choose a different account." : null
@@ -1592,7 +1610,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			Date = _date,
 			Description = description,
 			Amount = amount,
-			AccountId = from!.Id,
+			// 0 is "no account": the server files it in the hidden automatic one.
+			AccountId = from?.Id ?? 0,
 			ToAccountId = _kind == TransactionType.Transfer ? to!.Id : null,
 			ToAmount = _receivedSection.IsVisible ? received : null,
 			CategoryId = category?.Id,
@@ -1643,7 +1662,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		if (Read() is not { } request)
 			return;
 
-		var currency = Account(_accountId)!.Currency;
+		var currency = EntryCurrency() ?? Currency.USD;
 		var summary = $"{request.Description} · {Amounts.Format(request.Amount, currency)}";
 		var outbox = _sync.Outbox;
 

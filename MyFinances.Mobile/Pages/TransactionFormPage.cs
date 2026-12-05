@@ -401,11 +401,6 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_members = (await _data.LoadAsync(HouseholdParts.CacheKey, () => _api.GetAsync<List<MemberResponse>>("members"))).Value ?? _members;
 		_projects = (await _data.LoadAsync(ProjectsRoutes.ListKey, () => _api.GetAsync<List<ProjectResponse>>("projects"))).Value ?? _projects;
 
-		if (_accounts.Count == 0)
-		{
-			_notice.Show("Add an account first: transactions are recorded against one. That needs a connection the first time.", Icons.Warning);
-			_save.IsEnabled = false;
-		}
 	}
 
 	private async Task LoadServerAsync(int id)
@@ -527,6 +522,10 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_account.Items.Clear();
 		_toAccount.Items.Clear();
 
+		// An account is optional, as on the website: with none, the server
+		// files the entry in a hidden automatic account. Transfers need one.
+		_account.Items.Add("No account");
+
 		foreach (var a in _choosable)
 		{
 			var text = $"{a.Name} · {a.Currency}";
@@ -534,7 +533,8 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			_toAccount.Items.Add(text);
 		}
 
-		_account.SelectedIndex = accountId is { } id ? _choosable.FindIndex(a => a.Id == id) : (_choosable.Count == 1 ? 0 : -1);
+		// An entry in the hidden automatic account is not in the list, so it shows as "No account".
+		_account.SelectedIndex = accountId is { } id ? _choosable.FindIndex(a => a.Id == id) + 1 : (_choosable.Count == 1 ? 1 : 0);
 		_toAccount.SelectedIndex = toAccountId is { } to ? _choosable.FindIndex(a => a.Id == to) : -1;
 
 		AccountChanged();
@@ -643,15 +643,22 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 
 	private void AccountChanged()
 	{
-		var from = Selected(_account);
+		var from = From();
 		var to = Selected(_toAccount);
 
-		_amountCurrency.Text = from?.Currency.ToString() ?? string.Empty;
+		_amountCurrency.Text = EntryCurrency().ToString();
 		_receivedField.IsVisible = _kind == TransactionType.Transfer && from != null && to != null && from.Currency != to.Currency;
 
 		if (_receivedField.IsVisible)
 			_received.Placeholder = $"0.00 {to!.Currency}";
 	}
+
+	/// <summary>The account the money comes from or goes to; null for "No account".</summary>
+	private AccountResponse? From() =>
+		_account.SelectedIndex >= 1 && _account.SelectedIndex <= _choosable.Count ? _choosable[_account.SelectedIndex - 1] : null;
+
+	/// <summary>With no account, the entry is in the reporting currency.</summary>
+	private Currency EntryCurrency() => From()?.Currency ?? _session.Me?.ReportingCurrency ?? Currency.USD;
 
 	private AccountResponse? Selected(Picker picker) =>
 		picker.SelectedIndex >= 0 && picker.SelectedIndex < _choosable.Count ? _choosable[picker.SelectedIndex] : null;
@@ -698,7 +705,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 	{
 		var amount = 0m;
 		var received = 0m;
-		var from = Selected(_account);
+		var from = From();
 		var to = Selected(_toAccount);
 		var categoryId = CategoryId();
 		var description = _description.Text?.Trim() ?? string.Empty;
@@ -706,7 +713,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		_amountError.Show(!Parts.TryAmount(_amount.Text, out amount) || amount <= 0 ? "Enter an amount above zero."
 			: amount > MaxAmount ? "That amount is too large." : null);
 		_descriptionError.Show(description.Length == 0 ? "Say what it was." : description.Length > 200 ? "Keep it under 200 characters." : null);
-		_accountError.Show(from == null ? "Choose an account." : null);
+		_accountError.Show(_kind == TransactionType.Transfer && from == null ? "A transfer needs two accounts. Choose where the money comes from." : null);
 		_categoryError.Show(_kind != TransactionType.Transfer && categoryId == null ? "Choose a category." : null);
 		_toAccountError.Show(_kind == TransactionType.Transfer
 			? to == null ? "Choose where the money went." : to.Id == from?.Id ? "Choose a different account." : null
@@ -725,7 +732,8 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 			Date = DateOnly.FromDateTime(_date.Date ?? DateTime.Today),
 			Description = description,
 			Amount = amount,
-			AccountId = from!.Id,
+			// 0 is "no account": the server files it in the hidden automatic one.
+			AccountId = from?.Id ?? 0,
 			ToAccountId = _kind == TransactionType.Transfer ? to!.Id : null,
 			ToAmount = _receivedField.IsVisible ? received : null,
 			CategoryId = _kind == TransactionType.Transfer ? null : categoryId,
@@ -834,7 +842,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		if (Read() is not { } request)
 			return;
 
-		var currency = Selected(_account)!.Currency;
+		var currency = EntryCurrency();
 		var summary = $"{request.Description} · {Amounts.Format(request.Amount, currency)}";
 		var outbox = _sync.Outbox;
 
