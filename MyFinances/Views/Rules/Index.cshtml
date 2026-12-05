@@ -1,0 +1,103 @@
+@model List<MyFinances.Contracts.MatchRuleResponse>
+@using MyFinances.Contracts
+@using MyFinances.Entities
+@{
+    ViewData["Title"] = "Rules";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Activity", Url.Action("Index", "Transactions")!) };
+    var categories = (List<Category>)ViewData["Categories"]!;
+    var payers = (List<string>)ViewData["Payers"]!;
+    var edit = ViewData["Edit"] as int?;
+    var posted = ViewData["Posted"] as MatchRuleRequest;
+    var editing = edit is { } e ? Model.FirstOrDefault(r => r.Id == e) : null;
+    // A refused save keeps what was typed.
+    var contains = posted?.Contains ?? editing?.Contains;
+    var party = posted != null ? posted.Counterparty : editing?.CounterpartyName;
+    var categoryId = posted != null ? posted.CategoryId : editing?.CategoryId;
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Rules</h1>
+        <p class="page-lede">"When the description contains this, set the payer or payee and the category." Rules fill in imported rows; the app learns one each time you correct a row. You always review before anything is added.</p>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header"><span class="panel-title">@(editing != null ? "Change the rule" : "Add a rule")</span></div>
+    <div class="card-body">
+        <form asp-action="Save" asp-route-id="@editing?.Id" method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label" for="rule-contains">Description contains</label>
+                    <input id="rule-contains" name="Contains" class="form-control" maxlength="100" required value="@contains" placeholder="e.g. spar, zesa, netflix" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="rule-party">Payer or payee</label>
+                    <input id="rule-party" name="Counterparty" class="form-control" maxlength="100" list="rule-payers" autocomplete="off" value="@party" />
+                    <datalist id="rule-payers">
+                        @foreach (var p in payers)
+                        {
+                            <option value="@p"></option>
+                        }
+                    </datalist>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="rule-category">Category</label>
+                    <select id="rule-category" name="CategoryId" class="form-select">
+                        <option value="">Leave as it is</option>
+                        @foreach (var c in categories)
+                        {
+                            <option value="@c.Id" selected="@(c.Id == categoryId)">@c.Name (@(c.Kind == CategoryKind.Income ? "in" : "out"))</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="form-actions">
+                @if (editing != null)
+                {
+                    <a class="btn btn-light" asp-action="Index">Cancel</a>
+                }
+                <button type="submit" class="btn btn-primary">@(editing != null ? "Save the rule" : "Add the rule")</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="card">
+        <div class="empty-state is-compact">
+            <div class="empty-icon"><i class="bi bi-signpost-split" aria-hidden="true"></i></div>
+            <div class="empty-title">No rules yet</div>
+            <p class="empty-text">Import a statement and correct a few rows: the app remembers each correction as a rule, so the next import fills itself in.</p>
+            <a class="btn btn-light" asp-controller="Imports" asp-action="Index">Import a statement</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card">
+        <ul class="list-rows">
+            @foreach (var r in Model)
+            {
+                <li class="list-row">
+                    <span class="cat-icon tone-slate"><i class="bi bi-signpost-split" aria-hidden="true"></i></span>
+                    <div class="list-row-main">
+                        <span class="list-row-title">"@r.Contains"</span>
+                        <span class="list-row-sub">
+                            @(r.CounterpartyName ?? "payer as it is") · @(r.CategoryName ?? "category as it is")
+                            · @(r.Learned ? "learned from your edits" : "added by you")@(r.Used > 0 ? $" · used {r.Used} time{(r.Used == 1 ? "" : "s")}" : "")
+                        </span>
+                    </div>
+                    <div class="list-row-end d-flex gap-2">
+                        <a class="btn btn-light mf-btn--sm" asp-action="Index" asp-route-edit="@r.Id">Change</a>
+                        <form asp-action="Delete" asp-route-id="@r.Id" method="post">
+                            <button type="submit" class="btn btn-light mf-btn--sm" aria-label="Remove the rule for @r.Contains"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                        </form>
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
+}

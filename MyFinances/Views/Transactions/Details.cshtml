@@ -7,6 +7,7 @@
     ViewData["Crumbs"] = new List<(string, string)> { ("Transactions", Url.Action("Index")!) };
     await Preferences.GetAsync();
     var (effect, currency) = Display.Effect(t);
+    var here = Url.Action("Details", new { id = t.Id })!;
 }
 
 <div class="page-head">
@@ -105,6 +106,18 @@
                         </dd>
                     }
 
+                    @if (t.Intent != null)
+                    {
+                        <dt>Was it planned?</dt>
+                        <dd>@t.Intent</dd>
+                    }
+
+                    @if (t.Project != null)
+                    {
+                        <dt>Project</dt>
+                        <dd><a asp-controller="Projects" asp-action="Details" asp-route-id="@t.Project.Id">@t.Project.Name</a></dd>
+                    }
+
                     @if (!string.IsNullOrWhiteSpace(t.Notes))
                     {
                         <dt>Notes</dt>
@@ -157,6 +170,24 @@
             </div>
         </div>
 
+        @if (ViewData["Cover"] is MyFinances.Contracts.CoverOffer { Extra: > 0 } offer)
+        {
+            <div class="card">
+                <div class="card-header"><span class="panel-title">Over the line</span></div>
+                <div class="card-body">
+                    <partial name="_CoverOffer" model="(offer, here)" />
+                </div>
+            </div>
+        }
+
+        @if (ViewData["Covers"] is IReadOnlyList<MyFinances.Contracts.DrawdownResponse> { Count: > 0 } covers)
+        {
+            <div class="card">
+                <div class="card-header"><span class="panel-title">What covered it</span></div>
+                <partial name="_Drawdowns" model="(covers, here, false)" />
+            </div>
+        }
+
         @if (t.ReceiptPath != null)
         {
             <div class="card">
@@ -165,6 +196,44 @@
                     <span class="small text-truncate"><i class="bi bi-paperclip" aria-hidden="true"></i> @t.ReceiptFileName</span>
                     <a class="btn btn-sm btn-light" asp-action="Receipt" asp-route-id="@t.Id" target="_blank" rel="noopener">Open</a>
                 </div>
+            </div>
+        }
+
+        @if (ViewData["History"] is MyFinances.Contracts.TransactionHistoryResponse history)
+        {
+            <div class="card">
+                <div class="card-header">
+                    <span class="panel-title">Edit history</span>
+                    @if (history.CanUndo)
+                    {
+                        <form asp-action="Undo" asp-route-id="@t.Id" method="post" class="ms-auto">
+                            <button type="submit" class="btn btn-light mf-btn--sm" title="@history.UndoText"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo last save</button>
+                        </form>
+                    }
+                </div>
+                <ul class="list-rows">
+                    @foreach (var batch in history.Changes.GroupBy(c => (c.ChangedAt, c.ChangedBy)))
+                    {
+                        <li class="list-row">
+                            <span class="cat-icon tone-slate"><i class="bi bi-pencil" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <span class="list-row-title">Changed @MyFinances.Contracts.Capture.ByText(batch.Key.ChangedBy)</span>
+                                @foreach (var c in batch)
+                                {
+                                    <span class="list-row-sub">@c.Label: @(c.Field == "Amount" ? Money.MaskFigures(c.OldValue ?? "empty") : c.OldValue ?? "empty") → @(c.Field == "Amount" ? Money.MaskFigures(c.NewValue ?? "empty") : c.NewValue ?? "empty")</span>
+                                }
+                            </div>
+                            <span class="list-row-end small text-muted text-nowrap">@Clock.ToLocal(batch.Key.ChangedAt).ToString("d MMM yyyy, HH:mm")</span>
+                        </li>
+                    }
+                    <li class="list-row">
+                        <span class="cat-icon tone-slate"><i class="bi bi-plus-lg" aria-hidden="true"></i></span>
+                        <div class="list-row-main">
+                            <span class="list-row-title">Recorded @MyFinances.Contracts.Capture.ByText(history.CreatedBy)</span>
+                        </div>
+                        <span class="list-row-end small text-muted text-nowrap">@Clock.ToLocal(history.CreatedAt).ToString("d MMM yyyy, HH:mm")</span>
+                    </li>
+                </ul>
             </div>
         }
     </div>

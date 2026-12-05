@@ -68,6 +68,11 @@ public static class MauiProgram
 		builder.Services.AddTransient<ExchangeRatesPage>();
 		builder.Services.AddTransient<ExchangeRateFormPage>();
 		builder.Services.AddTransient<DebtsPage>();
+		builder.Services.AddTransient<PeoplePage>();
+		builder.Services.AddTransient<ProjectsPage>();
+		builder.Services.AddTransient<ProjectPage>();
+		builder.Services.AddTransient<ProjectFormPage>();
+		builder.Services.AddTransient<PersonPage>();
 		builder.Services.AddTransient<DebtPage>();
 		builder.Services.AddTransient<DebtFormPage>();
 		builder.Services.AddTransient<DebtPaymentPage>();
@@ -75,6 +80,16 @@ public static class MauiProgram
 		builder.Services.AddTransient<BillPage>();
 		builder.Services.AddTransient<BillFormPage>();
 		builder.Services.AddTransient<BillPaymentPage>();
+		builder.Services.AddTransient<RecurringPage>();
+		builder.Services.AddTransient<RecurringFormPage>();
+		builder.Services.AddTransient<RecurringConfirmPage>();
+		builder.Services.AddTransient<ImportsPage>();
+		builder.Services.AddTransient<ImportReviewPage>();
+		builder.Services.AddTransient<ImportRowPage>();
+		builder.Services.AddTransient<RulesPage>();
+		builder.Services.AddTransient<SharingPage>();
+		builder.Services.AddTransient<SharedHouseholdPage>();
+		builder.Services.AddTransient<InsightsPage>();
 		builder.Services.AddTransient<ReportsPage>();
 		builder.Services.AddTransient<ReportPage>();
 		builder.Services.AddTransient<SettingsPage>();
@@ -90,6 +105,11 @@ public static class MauiProgram
 		builder.Services.AddTransient<OnboardingPage>();
 		builder.Services.AddTransient<RemindersPage>();
 		builder.Services.AddTransient<CloseAccountPage>();
+		builder.Services.AddTransient<StartingPositionPage>();
+		builder.Services.AddTransient<WatchPage>();
+		builder.Services.AddTransient<WatchSettingsPage>();
+		builder.Services.AddTransient<MonthReviewPage>();
+		builder.Services.AddTransient<YearReviewPage>();
 		builder.Services.AddTransient<AppShell>();
 
 #if DEBUG

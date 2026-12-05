@@ -38,12 +38,17 @@
     // The same signs Money.Symbol uses on the server.
     var symbols = { USD: "$", ZAR: "R", GBP: "£", EUR: "€", ZWG: "ZWG " };
 
+    // The eye: while amounts are hidden, charts keep their shape but show no figures.
+    var hidden = document.documentElement.getAttribute("data-hide-amounts") === "true";
+
     function money(value, currency) {
+        if (hidden) { return "••••"; }
         var text = Math.abs(value).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         return (value < 0 ? "-" : "") + (symbols[currency] || currency + " ") + text;
     }
 
     function compact(value, currency) {
+        if (hidden) { return "••"; }
         var abs = Math.abs(value);
         var text = abs >= 1e6 ? (abs / 1e6).toFixed(1) + "m" : abs >= 1e4 ? (abs / 1e3).toFixed(0) + "k" : abs.toFixed(0);
         return (value < 0 ? "-" : "") + (symbols[currency] || currency + " ") + text;

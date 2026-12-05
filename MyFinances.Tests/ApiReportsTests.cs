@@ -26,8 +26,8 @@ namespace MyFinances.Tests
         private static readonly string[] Keys =
         [
             "income", "expenses", "income-vs-expenses", "spending-by-category",
-            "spending-by-group", "income-by-source", "spending-by-recipient", "spending-by-member", "family-support-and-giving", "habit-spending", "account-balances",
-            "cash-flow", "plan-vs-actual", "budget-performance", "savings-goals", "debt-summary", "net-worth"
+            "spending-by-group", "income-by-source", "spending-by-recipient", "spending-by-member", "family-support-and-giving", "habit-spending", "insights", "intent", "account-balances",
+            "cash-flow", "plan-vs-actual", "budget-performance", "savings", "savings-goals", "debt-summary", "people", "projects", "investments", "net-worth"
         ];
 
         private const string Range = "from=2026-10-01&to=2026-11-30";

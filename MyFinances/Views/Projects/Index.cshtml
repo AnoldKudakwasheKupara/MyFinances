@@ -1,0 +1,63 @@
+@model List<MyFinances.Contracts.ProjectResponse>
+@using MyFinances.Services
+@{
+    ViewData["Title"] = "Projects";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Invest", Url.Action("Index", "Holdings")!) };
+    var groups = Model.GroupBy(p => p.Status == ProjectStatus.Done).OrderBy(g => g.Key).ToList();
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Projects</h1>
+        <p class="page-lede">
+            Something with its own budget: building, a wedding, a small business. Tag spending to it in quick add or on the entry form,
+            and it shows what is spent, what is left and what is still to buy. A project that builds an asset adds its spending to that asset's cost.
+        </p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New project</a>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="card">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-tools" aria-hidden="true"></i></div>
+            <div class="empty-title">No projects yet</div>
+            <p class="empty-text">Add one with a budget, then tag its spending. A business project also takes its sales, so it can show the result.</p>
+            <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New project</a>
+        </div>
+    </div>
+}
+
+@foreach (var g in groups)
+{
+    <div class="card mb-3">
+        <div class="card-header"><span class="panel-title">@(g.Key ? "Done" : "Running and planned")</span><span class="panel-note">@g.Count() project(s)</span></div>
+        <ul class="list-rows">
+            @foreach (var p in g)
+            {
+                <li class="list-row d-block @(p.Status == ProjectStatus.Done ? "opacity-75" : "")">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="list-row-main">
+                            <a class="list-row-title" asp-action="Details" asp-route-id="@p.Id">@p.Name</a>
+                            <span class="list-row-sub">
+                                @p.Status@(p.Kind == ProjectKind.Business ? " · business" : "")@(p.HoldingName != null ? " · builds " + p.HoldingName : "")
+                                @if (p.ItemCount > 0)
+                                {
+                                    <text> · @p.ItemsDone of @p.ItemCount items bought</text>
+                                }
+                            </span>
+                        </div>
+                        @if (p.Result is { } result)
+                        {
+                            <span class="num fw-semibold @(result < 0 ? "text-danger" : "")" title="Sales in less costs out">@Money.Signed(result, p.Currency)</span>
+                        }
+                    </div>
+                    <partial name="_Meter" model="p" />
+                </li>
+            }
+        </ul>
+    </div>
+}

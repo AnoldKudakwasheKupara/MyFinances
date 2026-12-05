@@ -1,0 +1,314 @@
+@model MyFinances.Contracts.StartingPositionResponse
+@using System.Globalization
+@using MyFinances.Contracts
+@using MyFinances.Services
+@inject UserPreferences Preferences
+@{
+    ViewData["Title"] = "Starting position";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Settings", Url.Action("Index", "Settings")!) };
+    await Preferences.GetAsync();
+    var m = Model;
+    string Inv(decimal? v) => v?.ToString("0.##", CultureInfo.InvariantCulture) ?? "";
+    string Day(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var today = UserPreferences.Today;
+    var currencies = Enum.GetValues<Currency>();
+    // A refused save comes back with what was typed, so nothing is lost.
+    var posted = ViewData["Posted"] as StartingPositionRequest;
+    var newInvestments = posted?.Investments.Where(i => i.HoldingId == null).ToList() is { Count: > 0 } ni ? ni : [new StartInvestmentRequest { Currency = m.Currency }];
+    var newPeople = posted?.People is { Count: > 0 } np ? np : [new StartPersonRequest { Currency = m.Currency }];
+    decimal? Typed(decimal? stored, Func<StartingPositionRequest, decimal?> pick) => posted != null ? pick(posted) : stored;
+
+    async Task NewInvestment(string i, StartInvestmentRequest v)
+    {
+        <li class="list-row flex-wrap">
+            <span class="cat-icon tone-slate"><i class="bi bi-plus-lg" aria-hidden="true"></i></span>
+            <div class="list-row-main">
+                <label class="form-label small mb-1" for="start-holding-new-name-@i">Add an investment</label>
+                <input id="start-holding-new-name-@i" name="Investments[@i].Name" maxlength="100" class="form-control" placeholder="Name, such as a pension or shares" value="@v.Name" />
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <div style="width: 7rem">
+                    <label class="form-label small mb-1" for="start-holding-new-currency-@i">Currency</label>
+                    <select id="start-holding-new-currency-@i" name="Investments[@i].Currency" class="form-select">
+                        @foreach (var c in currencies)
+                        {
+                            <option value="@c" selected="@(c == v.Currency)">@c</option>
+                        }
+                    </select>
+                </div>
+                <div style="width: 10rem">
+                    <label class="form-label small mb-1" for="start-holding-new-value-@i">Value</label>
+                    <input id="start-holding-new-value-@i" name="Investments[@i].Value" type="number" step="0.01" min="0" inputmode="decimal" class="form-control text-end num" value="@Inv(v.Value)" />
+                </div>
+                <div style="width: 10rem">
+                    <label class="form-label small mb-1" for="start-holding-new-in-@i">Amount put in</label>
+                    <input id="start-holding-new-in-@i" name="Investments[@i].AmountPutIn" type="number" step="0.01" min="0" inputmode="decimal" class="form-control text-end num" placeholder="Optional" value="@Inv(v.AmountPutIn)" />
+                </div>
+            </div>
+        </li>
+    }
+
+    async Task NewPerson(string i, StartPersonRequest v)
+    {
+        <div class="row g-2 mb-3">
+            <div class="col-sm-6">
+                <label class="form-label small mb-1" for="start-person-direction-@i">Which way</label>
+                <select id="start-person-direction-@i" name="People[@i].Direction" class="form-select">
+                    <option value="@DebtDirection.OwedToMe" selected="@(v.Direction == DebtDirection.OwedToMe)">They owe me</option>
+                    <option value="@DebtDirection.IOwe" selected="@(v.Direction == DebtDirection.IOwe)">I owe them</option>
+                </select>
+            </div>
+            <div class="col-sm-6">
+                <label class="form-label small mb-1" for="start-person-name-@i">Who</label>
+                <input id="start-person-name-@i" name="People[@i].Person" maxlength="100" class="form-control" autocomplete="off" value="@v.Person" />
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label small mb-1" for="start-person-amount-@i">Amount</label>
+                <input id="start-person-amount-@i" name="People[@i].Amount" type="number" step="0.01" min="0" inputmode="decimal" class="form-control text-end num" value="@(v.Amount == 0 ? "" : Inv(v.Amount))" />
+            </div>
+            <div class="col-sm-3">
+                <label class="form-label small mb-1" for="start-person-currency-@i">Currency</label>
+                <select id="start-person-currency-@i" name="People[@i].Currency" class="form-select">
+                    @foreach (var c in currencies)
+                    {
+                        <option value="@c" selected="@(c == v.Currency)">@c</option>
+                    }
+                </select>
+            </div>
+            <div class="col-sm-5">
+                <label class="form-label small mb-1" for="start-person-date-@i">Since</label>
+                <input id="start-person-date-@i" name="People[@i].Date" type="date" class="form-control" max="@Day(today)" value="@(v.Date is { } since ? Day(since) : "")" />
+            </div>
+            <div class="col-12">
+                <label class="form-label small mb-1" for="start-person-description-@i">What for</label>
+                <input id="start-person-description-@i" name="People[@i].Description" maxlength="200" class="form-control" placeholder="Optional" value="@v.Description" />
+            </div>
+        </div>
+    }
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Starting position</h1>
+        <p class="page-lede">Where your money stood when you began recording here. Every part is optional, and you can change any of it later. A field left empty stays as it is.</p>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-8">
+
+        <form method="get" asp-action="Index" class="d-flex flex-wrap align-items-end gap-2 mb-3" aria-label="Show balances on a date">
+            <div>
+                <label for="show-as-of" class="form-label">Balances on</label>
+                <input id="show-as-of" name="asOf" type="date" class="form-control" value="@Day(m.AsOf)" max="@Day(today)" />
+            </div>
+            <button type="submit" class="btn btn-light">Show</button>
+        </form>
+
+        <form method="post" asp-action="Index">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <input type="hidden" name="AsOf" value="@Day(m.AsOf)" />
+
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">When your records start</span></div>
+                <div class="card-body">
+                    <label for="ledger-start" class="form-label">Records start on</label>
+                    <input id="ledger-start" name="LedgerStart" type="date" class="form-control" style="max-width: 14rem" value="@((posted != null ? posted.LedgerStart : m.LedgerStart) is { } ls ? Day(ls) : "")" max="@Day(today)" aria-describedby="ledger-start-help" />
+                    <div id="ledger-start-help" class="form-text">@StartingPosition.LedgerStartHelp Leave it empty to count from your first entry.</div>
+                    @if (m.LedgerStart != null)
+                    {
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" id="clear-ledger-start" name="ClearLedgerStart" value="true" />
+                            <label class="form-check-label" for="clear-ledger-start">No start date: count from my first entry</label>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header">
+                    <span class="panel-title">Account balances</span>
+                    <span class="panel-note">on @Preferences.Date(m.AsOf)</span>
+                </div>
+                @if (!m.Accounts.Any())
+                {
+                    <div class="empty-state is-compact">
+                        <div class="empty-title">No accounts yet</div>
+                        <p class="empty-text"><a asp-controller="Accounts" asp-action="Create">Add an account</a> first, then come back to give its balance.</p>
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-rows">
+                        @for (var i = 0; i < m.Accounts.Count; i++)
+                        {
+                            var a = m.Accounts[i];
+                            var field = $"start-account-{a.Id}";
+                            <li class="list-row">
+                                <span class="cat-icon tone-blue"><i class="bi bi-@Display.AccountIcon(a.Type)" aria-hidden="true"></i></span>
+                                <div class="list-row-main">
+                                    <label class="list-row-title" for="@field">@a.Name</label>
+                                    <span class="list-row-sub">@a.Type.Text() · <span class="currency-tag">@a.Currency</span></span>
+                                </div>
+                                <div class="list-row-end" style="max-width: 11rem">
+                                    <input type="hidden" name="Accounts[@i].AccountId" value="@a.Id" />
+                                    <input id="@field" name="Accounts[@i].Balance" type="number" step="0.01" inputmode="decimal" class="form-control text-end num" value="@Inv(Typed(a.Balance, r => r.Accounts.FirstOrDefault(x => x.AccountId == a.Id)?.Balance))" />
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                    <div class="card-footer small text-muted">A balance you change here sets the account's opening balance, so that with your entries it comes to this on @Preferences.Date(m.AsOf).</div>
+                }
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">Goals</span><span class="panel-note">what each already had</span></div>
+                @if (!m.Goals.Any())
+                {
+                    <div class="empty-state is-compact">
+                        <div class="empty-title">No goals yet</div>
+                        <p class="empty-text"><a asp-controller="Goals" asp-action="Create">Add a goal</a> to say what money is already put aside for it.</p>
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-rows">
+                        @for (var i = 0; i < m.Goals.Count; i++)
+                        {
+                            var g = m.Goals[i];
+                            var field = $"start-goal-{g.Id}";
+                            var accounts = m.Accounts.Where(a => a.Currency == g.Currency).ToList();
+                            var keptIn = posted != null ? posted.Goals.FirstOrDefault(x => x.GoalId == g.Id)?.AccountId : g.AccountId;
+                            <li class="list-row flex-wrap">
+                                <div class="list-row-main">
+                                    <a class="list-row-title" asp-controller="Goals" asp-action="Details" asp-route-id="@g.Id">@g.Name</a>
+                                    <span class="list-row-sub">@Money.Format(g.Saved, g.Currency) in it now, of @Money.Format(g.Target, g.Currency)</span>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <input type="hidden" name="Goals[@i].GoalId" value="@g.Id" />
+                                    <div style="width: 10rem">
+                                        <label class="form-label small mb-1" for="@field-saved">Already saved</label>
+                                        <input id="@field-saved" name="Goals[@i].AlreadySaved" type="number" step="0.01" min="0" inputmode="decimal" class="form-control text-end num" value="@Inv(Typed(g.AlreadySaved, r => r.Goals.FirstOrDefault(x => x.GoalId == g.Id)?.AlreadySaved))" />
+                                    </div>
+                                    <div style="width: 12rem">
+                                        <label class="form-label small mb-1" for="@field-account">Kept in</label>
+                                        <select id="@field-account" name="Goals[@i].AccountId" class="form-select">
+                                            <option value="" selected="@(keptIn == null)">Not in an account</option>
+                                            @foreach (var a in accounts)
+                                            {
+                                                <option value="@a.Id" selected="@(a.Id == keptIn)">@a.Name</option>
+                                            }
+                                            @if (g.AccountId is { } held && accounts.All(a => a.Id != held))
+                                            {
+                                                <option value="@held" selected>@g.AccountName</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                    <div class="card-footer small text-muted">"Already saved" is money put aside before your records began. The goals kept in one account cannot come to more than its balance. 0 takes the amount away.</div>
+                }
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">Investments</span><span class="panel-note">value on @Preferences.Date(m.AsOf)</span></div>
+                <ul class="list-rows">
+                    @for (var i = 0; i < m.Investments.Count; i++)
+                    {
+                        var h = m.Investments[i];
+                        var field = $"start-holding-{h.Id}";
+                        <li class="list-row flex-wrap">
+                            <span class="cat-icon tone-blue"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <a class="list-row-title" asp-controller="Holdings" asp-action="Details" asp-route-id="@h.Id">@h.Name</a>
+                                <span class="list-row-sub">@(h.ValuedOn is { } on ? $"Last valued {Preferences.Date(on)}" : "No value yet") · <span class="currency-tag">@h.Currency</span></span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <input type="hidden" name="Investments[@i].HoldingId" value="@h.Id" />
+                                <div style="width: 10rem">
+                                    <label class="form-label small mb-1" for="@field-value">Value</label>
+                                    <input id="@field-value" name="Investments[@i].Value" type="number" step="0.01" min="0" inputmode="decimal" class="form-control text-end num" value="@Inv(Typed(h.Value, r => r.Investments.FirstOrDefault(x => x.HoldingId == h.Id)?.Value))" />
+                                </div>
+                                <div style="width: 10rem">
+                                    <label class="form-label small mb-1" for="@field-in">Amount put in</label>
+                                    <input id="@field-in" name="Investments[@i].AmountPutIn" type="number" step="0.01" min="0" inputmode="decimal" class="form-control text-end num" value="@Inv(Typed(h.AmountPutIn, r => r.Investments.FirstOrDefault(x => x.HoldingId == h.Id)?.AmountPutIn))" placeholder="Optional" />
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+                <ul class="list-rows" id="start-new-investments" data-next="@(m.Investments.Count + newInvestments.Count)">
+                    @for (var k = 0; k < newInvestments.Count; k++)
+                    {
+                        await NewInvestment((m.Investments.Count + k).ToString(), newInvestments[k]);
+                    }
+                </ul>
+                <div class="card-body pt-0">
+                    <button type="button" class="btn btn-light mf-btn--sm" data-add-row="start-investment-template" data-into="start-new-investments"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another investment</button>
+                </div>
+                <template id="start-investment-template">@{ await NewInvestment("__i__", new StartInvestmentRequest { Currency = m.Currency }); }</template>
+                <div class="card-footer small text-muted">The amount put in is optional. With it, the holding shows what it has gained or lost.</div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">People</span><span class="panel-note">who owes whom</span></div>
+                @if (m.People.Any())
+                {
+                    <ul class="list-rows">
+                        @foreach (var p in m.People)
+                        {
+                            <li class="list-row">
+                                <span class="cat-icon @(p.Direction == DebtDirection.IOwe ? "tone-rose" : "tone-green")"><i class="bi bi-person" aria-hidden="true"></i></span>
+                                <div class="list-row-main">
+                                    <a class="list-row-title" asp-controller="Debts" asp-action="Details" asp-route-id="@p.DebtId">@p.Person</a>
+                                    <span class="list-row-sub">@(p.Direction == DebtDirection.IOwe ? "You owe" : "Owes you") · @p.Description · since @Preferences.Date(p.StartDate)</span>
+                                </div>
+                                <span class="list-row-end amount num">@Money.Format(p.Outstanding, p.Currency)</span>
+                            </li>
+                        }
+                    </ul>
+                }
+                <div class="card-body">
+                    <p class="small fw-semibold mb-2">Add someone</p>
+                    <div id="start-new-people" data-next="@newPeople.Count">
+                        @for (var k = 0; k < newPeople.Count; k++)
+                        {
+                            await NewPerson(k.ToString(), newPeople[k]);
+                        }
+                    </div>
+                    <button type="button" class="btn btn-light mf-btn--sm" data-add-row="start-person-template" data-into="start-new-people"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another person</button>
+                    <template id="start-person-template">@{ await NewPerson("__i__", new StartPersonRequest { Currency = m.Currency }); }</template>
+                    <div class="form-text">Each adds a debt you can follow on <a asp-controller="Debts" asp-action="Index">Debts</a>. Nothing is written to your accounts.</div>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save starting position</button>
+                <a class="btn btn-light" asp-controller="Settings" asp-action="Index">Cancel</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">Where the goals' money is</span></div>
+            @if (m.Earmarks.Any())
+            {
+                <partial name="_Earmarks" model="m.Earmarks" />
+            }
+            else
+            {
+                <div class="card-body small text-muted">When a goal is kept in an account, its money shows here as set aside, with what is left not set aside.</div>
+            }
+        </div>
+
+        <div class="card">
+            <div class="card-body small">
+                <i class="bi bi-info-circle text-muted" aria-hidden="true"></i> @m.ImportNote
+            </div>
+        </div>
+    </div>
+</div>
+

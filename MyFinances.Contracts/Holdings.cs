@@ -51,7 +51,26 @@ namespace MyFinances.Contracts
         string? Notes,
         bool IsClosed,
         decimal? LatestValue,
-        DateOnly? ValuedOn);
+        DateOnly? ValuedOn,
+        decimal? AmountPutIn = null,
+        HoldingCostResponse? Cost = null);
+
+    /// <summary>
+    /// What an asset cost against what it is worth, in its own currency.
+    /// Cost is the amount put in plus the spending of the projects that
+    /// build it; null when neither is recorded, and then there is no gain
+    /// or loss to show. GainPercent is the gain over the cost. Unconverted
+    /// counts project entries with no rate to the asset's currency, left
+    /// out of the cost.
+    /// </summary>
+    public record HoldingCostResponse(
+        decimal? AmountPutIn,
+        decimal FromProjects,
+        decimal? Cost,
+        decimal? Value,
+        decimal? Gain,
+        decimal? GainPercent,
+        int Unconverted);
 
     public record ValuationResponse(int Id, DateOnly Date, decimal Value, string? Notes);
 
@@ -64,7 +83,20 @@ namespace MyFinances.Contracts
         IReadOnlyList<ValuationResponse> Valuations,
         DateOnly? FirstValuedOn,
         decimal? ChangeSinceFirst,
-        decimal? ChangePercent);
+        decimal? ChangePercent,
+        IReadOnlyList<ProjectResponse>? Projects = null);
+
+    /// <summary>Net worth at one month end (today for the running month), with what had no rate.</summary>
+    public record NetWorthMonthResponse(
+        DateOnly Month,
+        DateOnly AsOf,
+        decimal Assets,
+        decimal Liabilities,
+        decimal NetWorth,
+        IReadOnlyList<NetWorthLineResponse> Unconverted);
+
+    /// <summary>Net worth at the end of each month, oldest first, in the reporting currency.</summary>
+    public record NetWorthTrendResponse(Currency Currency, IReadOnlyList<NetWorthMonthResponse> Months);
 
     /// <summary>
     /// A new holding or a change to one. Value and ValuedOn are its
@@ -91,6 +123,9 @@ namespace MyFinances.Contracts
         public bool IsClosed { get; set; }
 
         public string? Notes { get; set; }
+
+        /// <summary>For an asset, the amount put in, if known. Empty keeps what it has (older apps send none); 0 takes it away.</summary>
+        public decimal? AmountPutIn { get; set; }
     }
 
     public class ValuationRequest

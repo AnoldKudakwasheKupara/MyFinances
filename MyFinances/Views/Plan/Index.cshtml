@@ -59,6 +59,7 @@
         <p class="page-lede">Your plan for the cycle, against what has actually come in and gone out. Projections are estimates at this pace.</p>
     </div>
     <div class="page-actions">
+        <a class="btn btn-light" asp-controller="Reviews" asp-action="Month" asp-route-date="@(m.IsCurrent && m.DaysLeft > MyFinances.Contracts.Reviews.ReviewDaysBeforeEnd ? m.Previous.ToString("yyyy-MM-dd") : m.CycleStart.ToString("yyyy-MM-dd"))"><i class="bi bi-list-check" aria-hidden="true"></i> Review</a>
         <a class="btn btn-light" asp-controller="Budgets" asp-action="Index"><i class="bi bi-pie-chart" aria-hidden="true"></i> Budget history</a>
         <a class="btn btn-primary" asp-action="Edit"><i class="bi bi-pencil" aria-hidden="true"></i> Edit plan</a>
     </div>
@@ -93,7 +94,7 @@
 
 <div class="card mb-3">
     <div class="card-body d-flex gap-3 align-items-start flex-wrap">
-        <span class="status-pill @PlanLook.Tone(m.Verdict)"><i class="bi bi-@PlanLook.Icon(m.Verdict)" aria-hidden="true"></i> @Plans.Text(m.Verdict)</span>
+        <span class="status-pill @PlanLook.Tone(m.Verdict)"><i class="bi bi-@PlanLook.Icon(m.Verdict)" aria-hidden="true"></i> @(m.VerdictText ?? Plans.Text(m.Verdict))</span>
         <ul class="mb-0 ps-3 flex-grow-1">
             @foreach (var reason in m.Reasons)
             {
@@ -127,6 +128,15 @@
         <div class="stat-note">received of @M(m.Income.Expected) expected@(m.Income.StillExpected > 0 ? $" · {M(m.Income.StillExpected)} still expected" : "")</div>
     </div>
 </div>
+
+@if (m.Unrecorded is { Count: > 0 } gaps)
+{
+    <div class="alert alert-light d-flex align-items-center gap-2 flex-wrap" role="status" aria-label="Days with no entries">
+        <i class="bi bi-calendar-check" aria-hidden="true"></i>
+        <span class="flex-grow-1">@gaps.Text The projections are estimates and count only what is recorded.</span>
+        <a class="btn btn-light mf-btn--sm" asp-controller="Transactions" asp-action="Create">Add an entry</a>
+    </div>
+}
 
 <div class="row g-3">
     <div class="col-xl-8">
@@ -187,6 +197,10 @@
                                             }
                                         </ul>
                                     }
+                                    @if (line.CoverNote != null)
+                                    {
+                                        <div class="small mt-1"><i class="bi bi-shield-check text-muted" aria-hidden="true"></i> @line.CoverNote</div>
+                                    }
                                     @foreach (var a in arrangements[line.LineId])
                                     {
                                         <div class="small mt-1"><i class="bi bi-people text-muted" aria-hidden="true"></i> <a asp-controller="Counterparties" asp-action="Details" asp-route-id="@a.CounterpartyId">@a.Name</a>: @a.Text</div>
@@ -201,6 +215,14 @@
                                     @if (line.Carried > 0)
                                     {
                                         <div class="small text-muted">incl. @M(line.Carried) carried over</div>
+                                    }
+                                    @if (line.Borrowed > 0)
+                                    {
+                                        <div class="small text-muted">incl. @M(line.Borrowed) from next cycle</div>
+                                    }
+                                    else if (line.Borrowed < 0)
+                                    {
+                                        <div class="small text-muted">less @M(-line.Borrowed) lent to last cycle</div>
                                     }
                                     @if (line.Ceiling is { } ceiling && ceiling > line.Amount)
                                     {
@@ -348,6 +370,20 @@
             </div>
         }
 
+        @if (m.Covers is { Count: > 0 } covers)
+        {
+            <div class="card mb-3">
+                <div class="card-header">
+                    <span class="panel-title">What covered the extra</span>
+                    @if (m.Drawn > 0)
+                    {
+                        <span class="panel-note">@M(m.Drawn) from savings</span>
+                    }
+                </div>
+                <partial name="_Drawdowns" model="(covers, Context.Request.Path + Context.Request.QueryString, true)" />
+            </div>
+        }
+
         @if (arrangements[null].Any())
         {
             <div class="card mb-3">
@@ -404,6 +440,10 @@
                 <div class="card-footer small">
                     <strong>Extra income received: @M(m.Income.Extra).</strong>
                     It is not counted in the planned saving. Until it is set aside for a goal, it is part of what is left to spend.
+                    @if (m.IsCurrent)
+                    {
+                        <a asp-controller="Goals" asp-action="Index" asp-fragment="extra">Give it a home</a>
+                    }
                 </div>
             }
         </div>
@@ -429,6 +469,38 @@
                 <p class="small text-muted mt-2 mb-0">Planned saving is the income you can count on less the plan's lines. It is worked out, never typed. Sub-lines share their line's amount, so only the line counts.</p>
             </div>
         </div>
+
+        @if (m.SetAside is { } aside)
+        {
+            <div class="card mb-3">
+                <div class="card-header"><span class="panel-title">Set aside this cycle</span><span class="panel-note">sinking funds</span></div>
+                <ul class="list-rows">
+                    @foreach (var item in aside.Items)
+                    {
+                        <li class="list-row">
+                            <span class="cat-icon @(item.PastDue ? "tone-amber" : "tone-teal")"><i class="bi bi-@item.Icon" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <a class="list-row-title" asp-controller="Goals" asp-action="Details" asp-route-id="@item.GoalId">@item.Name</a>
+                                <span class="list-row-sub">@(item.PastDue ? $"Was due {item.DueDate:d MMM yyyy}: the rest is needed now" : $"Due {item.DueDate:d MMM yyyy}")</span>
+                            </div>
+                            <span class="list-row-end amount num">@M(item.Amount)</span>
+                        </li>
+                    }
+                    <li class="list-row">
+                        <div class="list-row-main"><span class="list-row-title">Left for goals</span></div>
+                        <span class="list-row-end amount num">@(aside.LeftForGoals is { } left ? M(left) : "—")</span>
+                    </li>
+                </ul>
+                <div class="card-footer small">
+                    @aside.Text
+                    Sinking funds are saving, not spending, so they are not plan lines: they come out of the planned saving.
+                    @foreach (var miss in aside.MissingRates)
+                    {
+                        <div class="text-muted">@miss</div>
+                    }
+                </div>
+            </div>
+        }
 
         @if (m.MissingRates.Any())
         {

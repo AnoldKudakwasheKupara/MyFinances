@@ -1,0 +1,81 @@
+@model MyFinances.ViewModels.ProjectFormViewModel
+@using MyFinances.Services
+@{
+    var editing = Model.Id != null;
+    ViewData["Title"] = editing ? "Edit " + Model.Name : "New project";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Projects", Url.Action("Index")!) };
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">@ViewData["Title"]</h1>
+        <p class="page-lede">A budget for something you are building or running. Its money comes from the entries you tag to it.</p>
+    </div>
+</div>
+
+<div class="card form-card">
+    <div class="card-body">
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label asp-for="Name" class="form-label"></label>
+                    <input asp-for="Name" class="form-control" placeholder="e.g. Building the cottage" maxlength="100" />
+                    <span asp-validation-for="Name" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Status" class="form-label"></label>
+                    <select asp-for="Status" class="form-select" asp-items="EnumText.Options<ProjectStatus>(Model.Status)"></select>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Budget" class="form-label"></label>
+                    <input asp-for="Budget" class="form-control num" type="number" step="0.01" min="0" inputmode="decimal" aria-describedby="budget-help" />
+                    <div id="budget-help" class="form-text">What it should cost in all. Leave 0 for no budget.</div>
+                    <span asp-validation-for="Budget" class="text-danger"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Currency" class="form-label"></label>
+                    <select asp-for="Currency" class="form-select" asp-items="EnumText.Options<Currency>(Model.Currency)"></select>
+                    <div class="form-text">Entries in other currencies count at the rate on their date.</div>
+                </div>
+                <div class="col-12">
+                    <span class="form-label d-block" id="kind-label">Kind</span>
+                    <div class="mf-chips" role="radiogroup" aria-labelledby="kind-label">
+                        <label class="mf-chip">
+                            <input type="radio" class="mf-sr-only" name="Kind" value="@ProjectKind.Personal" checked="@(Model.Kind == ProjectKind.Personal)" />
+                            Personal
+                        </label>
+                        <label class="mf-chip">
+                            <input type="radio" class="mf-sr-only" name="Kind" value="@ProjectKind.Business" checked="@(Model.Kind == ProjectKind.Business)" />
+                            Business
+                        </label>
+                    </div>
+                    <div class="form-text">A business project also takes its sales in, so it shows sales, costs and the result. What you take out for yourself is a transfer, so it counts as neither.</div>
+                </div>
+                <div class="col-12">
+                    <label asp-for="HoldingId" class="form-label"></label>
+                    <select asp-for="HoldingId" class="form-select" aria-describedby="holding-help">
+                        <option value="">None</option>
+                        @foreach (var h in Model.Assets)
+                        {
+                            <option value="@h.Id" selected="@(h.Id == Model.HoldingId)">@h.Name (@h.Currency)@(h.IsClosed ? " — sold" : "")</option>
+                        }
+                    </select>
+                    <div id="holding-help" class="form-text">Optional. Its spending is added to that asset's cost, so the asset shows what it has gained or lost. <a asp-controller="Holdings" asp-action="Create">Add an asset</a></div>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Notes" class="form-label"></label>
+                    <textarea asp-for="Notes" class="form-control" rows="2" placeholder="Optional"></textarea>
+                </div>
+            </div>
+            <div class="form-actions">
+                <a class="btn btn-light" href="@(editing ? Url.Action("Details", new { id = Model.Id }) : Url.Action("Index"))">Cancel</a>
+                <button class="btn btn-primary" type="submit">@(editing ? "Save changes" : "Add project")</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

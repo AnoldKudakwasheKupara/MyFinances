@@ -79,6 +79,9 @@ namespace MyFinances.Entities
         /// <summary>The habit's monthly limit in the reporting currency; empty for none.</summary>
         public decimal? MonthlyLimit { get; set; }
 
+        /// <summary>When the habit limit was last set or changed, for "set by … on …" in the shared view.</summary>
+        public DateTime? LimitSetAt { get; set; }
+
         public DateTime CreatedAt { get; set; }
     }
 
@@ -138,6 +141,25 @@ namespace MyFinances.Entities
 
         /// <summary>Picked first on a new transaction.</summary>
         public int? DefaultAccountId { get; set; }
+
+        /// <summary>
+        /// When the records begin. The saving rate, totals and goal pace
+        /// count from here, so months never recorded do not pull them down.
+        /// Empty: from the first record.
+        /// </summary>
+        public DateOnly? LedgerStartDate { get; set; }
+
+        /// <summary>One tip a week on Home and the phone; on unless turned off in Settings.</summary>
+        public bool TipsEnabled { get; set; } = true;
+
+        /// <summary>
+        /// Hide amounts on the website's screens (the eye in the top line).
+        /// Exports and downloads always carry the real figures.
+        /// </summary>
+        public bool HideAmounts { get; set; }
+
+        /// <summary>Habit limits, and this month's spending against them, show in the shared household view.</summary>
+        public bool ShareHabitLimits { get; set; }
 
         public DateTime UpdatedAt { get; set; }
     }

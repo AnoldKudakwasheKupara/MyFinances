@@ -55,7 +55,7 @@ public class MainActivity : MauiAppCompatActivity
 		intent!.RemoveExtra(OpenExtra);
 
 		// Only the screens a widget may open.
-		if (route == AppShell.Routes.QuickAdd)
+		if (route == AppShell.Routes.QuickAdd || route == Pages.MonthPlanRoutes.Month)
 			App.OpenWhenReady(route);
 	}
 

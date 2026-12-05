@@ -139,19 +139,31 @@ namespace MyFinances.Services
         }
 
         /// <summary>Net worth at the end of each of the last few months, oldest first.</summary>
-        public async Task<List<(DateOnly Month, decimal NetWorth, bool Complete)>> TrendAsync(int months)
+        public async Task<List<(DateOnly Month, decimal NetWorth, bool Complete)>> TrendAsync(int months) =>
+            (await MonthEndsAsync(months))
+                .Select(m => (m.Month, m.Statement.NetWorth, m.Statement.Unconverted.Count == 0))
+                .ToList();
+
+        /// <summary>
+        /// The statement at the end of each of the last few months, oldest
+        /// first: the last day of each month, and today for the running one.
+        /// Each uses the rates on or before its own day, and lists what had
+        /// none, so a month is never filled in with a guess.
+        /// </summary>
+        public async Task<List<(DateOnly Month, NetWorthStatement Statement)>> MonthEndsAsync(int months)
         {
+            months = Math.Clamp(months, 1, 120);
+
             var rates = await _currency.LoadAsync();
-            var result = new List<(DateOnly, decimal, bool)>();
+            var result = new List<(DateOnly, NetWorthStatement)>();
             var today = UserPreferences.Today;
 
             for (var i = months - 1; i >= 0; i--)
             {
                 var month = Periods.MonthStart(today).AddMonths(-i);
                 var end = i == 0 ? today : month.AddMonths(1).AddDays(-1);
-                var statement = await StatementAsync(end, rates);
 
-                result.Add((month, statement.NetWorth, statement.Unconverted.Count == 0));
+                result.Add((month, await StatementAsync(end, rates)));
             }
 
             return result;

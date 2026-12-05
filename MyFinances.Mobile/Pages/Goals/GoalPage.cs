@@ -36,6 +36,7 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 		_session = session;
 
 		Title = "Savings goal";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddInfo(this, "What is saved towards this goal, what is left, and what each month needs to reach it on time. " +
 			"A contribution can move money between accounts or just earmark money already in the goal's account.");
 
@@ -85,16 +86,16 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 		var detail = loaded.Value;
 
 		// Without a connection and no copy of this one, the list's copy shows the progress.
-		if (detail == null && (await _data.CachedAsync<List<GoalResponse>>(GoalParts.Group))?.FirstOrDefault(g => g.Id == _id) is { } goal)
+		if (detail == null && (await GoalParts.CachedAsync(_data, _id)) is { } goal)
 			detail = new GoalDetailResponse(goal, []);
 
 		_notice.Show(loaded.Problem);
 
 		if (detail != null)
-			Draw(detail);
+			await DrawAsync(detail);
 	}
 
-	private void Draw(GoalDetailResponse detail)
+	private async Task DrawAsync(GoalDetailResponse detail)
 	{
 		var g = detail.Goal;
 		var format = _session.Me?.DateFormat;
@@ -110,6 +111,9 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 		};
 
 		var status = new HorizontalStackLayout { Spacing = 8, Children = { GoalParts.StatusPill(g.Status) } };
+
+		if (GoalParts.KindPill(g.Kind) is { } kind)
+			status.Children.Add(kind);
 
 		if (g.AccountName != null)
 			status.Children.Add(new Label { Text = $"Kept in {g.AccountName}", Style = Parts.Style("Secondary"), VerticalOptions = LayoutOptions.Center });
@@ -135,9 +139,63 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 		var still = PlanParts.Stat("Still to save", Amounts.Format(g.Remaining, g.Currency),
 			g.TargetDate is { } by ? "Target " + Display.Date(by, format) : "No target date");
 
-		_body.Children.Add(g.MonthlyNeeded is { } monthly
-			? (View)PlanParts.Pair(still, PlanParts.Stat("Needed each month", Amounts.Format(monthly, g.Currency), "to reach it on time"))
-			: still);
+		if (g.Kind == GoalKind.SinkingFund)
+		{
+			_body.Children.Add(PlanParts.Pair(still, PlanParts.Stat("Set aside each month",
+				g.MonthlySetAside is { } each ? Amounts.Format(each, g.Currency) : "—",
+				g.DueDate is { } due ? (g.PastDue ? "Past due " : "Due ") + Display.Date(due, format) : "No due date",
+				g.PastDue ? Palette.Expense : null)));
+		}
+		else
+		{
+			_body.Children.Add(g.MonthlyNeeded is { } monthly
+				? (View)PlanParts.Pair(still, PlanParts.Stat("Needed each month", Amounts.Format(monthly, g.Currency), "to reach it on time"))
+				: still);
+		}
+
+		// When it is reached, two ways, both estimates.
+		if (g.Kind != GoalKind.SinkingFund && g.Timeline is { } t && g.Status is GoalStatus.Active or GoalStatus.Paused)
+		{
+			_body.Children.Add(PlanParts.Pair(
+				PlanParts.Stat("At the plan", t.PlanDate is { } plan ? Display.Date(plan, format) : "—", t.PlanText, t.PlanReachable ? null : Palette.Expense),
+				PlanParts.Stat("At your pace", t.PaceDate is { } pace ? Display.Date(pace, format) : "—", t.PaceText, t.PaceReachable ? null : Palette.Expense)));
+			_body.Children.Add(PlanParts.Muted(Amounts.Text(t.Assumption)));
+		}
+
+		// The emergency fund in months of essential spending; it falls visibly when it is used.
+		if (g.Kind == GoalKind.Emergency && g.MonthsOfCover is { } cover)
+		{
+			_body.Children.Add(PlanParts.Stat("Months of cover", $"{cover:0.#}",
+				$"Of planned essentials{(g.CoverMonths is { } aim ? $", aiming for {aim}" : "")}",
+				g.CoverMonths is { } target && cover < target ? Palette.Warning : null));
+		}
+
+		if (g.Drawn > 0)
+		{
+			_body.Children.Add(PlanParts.Muted($"{Amounts.Format(g.Drawn, g.Currency)} was taken from this goal to cover spending and not yet put back.",
+				Palette.Warning));
+		}
+
+		_body.Children.Add(PlanParts.Muted(Savings.GrowthRule));
+
+		// A sinking fund's yearly check.
+		if (g.NeedsReview)
+		{
+			_body.Children.Add(new Border
+			{
+				Style = Parts.Style("Card"),
+				Content = new VerticalStackLayout
+				{
+					Spacing = 8,
+					Children =
+					{
+						new Label { Text = "Does this amount still fit?", Style = Parts.Style("RowTitle") },
+						PlanParts.Muted("It has been a year since it was set. Edit the target if prices have moved, or confirm it still fits."),
+						Parts.SmallButton("It still fits", () => ReviewedAsync(g))
+					}
+				}
+			});
+		}
 
 		// What can be done with it.
 		var contribute = new Button { Text = "Add or withdraw" };
@@ -150,9 +208,28 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 		delete.Clicked += async (_, _) => await DeleteAsync(g);
 
 		_body.Children.Add(contribute);
+
+		if (g.Status is GoalStatus.Active or GoalStatus.Paused)
+		{
+			var paused = g.Status == GoalStatus.Paused;
+			var pause = new Button { Text = paused ? "Resume" : "Pause", Style = Parts.Style("LightButton") };
+			pause.Clicked += async (_, _) => await PauseAsync(g, !paused);
+			_body.Children.Add(pause);
+		}
+
 		_body.Children.Add(PlanParts.Pair(edit, delete));
 
+		if (g.Status is GoalStatus.Active or GoalStatus.Paused)
+			_body.Children.Add(await PaydayAsync(g, format));
+
+		// Spending this goal paid for: date, entry and reason, with put back and undo.
+		if (CoverParts.Panel(this, detail.Drawdowns, _changes, _notice, LoadAsync, "Used to cover spending") is { } covers)
+			_body.Children.Add(covers);
+
 		_body.Children.Add(History(detail, format));
+
+		if (detail.TargetChanges is { Count: > 0 } changes)
+			_body.Children.Add(TargetChanges(g, changes, format));
 	}
 
 	private Border History(GoalDetailResponse detail, string? format)
@@ -190,7 +267,8 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 		{
 			var inflow = c.Amount >= 0;
 			var color = inflow ? Palette.Income : Palette.Expense;
-			var where = c.MovedMoney ? $"transfer {c.FromAccountName} → {c.ToAccountName}" : "earmarked, no money moved";
+			var where = c.IsOpening ? "before your records began"
+				: c.MovedMoney ? $"transfer {c.FromAccountName} → {c.ToAccountName}" : "earmarked, no money moved";
 			var sub = $"{Display.Date(c.Date, format)} · {where}" + (c.Notes != null ? $" · {c.Notes}" : "");
 
 			var remove = new Button
@@ -221,7 +299,11 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 						VerticalOptions = LayoutOptions.Center,
 						Children =
 						{
-							new Label { Text = inflow ? "Contribution" : "Withdrawal", Style = Parts.Style("RowTitle") },
+							new Label
+							{
+								Text = c.IsOpening ? "Already saved" : c.DrawdownId != null ? "Covered spending" : inflow ? "Contribution" : "Withdrawal",
+								Style = Parts.Style("RowTitle")
+							},
 							new Label { Text = sub, Style = Parts.Style("Muted"), LineBreakMode = LineBreakMode.WordWrap }
 						}
 					}.Column(1),
@@ -232,6 +314,137 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 		}
 
 		return new Border { Style = Parts.Style("Card"), Padding = new Thickness(0, 0, 0, 4), Content = rows };
+	}
+
+	/// <summary>
+	/// Pay yourself first: a transfer to this goal on payday, set up like
+	/// a bill. It waits to be confirmed each time and is never posted on
+	/// its own.
+	/// </summary>
+	private async Task<Border> PaydayAsync(GoalResponse g, string? format)
+	{
+		var accounts = (await _data.LoadAsync("accounts", () => _api.GetAsync<List<AccountResponse>>("accounts"))).Value ?? [];
+		// Money can only move into the goal's own account; without one the transfer earmarks.
+		var from = g.AccountId != null ? GoalParts.MoveChoices(g, accounts) : [];
+
+		var amount = new Entry { Keyboard = Keyboard.Numeric, Placeholder = "0.00" };
+		var account = new Picker { Title = "From" };
+		account.Items.Add("No money moves (earmark only)");
+		foreach (var a in from)
+			account.Items.Add(a.Name);
+		account.SelectedIndex = 0;
+
+		var date = new DatePicker { Format = "dd MMM yyyy", Date = DateTime.Today };
+		var frequencies = new[] { Frequency.Monthly, Frequency.Weekly };
+		var often = new Picker { Title = "How often" };
+		foreach (var f in frequencies)
+			often.Items.Add(f.ToString());
+		often.SelectedIndex = 0;
+
+		var error = Parts.ErrorLabel();
+		var save = new Button { Text = g.PaydayBillId == null ? "Set it up" : "Save changes" };
+
+		save.Clicked += async (_, _) =>
+		{
+			if (!Parts.TryAmount(amount.Text, out var value) || value < 0.01m)
+			{
+				error.Show("Enter an amount above zero.");
+				return;
+			}
+
+			error.Show(null);
+			await SetUpPaydayAsync(g, new PaydayTransferRequest
+			{
+				Amount = value,
+				FromAccountId = account.SelectedIndex > 0 ? from[account.SelectedIndex - 1].Id : null,
+				NextDueDate = DateOnly.FromDateTime(date.Date ?? DateTime.Today),
+				Frequency = frequencies[Math.Max(0, often.SelectedIndex)]
+			});
+		};
+
+		return new Border
+		{
+			Style = Parts.Style("Card"),
+			Content = new VerticalStackLayout
+			{
+				Spacing = 6,
+				Children =
+				{
+					new Label { Text = "Pay yourself first", Style = Parts.Style("PanelTitle") },
+					PlanParts.Muted(g.PaydayBillId == null
+						? "A transfer to this goal on payday. It waits on the Savings screen and in your bills for you to confirm with one tap; nothing is posted on its own."
+						: "This goal has a payday transfer. Change it here; confirm each one on the Savings screen, or remove it from your bills."),
+					Parts.Field("Amount", amount, error: error),
+					Parts.Field("From", account, g.AccountId == null ? "This goal has no account of its own, so nothing moves: the transfer earmarks money already held." : null),
+					Parts.Field("Next payday", new Border { Style = Parts.Style("Field"), Content = date }),
+					Parts.Field("How often", often),
+					save
+				}
+			}
+		};
+	}
+
+	private static Border TargetChanges(GoalResponse g, IReadOnlyList<GoalTargetChangeResponse> changes, string? format)
+	{
+		var stack = new VerticalStackLayout
+		{
+			Spacing = 6,
+			Children = { new Label { Text = "Earlier targets", Style = Parts.Style("PanelTitle") } }
+		};
+
+		foreach (var c in changes)
+		{
+			var dates = c.OldDate != c.NewDate
+				? $" · date {(c.OldDate is { } o ? Display.Date(o, format) : "none")} → {(c.NewDate is { } n ? Display.Date(n, format) : "none")}"
+				: "";
+
+			stack.Children.Add(PlanParts.Detail(
+				$"{Display.Date(c.ChangedOn, format)}: {Amounts.Format(c.OldTarget, g.Currency)} → {Amounts.Format(c.NewTarget, g.Currency)}{dates}"));
+		}
+
+		return new Border { Style = Parts.Style("Card"), Content = stack };
+	}
+
+	private async Task SendAsync(string path, object? body, string summary, string done)
+	{
+		try
+		{
+			var result = await _changes.SendAsync<GoalDetailResponse>(HttpMethod.Post, path, body, summary, GoalParts.Group);
+			PlanParts.Saved(result.Queued, result.Value?.Message ?? done);
+
+			if (result.Value is { } detail)
+				await DrawAsync(detail);
+			else
+				await _changes.ShowWaitingAsync(_waiting, GoalParts.GoalGroup(_id));
+		}
+		catch (ApiException ex)
+		{
+			_notice.Show(ex.Message, Icons.Warning);
+		}
+	}
+
+	private Task PauseAsync(GoalResponse g, bool pause) =>
+		SendAsync($"goals/{g.Id}/{(pause ? "pause" : "resume")}", null, $"{(pause ? "Pausing" : "Resuming")} {g.Name}",
+			pause ? $"{g.Name} paused" : $"{g.Name} resumed");
+
+	private Task ReviewedAsync(GoalResponse g) =>
+		SendAsync($"goals/{g.Id}/reviewed", null, $"{g.Name} still fits", "Checked for another year");
+
+	private async Task SetUpPaydayAsync(GoalResponse g, PaydayTransferRequest request)
+	{
+		try
+		{
+			var result = await _changes.SendAsync<GoalDetailResponse>(HttpMethod.Put, $"goals/{g.Id}/payday", request,
+				$"Payday transfer to {g.Name}", GoalParts.Group);
+			PlanParts.Saved(result.Queued, result.Value?.Message ?? "Payday transfer set up");
+
+			if (result.Value is { } detail)
+				await DrawAsync(detail);
+		}
+		catch (ApiException ex)
+		{
+			_notice.Show(ex.Message, Icons.Warning);
+		}
 	}
 
 	private async Task RemoveAsync(GoalResponse g, GoalContributionResponse c)
@@ -250,7 +463,7 @@ public sealed class GoalPage : ContentPage, IQueryAttributable
 				$"Removing a {what} of {Amounts.Format(Math.Abs(c.Amount), g.Currency)} from {g.Name}", GoalParts.GoalGroup(g.Id));
 
 			if (result.Value is { } detail)
-				Draw(detail);
+				await DrawAsync(detail);
 			else
 				await _changes.ShowWaitingAsync(_waiting, GoalParts.GoalGroup(g.Id));
 		}

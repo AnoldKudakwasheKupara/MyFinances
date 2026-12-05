@@ -174,9 +174,9 @@ namespace MyFinances.Controllers.Api
             var b = s.Bill;
 
             return new BillResponse(
-                b.Id, b.Name, b.Type, b.Amount, b.Currency, b.CategoryId, b.Category?.Name, b.Category?.Icon,
+                b.Id, b.Name, b.Type, b.Amount, b.Currency, b.CategoryId ?? 0, b.Category?.Name ?? (b.GoalId != null ? "Saving" : null), b.Category?.Icon ?? (b.GoalId != null ? "piggy-bank" : null),
                 b.AccountId, b.Account?.Name, b.Frequency, b.NextDueDate, b.ReminderDays, b.IsActive, b.Notes,
-                s.State, s.DaysUntilDue);
+                s.State, s.DaysUntilDue, b.GoalId, b.Goal?.Name);
         }
     }
 }

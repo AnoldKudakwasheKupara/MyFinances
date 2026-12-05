@@ -137,7 +137,7 @@ public sealed class GoalContributionPage : ContentPage, IQueryAttributable
 
 		var loaded = await _data.LoadAsync(GoalParts.CacheKey(_id), () => _api.GetAsync<GoalDetailResponse>($"goals/{_id}"));
 		_goal = loaded.Value?.Goal
-			?? (await _data.CachedAsync<List<GoalResponse>>(GoalParts.Group))?.FirstOrDefault(g => g.Id == _id);
+			?? (await GoalParts.CachedAsync(_data, _id));
 
 		if (_goal == null)
 		{

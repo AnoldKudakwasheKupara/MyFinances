@@ -230,7 +230,8 @@ public abstract class SettingsFormPage : ContentPage
 		BillReminderDays = s.BillReminderDays,
 		EmailReminders = s.EmailReminders,
 		ShowArchivedAccounts = s.ShowArchivedAccounts,
-		DefaultAccountId = s.DefaultAccountId
+		DefaultAccountId = s.DefaultAccountId,
+		TipsEnabled = s.TipsEnabled
 	};
 
 	/// <summary>The settings as they will be once a queued change reaches the website.</summary>
@@ -247,6 +248,7 @@ public abstract class SettingsFormPage : ContentPage
 		BillReminderDays = r.BillReminderDays,
 		EmailReminders = r.EmailReminders,
 		ShowArchivedAccounts = r.ShowArchivedAccounts,
-		DefaultAccountId = r.DefaultAccountId
+		DefaultAccountId = r.DefaultAccountId,
+		TipsEnabled = r.TipsEnabled ?? s.TipsEnabled
 	};
 }

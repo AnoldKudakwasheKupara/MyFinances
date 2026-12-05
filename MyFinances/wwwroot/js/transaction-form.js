@@ -132,9 +132,69 @@
         arrangement.hidden = !show;
     }
 
+    // Lend and Borrow: the currency is asked only when no account is picked,
+    // and lending to someone who still owes you says so, gently.
+    var lendAccount = form.querySelector("[data-lend-account]");
+    var lendCurrency = form.querySelector("[data-lend-currency]");
+    var stillOwesNote = form.querySelector("[data-still-owes]");
+    var stillOwes = {};
+    if (stillOwesNote) {
+        try { stillOwes = JSON.parse(stillOwesNote.getAttribute("data-still-owes") || "{}"); } catch (e) { stillOwes = {}; }
+    }
+
+    function checkLend() {
+        var type = currentType();
+        var lending = type === "DebtOut" || type === "DebtIn";
+
+        if (lendCurrency && lending) {
+            var none = !lendAccount || !lendAccount.value;
+            lendCurrency.hidden = !none;
+            lendCurrency.querySelectorAll("select").forEach(function (s) { s.disabled = !none; });
+        }
+
+        if (stillOwesNote) {
+            var person = form.querySelector("#Counterparty");
+            var lines = type === "DebtOut" ? stillOwes[normalise(person && person.value)] : null;
+            stillOwesNote.textContent = lines ? lines.join(" ") : "";
+        }
+    }
+
+    // Planned, unplanned or impulse: a new entry suggests the last choice
+    // made for its category, until the person picks one themselves.
+    var intentChips = form.querySelector("[data-intent-chips]");
+    var intents = {};
+    var intentTouched = false;
+    if (intentChips) {
+        try { intents = JSON.parse(intentChips.getAttribute("data-intents") || "{}"); } catch (e) { intents = {}; }
+        intentTouched = intentChips.getAttribute("data-editing") === "true" ||
+            !!intentChips.querySelector("input[type=radio]:checked:not([value=''])");
+        intentChips.addEventListener("change", function () { intentTouched = true; });
+    }
+
+    function suggestIntent() {
+        if (!intentChips || intentTouched) {
+            return;
+        }
+
+        var category = form.querySelector("#ExpenseCategoryId");
+        var last = category ? intents[category.value] : null;
+        intentChips.querySelectorAll("input[type=radio]").forEach(function (radio) {
+            radio.checked = last ? radio.value === last : radio.value === "";
+        });
+    }
+
+    var expenseCategory = form.querySelector("#ExpenseCategoryId");
+    if (expenseCategory) {
+        expenseCategory.addEventListener("change", suggestIntent);
+    }
+
     form.addEventListener("change", update);
+    form.addEventListener("change", checkLend);
+    form.addEventListener("input", checkLend);
     form.addEventListener("change", checkArrangement);
     form.addEventListener("input", checkArrangement);
     update();
     checkArrangement();
+    checkLend();
+    suggestIntent();
 })();

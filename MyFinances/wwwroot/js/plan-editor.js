@@ -21,13 +21,65 @@
         return isNaN(v) ? 0 : v;
     }
 
+    // As IncomeKinds.Monthly on the server: weekly is 52 ÷ 12 weeks a month,
+    // every two weeks 26 ÷ 12, and money that comes whenever counts nothing.
     function monthly(amount, frequency) {
         switch (frequency) {
             case "Weekly": return amount * 52 / 12;
+            case "Fortnightly": return amount * 26 / 12;
             case "Quarterly": return amount / 3;
             case "Yearly": return amount / 12;
+            case "Irregular": return 0;
             default: return amount;
         }
+    }
+
+    // One income row's kind, frequency and "how sure", kept in step with each other.
+    function syncIncome(row, kindChanged) {
+        var kind = row.querySelector("[data-kind]");
+        var option = kind.options[kind.selectedIndex];
+        var frequency = row.querySelector("[data-frequency]").value;
+        var sure = row.querySelector("[data-guaranteed]");
+        var irregular = frequency === "Irregular";
+
+        row.querySelector("[data-kind-help]").textContent = option.getAttribute("data-help") || "";
+
+        if (kindChanged) {
+            sure.checked = option.getAttribute("data-count-on") === "true";
+        }
+
+        var lowestField = row.querySelector("[data-lowest-field]");
+        var lowest = row.querySelector("[data-lowest]");
+        lowestField.hidden = option.getAttribute("data-lowest") !== "true" && !lowest.value;
+
+        sure.disabled = irregular;
+        if (irregular) { sure.checked = false; }
+        row.querySelector("[data-amount-input]").placeholder = irregular ? "Optional" : "";
+        row.querySelector("[data-sure-note]").textContent = irregular ? "Money that comes whenever is shown as extra when it arrives." : "";
+    }
+
+    // The cycle starts on payday for a job, and on the 1st for everyone else.
+    function syncPayday() {
+        var help = form.querySelector("[data-payday-help]");
+        var payday = form.querySelector("[name=PayDay]");
+        var job = false;
+        var allowance = false;
+
+        incomes.querySelectorAll("[data-kind]").forEach(function (k) {
+            job = job || k.value === "Job";
+            allowance = allowance || k.value === "Allowance";
+        });
+
+        help.textContent = job
+            ? "Day 1 to 28. With a job, start the cycle on your payday: it runs to the day before the next."
+            : "Day 1 to 28. Without a payday, the 1st of the month works well.";
+
+        if (!job && help.getAttribute("data-new") === "true" && !payday.hasAttribute("data-touched")) {
+            payday.value = 1;
+        }
+
+        var learner = form.querySelector("[data-learner]");
+        if (learner) { learner.hidden = !allowance; }
     }
 
     function rate(from, to) {
@@ -86,12 +138,44 @@
         var anyGuaranteed = false;
         var missing = false;
         var byKey = {};
+        var summary = form.querySelector("[data-income-summary]");
+        if (summary) { summary.innerHTML = ""; }
 
         incomes.querySelectorAll("[data-row]").forEach(function (row) {
             var key = row.querySelector("[data-key]").value;
-            var amount = monthly(number(row.querySelector("[data-amount-input]")), row.querySelector("[data-frequency]").value);
-            var r = rate(row.querySelector("[data-currency]").value, currency);
-            var counted = row.querySelector("[data-guaranteed]").checked;
+            var frequency = row.querySelector("[data-frequency]").value;
+            var counted = row.querySelector("[data-guaranteed]").checked && frequency !== "Irregular";
+            var lowest = number(row.querySelector("[data-lowest]"));
+            // Counted money with a lowest usual amount plans on that lean month.
+            var basis = counted && lowest > 0 ? lowest : number(row.querySelector("[data-amount-input]"));
+            var amount = monthly(basis, frequency);
+            var own = row.querySelector("[data-currency]").value;
+            var r = rate(own, currency);
+            var name = row.querySelector("[data-source-name]").value.trim();
+            var kind = row.querySelector("[data-kind]");
+
+            if (summary && (name || amount > 0)) {
+                var li = document.createElement("li");
+                li.className = "list-row";
+                var main = document.createElement("div");
+                main.className = "list-row-main";
+                var title = document.createElement("span");
+                title.className = "list-row-title";
+                title.textContent = name || "A source";
+                var sub = document.createElement("span");
+                sub.className = "list-row-sub";
+                sub.textContent = kind.options[kind.selectedIndex].text + " · " + (frequency === "Irregular"
+                    ? "whenever it comes"
+                    : money(Math.round(amount * 100) / 100, own) + (counted && lowest > 0 ? " (lowest usual month)" : ""));
+                main.appendChild(title);
+                main.appendChild(sub);
+                var pill = document.createElement("span");
+                pill.className = "status-pill " + (counted ? "tone-green" : "tone-slate");
+                pill.textContent = counted ? "Counted" : "Extra";
+                li.appendChild(main);
+                li.appendChild(pill);
+                summary.appendChild(li);
+            }
 
             if (r === null) {
                 missing = missing || amount > 0;
@@ -105,6 +189,13 @@
                 anyGuaranteed = true;
             }
         });
+
+        if (summary && !summary.children.length) {
+            var empty = document.createElement("li");
+            empty.className = "list-row";
+            empty.innerHTML = '<span class="list-row-sub">Add where your money comes from: a job, a business, an allowance, help from family.</span>';
+            summary.appendChild(empty);
+        }
 
         var total = 0;
         lines.querySelectorAll("[data-line]").forEach(function (row) {
@@ -149,7 +240,75 @@
         }
     }
 
+    function token() {
+        var input = form.querySelector("input[name=__RequestVerificationToken]");
+        return input ? input.value : "";
+    }
+
+    // The learner template: lines on categories found or added on the server, added here unsaved.
+    function addLearnerLines(button) {
+        var note = form.querySelector("[data-learner-note]");
+        button.disabled = true;
+        note.textContent = "Adding lines…";
+
+        fetch(button.getAttribute("data-url"), {
+            method: "POST",
+            headers: { "RequestVerificationToken": token() },
+            credentials: "same-origin"
+        }).then(function (response) {
+            if (!response.ok) { throw new Error(); }
+            return response.json();
+        }).then(function (template) {
+            var templateEl = document.getElementById("line-template");
+            var added = 0;
+
+            template.lines.forEach(function (t) {
+                var target = "c:" + t.categoryId;
+                var taken = false;
+                lines.querySelectorAll("[name$='.Target']").forEach(function (sel) { taken = taken || sel.value === target; });
+                if (taken) { return; }
+
+                // A category just added is not in the lists yet.
+                [templateEl.content].concat(Array.prototype.slice.call(lines.querySelectorAll("[data-line]"))).forEach(function (scope) {
+                    scope.querySelectorAll("[name$='.Target'] optgroup:first-of-type").forEach(function (group) {
+                        if (!group.querySelector("option[value='" + target + "']")) {
+                            var opt = document.createElement("option");
+                            opt.value = target;
+                            opt.textContent = t.name;
+                            group.appendChild(opt);
+                        }
+                    });
+                });
+
+                var key = "n" + Date.now().toString(36) + (counter++);
+                lines.insertAdjacentHTML("beforeend", templateEl.innerHTML.split("__i__").join(key));
+                var row = lines.lastElementChild;
+                row.querySelector("[name$='.Target']").value = target;
+                row.querySelector("[name$='.Name']").value = t.name;
+                row.querySelector("[name$='.Behaviour']").value = t.behaviour;
+                added++;
+            });
+
+            renumber();
+            refreshSources();
+            recalc();
+            note.textContent = added > 0
+                ? added + " lines added. Put an amount on each and remove any you do not need, then save the plan. " + template.text
+                : "Those lines are already in your plan.";
+        }).catch(function () {
+            note.textContent = "The lines could not be added just now. Try again.";
+        }).then(function () {
+            button.disabled = false;
+        });
+    }
+
     form.addEventListener("click", function (event) {
+        var learner = event.target.closest("[data-learner-add]");
+        if (learner) {
+            addLearnerLines(learner);
+            return;
+        }
+
         var addSub = event.target.closest("[data-add-sub]");
         if (addSub) {
             var parent = addSub.closest("[data-line]");
@@ -173,6 +332,10 @@
             list.insertAdjacentHTML("beforeend", html);
             renumber();
             refreshSources();
+            if (list === incomes) {
+                syncIncome(list.lastElementChild, true);
+                syncPayday();
+            }
             recalc();
             var rows = list.querySelectorAll("[data-row]");
             var first = rows[rows.length - 1].querySelector("input:not([type=hidden]), select");
@@ -185,6 +348,7 @@
             remove.closest("[data-row]").remove();
             renumber();
             refreshSources();
+            syncPayday();
             recalc();
         }
     });
@@ -193,12 +357,24 @@
         if (event.target.matches("[data-source-name]")) {
             refreshSources();
         }
+        if (event.target.matches("[name=PayDay]")) {
+            event.target.setAttribute("data-touched", "");
+        }
         recalc();
     });
 
-    form.addEventListener("change", recalc);
+    form.addEventListener("change", function (event) {
+        var row = event.target.closest("[data-income]");
+        if (row && event.target.matches("[data-kind], [data-frequency]")) {
+            syncIncome(row, event.target.matches("[data-kind]"));
+            syncPayday();
+        }
+        recalc();
+    });
     form.addEventListener("submit", renumber);
 
+    incomes.querySelectorAll("[data-income]").forEach(function (row) { syncIncome(row, false); });
+    syncPayday();
     refreshSources();
     recalc();
 })();

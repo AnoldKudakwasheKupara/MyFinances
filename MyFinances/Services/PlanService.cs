@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MyFinances.Contracts;
 using MyFinances.Data;
 using MyFinances.Entities;
@@ -134,13 +134,17 @@ namespace MyFinances.Services
                     i.Source?.Name ?? "A source",
                     i.ExpectedAmount,
                     i.Currency,
-                    i.Frequency,
+                    IncomeKinds.Legacy(i.Frequency),
                     i.IsGuaranteed,
-                    Plans.Monthly(i.ExpectedAmount, i.Frequency))).ToList(),
+                    IncomeKinds.Monthly(i.ExpectedAmount, i.Frequency, i.IsGuaranteed, i.LowestUsualAmount),
+                    i.Kind,
+                    i.Frequency,
+                    i.LowestUsualAmount,
+                    IncomeKinds.IsCounted(i.IsGuaranteed, i.Frequency))).ToList(),
                 lines,
                 guaranteed,
                 total,
-                plan.Incomes.Any(i => i.IsGuaranteed) ? guaranteed - total : null,
+                plan.Incomes.Any(i => IncomeKinds.IsCounted(i.IsGuaranteed, i.Frequency)) ? guaranteed - total : null,
                 perIncome
                     .Where(p => p.Value == null)
                     .Select(p => $"{p.Key.Source?.Name ?? "An income"} is in {p.Key.Currency}, with no rate to {plan.Currency}, so it is left out.")
@@ -247,7 +251,9 @@ namespace MyFinances.Services
             if (notes?.Length > 500)
                 return (ServiceResult.Refused("Keep the notes to 500 characters."), null);
 
-            // Incomes.
+            // Incomes. An older app sends no kind, real frequency or lowest
+            // amount: each income keeps what the plan had for the same payer.
+            var stored = await StoredIncomesAsync(id, from);
             var incomes = new List<PlanIncome>();
             var byKey = new Dictionary<string, PlanIncome>(StringComparer.Ordinal);
 
@@ -258,8 +264,8 @@ namespace MyFinances.Services
                 if (r.ExpectedAmount < 0)
                     return (ServiceResult.Refused("Expected income cannot be below zero."), null);
 
-                if (r.IsGuaranteed && r.ExpectedAmount == 0)
-                    return (ServiceResult.Refused("Income you can count on needs an amount."), null);
+                if (r.LowestUsualAmount < 0)
+                    return (ServiceResult.Refused("The lowest usual amount cannot be below zero."), null);
 
                 var (party, error) = await _counterparties.ResolveAsync(r.CounterpartyId, r.Source);
 
@@ -269,13 +275,33 @@ namespace MyFinances.Services
                 if (party == null)
                     return (ServiceResult.Refused("Say who each income comes from."), null);
 
+                var old = party.Id == 0 ? null : stored.FirstOrDefault(s => s.CounterpartyId == party.Id);
+
+                if (old != null)
+                    stored.Remove(old);
+
+                var howOften = r.HowOften
+                    ?? (old != null && IncomeKinds.Legacy(old.Frequency) == r.Frequency ? old.Frequency : IncomeKinds.From(r.Frequency));
+                var kind = r.Kind ?? old?.Kind ?? IncomeKinds.Guess(party.Kind);
+                var lowest = r.Kind == null ? old?.LowestUsualAmount : r.LowestUsualAmount is > 0 ? Money.Round(r.LowestUsualAmount.Value) : null;
+                // Money that comes whenever has no amount to count on.
+                var guaranteed = r.IsGuaranteed && howOften != IncomeFrequency.Irregular;
+
+                if (guaranteed && r.ExpectedAmount == 0 && lowest == null)
+                    return (ServiceResult.Refused("Income you can count on needs an amount."), null);
+
+                if (lowest != null && r.ExpectedAmount > 0 && lowest > r.ExpectedAmount)
+                    return (ServiceResult.Refused("The lowest usual amount is at most the usual amount. Lower it, or raise the usual amount."), null);
+
                 var income = new PlanIncome
                 {
                     Source = party,
                     ExpectedAmount = Money.Round(r.ExpectedAmount),
                     Currency = r.Currency,
-                    Frequency = r.Frequency,
-                    IsGuaranteed = r.IsGuaranteed,
+                    Frequency = howOften,
+                    IsGuaranteed = guaranteed,
+                    Kind = kind,
+                    LowestUsualAmount = lowest,
                     SortOrder = i
                 };
 
@@ -448,6 +474,18 @@ namespace MyFinances.Services
                 }
             }
 
+            // What the owner shared stays shared on the same line (Settings › Sharing).
+            var sharing = await StoredSharingAsync(id, from);
+
+            foreach (var line in lines)
+            {
+                if (sharing.TryGetValue(PlanMath.Key(line), out var shared))
+                {
+                    line.Visibility = shared.Visibility;
+                    line.IsPrivateAllowance = shared.IsPrivateAllowance && line.MemberId != null && line.CategoryId == null && line.Group == null;
+                }
+            }
+
             Plan plan;
 
             try
@@ -538,6 +576,91 @@ namespace MyFinances.Services
         }
 
         /// <summary>
+        /// The incomes a save replaces or follows: the version being changed,
+        /// else the one running just before the new one starts.
+        /// </summary>
+        private async Task<Dictionary<string, (ShareVisibility Visibility, bool IsPrivateAllowance)>> StoredSharingAsync(int? id, DateOnly from)
+        {
+            var planId = id ?? await _context.Plans
+                .Where(p => p.EffectiveFrom <= from)
+                .OrderByDescending(p => p.EffectiveFrom)
+                .Select(p => (int?)p.Id)
+                .FirstOrDefaultAsync();
+
+            if (planId == null)
+                return [];
+
+            var stored = await _context.PlanLines.AsNoTracking().Include(l => l.Counterparty).Where(l => l.PlanId == planId).ToListAsync();
+
+            return stored
+                .GroupBy(PlanMath.Key)
+                .ToDictionary(g => g.Key, g => (g.First().Visibility, g.First().IsPrivateAllowance));
+        }
+
+        private async Task<List<PlanIncome>> StoredIncomesAsync(int? id, DateOnly from)
+        {
+            var planId = id ?? await _context.Plans
+                .Where(p => p.EffectiveFrom <= from)
+                .OrderByDescending(p => p.EffectiveFrom)
+                .Select(p => (int?)p.Id)
+                .FirstOrDefaultAsync();
+
+            return planId == null
+                ? []
+                : await _context.PlanIncomes.AsNoTracking().Where(i => i.PlanId == planId).OrderBy(i => i.SortOrder).ToListAsync();
+        }
+
+        /// <summary>
+        /// Lines for a learner on an allowance: data and airtime, transport,
+        /// lunch and snacks, supplies and fun, each on an expense category
+        /// found by name or added. The saving jar is what is left: the plan's
+        /// saving (a goal called "Saving jar" takes it, if there is one). The
+        /// lines are only offered: nothing changes in the plan until it is
+        /// saved.
+        /// </summary>
+        public async Task<PlanTemplateResponse> LearnerTemplateAsync()
+        {
+            var categories = await _context.Categories.Where(c => c.Kind == CategoryKind.Expense).ToListAsync();
+            var lines = new List<(string Name, string Icon, CategoryGroup Group, PlanLineBehaviour Behaviour, Category Category)>();
+
+            foreach (var t in IncomeKinds.LearnerLines)
+            {
+                var category = t.Categories
+                    .Select(n => categories.FirstOrDefault(c => string.Equals(c.Name, n, StringComparison.OrdinalIgnoreCase)))
+                    .FirstOrDefault(c => c != null);
+
+                if (category == null)
+                {
+                    category = new Category { Kind = CategoryKind.Expense, Name = t.Categories[0], Icon = t.Icon, Group = t.Group };
+                    _context.Categories.Add(category);
+                    categories.Add(category);
+                }
+                else if (!category.IsActive)
+                {
+                    category.IsActive = true;
+                }
+
+                lines.Add((t.Name, t.Icon, t.Group, t.Behaviour, category));
+            }
+
+            // The saving jar is what is left after the lines: the plan's own saving. A goal of that name, if there is one, takes it.
+            var jar = await _context.SavingsGoals.AsNoTracking()
+                .Where(g => g.Name == IncomeKinds.SavingJar && g.Status != GoalStatus.Cancelled)
+                .Select(g => (int?)g.Id)
+                .FirstOrDefaultAsync();
+
+            await _context.SaveChangesAsync();
+
+            return new PlanTemplateResponse(
+                IncomeKinds.LearnerKey,
+                "Learner",
+                "Lines for school or university life. Put an amount on each, or remove the ones you do not need. What is left goes to your saving jar.",
+                lines.Select(l => new PlanLineTemplate(l.Name, l.Icon, l.Category.Id, l.Category.Group ?? l.Group, l.Behaviour, 0)).ToList(),
+                jar,
+                IncomeKinds.SavingJar);
+        }
+
+        /// <summary>
         /// A first plan from the budgets running today, from this cycle,
         /// by the same rules as the migration: monthly budgets as they are,
         /// quarterly ones a third and yearly ones a twelfth, with a note.
@@ -612,6 +735,98 @@ namespace MyFinances.Services
             }, today);
         }
 
+        // ---------- Changing lines from the next cycle ----------
+
+        /// <summary>
+        /// A plan as the request that saves it again unchanged, for the
+        /// review's decisions and the "what if" Apply to change a few
+        /// lines and keep the rest as they are.
+        /// </summary>
+        public static PlanRequest RequestOf(PlanResponse plan, PlanStart from) => new()
+        {
+            Name = plan.Name,
+            PayDay = plan.PayDay,
+            Currency = plan.Currency,
+            From = from,
+            Notes = plan.Notes,
+            Incomes = plan.Incomes.Select(i => new PlanIncomeRequest
+            {
+                Key = i.Key,
+                CounterpartyId = i.CounterpartyId,
+                Source = i.Source,
+                ExpectedAmount = i.ExpectedAmount,
+                Currency = i.Currency,
+                Frequency = i.Frequency,
+                IsGuaranteed = i.IsGuaranteed,
+                Kind = i.Kind,
+                HowOften = i.HowOften,
+                LowestUsualAmount = i.LowestUsualAmount
+            }).ToList(),
+            Lines = plan.Lines.Select(l => new PlanLineRequest
+            {
+                Key = l.Key,
+                ParentKey = l.ParentKey,
+                CounterpartyId = l.CounterpartyId,
+                Counterparty = l.ParentKey != null ? l.Counterparty : null,
+                Name = l.Label,
+                CategoryId = l.CategoryId,
+                Group = l.Group,
+                MemberId = l.MemberId,
+                Mode = l.Mode,
+                Value = l.Value,
+                SourceKey = l.SourceKey,
+                Behaviour = l.Behaviour,
+                Rollover = l.Rollover,
+                Ceiling = l.Ceiling,
+                Notes = l.Notes
+            }).ToList()
+        };
+
+        /// <summary>
+        /// Sets some lines to new monthly amounts from the cycle after the
+        /// one running today, through a plan version from then (the running
+        /// cycle and past ones stay as they were). Lines are named by
+        /// <see cref="PlanMath.Key"/>, so a line is found in whichever version
+        /// plans that cycle. A percent line keeps its mode, its percent
+        /// scaled to the new amount. Returns the first cycle changed.
+        /// </summary>
+        public async Task<(ServiceResult Result, DateOnly? From)> SetFromNextCycleAsync(IReadOnlyDictionary<string, decimal> amounts, DateOnly today)
+        {
+            var versions = await VersionsAsync();
+            var running = PlanMath.CycleOf(versions, today);
+            var from = running.End.AddDays(1);
+            var plan = PlanMath.CycleOf(versions, from).Plan ?? running.Plan;
+
+            if (plan == null)
+                return (ServiceResult.Refused("There is no plan to change. Set one up first."), null);
+
+            var response = Map(plan, versions, await _currency.LoadAsync(), today);
+            var request = RequestOf(response, PlanStart.NextCycle);
+            var changed = 0;
+
+            foreach (var line in plan.Lines)
+            {
+                if (!amounts.TryGetValue(PlanMath.Key(line), out var amount))
+                    continue;
+
+                var shown = response.Lines.First(l => l.Id == line.Id);
+                var target = request.Lines.First(l => l.Key == shown.Key);
+                amount = Money.Round(Math.Max(0, amount));
+
+                target.Value = line.Mode == PlanLineMode.PercentOfIncome
+                    ? shown.Amount > 0 ? Math.Round(line.Value * amount / shown.Amount, 2) : line.Value
+                    : amount;
+                changed++;
+            }
+
+            if (changed == 0)
+                return (ServiceResult.Refused("Those lines are not in the plan for the next cycle any more."), null);
+
+            var (result, _) = await SaveAsync(request, today);
+
+            return (result, result.Succeeded ? from : null);
+        }
+
         // ---------- The month view ----------
 
         /// <summary>The cycle holding <paramref name="date"/>, worked out against its plan, with the arrangements under their lines.</summary>
@@ -622,12 +837,170 @@ namespace MyFinances.Services
             var rates = await _currency.LoadAsync();
             var adjustments = await _context.PlanAdjustments.AsNoTracking().ToListAsync();
             var cycle = PlanMath.CycleOf(versions, date);
-            var month = (await EvaluateAsync(versions, cycle, today, rates, settings.ReportingCurrency, null, adjustments)).Month;
+            var goals = cycle.Plan != null && cycle.End >= today
+                ? await GoalService.StatesAsync(_context, cycle.Plan.Currency, rates, today)
+                : null;
+            var goalDays = goals == null ? null : new PlanGoalDays(GoalMath.First(goals)?.Name);
+            var month = (await EvaluateAsync(versions, cycle, today, rates, settings.ReportingCurrency, null, adjustments, goalDays)).Month;
 
             if (!month.HasPlan || cycle.Plan == null)
                 return month;
 
-            return month with { Arrangements = await ArrangementsAsync(cycle, versions) };
+            var start = cycle.Start;
+
+            return month with
+            {
+                Arrangements = await ArrangementsAsync(cycle, versions),
+                SetAside = goals == null ? null : SetAside(goals, month.Saving.Planned, month.Currency, today),
+                Covers = await DrawdownService.ListAsync(_context, d => d.CycleStart == start || d.NextCycleStart == start, PlanMath.CycleOf(versions, today).Start),
+                Unrecorded = await RecordingGaps.UnrecordedAsync(_context, cycle.Start, cycle.End, today)
+            };
+        }
+
+        /// <summary>
+        /// "Set aside this cycle": each sinking fund's monthly set-aside
+        /// against the planned saving, and what is left for the goals.
+        /// </summary>
+        public static PlanMonthSetAside? SetAside(IReadOnlyList<GoalState> goals, decimal? plannedSaving, Currency currency, DateOnly today)
+        {
+            var funds = goals
+                .Where(g => g.Kind == GoalKind.SinkingFund && g.Status == GoalStatus.Active && !g.IsFunded)
+                .OrderBy(g => g.DueDate)
+                .ThenBy(g => g.Order)
+                .ToList();
+
+            if (funds.Count == 0)
+                return null;
+
+            var items = new List<PlanSetAsideItem>();
+            var missing = new List<string>();
+
+            foreach (var f in funds)
+            {
+                if (f.Remaining == null)
+                {
+                    missing.Add($"{f.Name} is in {f.Currency}, with no rate to {currency}, so it is left out.");
+                    continue;
+                }
+
+                items.Add(new PlanSetAsideItem(f.Id, f.Name, f.Icon, GoalMath.SetAside(f.Remaining.Value, f.DueDate, today), f.DueDate,
+                    GoalMath.PastDue(f.Remaining.Value, f.DueDate, today), currency));
+            }
+
+            var total = items.Sum(i => i.Amount);
+            decimal? left = plannedSaving is { } p ? p - total : null;
+            var first = GoalMath.First(goals)?.Name;
+            string M(decimal v) => Money.Format(v, currency);
+
+            var text = plannedSaving == null
+                ? $"Set aside {M(total)} this cycle for sinking funds. Add the income you can count on to see what is left for goals."
+                : left < 0
+                    ? $"Sinking funds need {M(total)} this cycle, {M(-left.Value)} more than the planned saving of {M(plannedSaving.Value)}."
+                    : first != null
+                        ? $"Set aside {M(total)} of the planned {M(plannedSaving.Value)} for sinking funds; {M(left!.Value)} is left for {first}."
+                        : $"Set aside {M(total)} of the planned {M(plannedSaving.Value)} for sinking funds; {M(left!.Value)} is left over.";
+
+            return new PlanMonthSetAside(items, total, plannedSaving, left, first, text, missing);
+        }
+
+        /// <summary>
+        /// What a saved expense did to its line of the plan, for the note
+        /// after saving: "Groceries is $20.00 above plan. This delays
+        /// Holiday by about 3 days." Null for anything but an expense.
+        /// </summary>
+        public async Task<PlanEntryEffect?> EffectAsync(int? transactionId, Guid? clientId, DateOnly today)
+        {
+            if (transactionId == null && clientId == null)
+                return null;
+
+            var t = await _context.Transactions
+                .AsNoTracking()
+                .Include(x => x.Category)
+                .FirstOrDefaultAsync(x => transactionId != null ? x.Id == transactionId : x.ClientId == clientId);
+
+            if (t == null || t.Type != TransactionType.Expense)
+                return null;
+
+            var month = await MonthAsync(t.Date, today);
+
+            if (!month.HasPlan)
+                return new PlanEntryEffect(t.Id, null, null, null, 0, null, null, null);
+
+            var versions = await VersionsAsync();
+            var plan = PlanMath.CycleOf(versions, t.Date).Plan!;
+            var group = t.Category == null ? null : CategoryGroups.Of(t.Category.Kind, t.Category.Group, t.Category.Name);
+            var lineId = PlanMath.LineFor(plan, t.CategoryId, group, t.SpenderId, t.CounterpartyId);
+            var line = lineId == null ? null : month.Lines.FirstOrDefault(l => l.LineId == lineId);
+
+            if (line == null)
+            {
+                return new PlanEntryEffect(t.Id, null, Plans.NotInPlan, null, 0, null, null,
+                    month.NotInPlan is { } outside ? $"No line of the plan takes this. {Money.Format(outside.Spent, month.Currency)} has gone outside the plan this cycle." : null);
+            }
+
+            string M(decimal v) => Money.Format(v, month.Currency);
+
+            if (line.Status == PlanLineStatus.OnTrack)
+                return new PlanEntryEffect(t.Id, line.LineId, line.Name, line.Status, 0, null, null, $"{M(line.Left)} left in {line.Name}.");
+
+            int? days = month.IsCurrent || month.CycleStart > today ? Savings.DaysOf(line.Over, month.Saving.Planned) : null;
+            string? goal = null;
+
+            if (days != null)
+                goal = GoalMath.First(await GoalService.StatesAsync(_context, month.Currency, await _currency.LoadAsync(), today))?.Name;
+
+            var text = $"{line.Name} is {M(line.Over)} above plan" + (line.Status == PlanLineStatus.Stretch ? ", within its ceiling."
+                : line.Ceiling is { } ceiling && ceiling > line.Amount ? $", past its ceiling of {M(ceiling)}." : ".");
+
+            if (days is { } d)
+                text += " " + Savings.Delay(d, goal);
+
+            return new PlanEntryEffect(t.Id, line.LineId, line.Name, line.Status, line.Over, days, goal, text);
+        }
+
+        /// <summary>
+        /// The last <paramref name="count"/> cycles up to the one running
+        /// today, oldest first, reaching back to <paramref name="alsoFrom"/>
+        /// when that is earlier.
+        /// </summary>
+        public async Task<List<PlanMonthResponse>> RecentCyclesAsync(int count, DateOnly today, DateOnly? alsoFrom = null)
+        {
+            var versions = await _context.Plans.AsNoTracking().OrderBy(p => p.EffectiveFrom).ToListAsync();
+            var cycle = PlanMath.CycleOf(versions, today);
+
+            for (var i = 1; i < count; i++)
+                cycle = PlanMath.CycleOf(versions, cycle.Start.AddDays(-1));
+
+            var from = alsoFrom is { } a && a < cycle.Start ? a : cycle.Start;
+
+            return await CyclesAsync(new DateRange(from, today), today, count + 40);
+        }
+
+        /// <summary>
+        /// The plan's monthly essential spending, for the emergency fund:
+        /// every line for needs, household or debt repayment (by its group,
+        /// or its category's), in the plan currency of the cycle running today.
+        /// </summary>
+        public async Task<(decimal Essentials, Currency Currency)> EssentialsAsync(DateOnly today)
+        {
+            var versions = await VersionsAsync();
+            var plan = PlanMath.CycleOf(versions, today).Plan ?? versions.FirstOrDefault(v => v.EffectiveFrom > today);
+
+            if (plan == null)
+                return (0, (await _preferences.GetAsync()).ReportingCurrency);
+
+            var (perIncome, guaranteed) = PlanMath.Incomes(plan, await _currency.LoadAsync(), today);
+            var total = 0m;
+
+            foreach (var line in plan.Lines.Where(l => !PlanMath.IsSubLine(l)))
+            {
+                var group = line.Group ?? (line.Category is { } c ? CategoryGroups.Of(c.Kind, c.Group, c.Name) : null);
+
+                if (group is { } g && Savings.EssentialGroups.Contains(g))
+                    total += PlanMath.Amount(line, plan, perIncome, guaranteed);
+            }
+
+            return (total, plan.Currency);
         }
 
         /// <summary>
@@ -696,7 +1069,9 @@ namespace MyFinances.Services
             var settings = await _preferences.GetAsync();
             var rates = await _currency.LoadAsync();
             var adjustments = await _context.PlanAdjustments.AsNoTracking().ToListAsync();
-            var month = (await EvaluateAsync(versions, PlanMath.CycleOf(versions, today), today, rates, settings.ReportingCurrency, null, adjustments)).Month;
+            var cycle = PlanMath.CycleOf(versions, today);
+            var goalDays = cycle.Plan == null ? null : new PlanGoalDays(GoalMath.First(await GoalService.StatesAsync(_context, cycle.Plan.Currency, rates, today))?.Name);
+            var month = (await EvaluateAsync(versions, cycle, today, rates, settings.ReportingCurrency, null, adjustments, goalDays)).Month;
 
             return month.HasPlan ? month : null;
         }
@@ -726,11 +1101,12 @@ namespace MyFinances.Services
                 return list;
 
             var entries = await EntriesAsync(Back(versions, cycles[0]).Start, cycles[^1].End);
-            IReadOnlyDictionary<string, decimal> carried = Carried(versions, cycles[0], today, rates, settings.ReportingCurrency, entries, adjustments);
+            var covers = await CoversAsync();
+            IReadOnlyDictionary<string, decimal> carried = Carried(versions, cycles[0], today, rates, settings.ReportingCurrency, entries, adjustments, covers);
 
             foreach (var c in cycles)
             {
-                var evaluation = PlanMath.Evaluate(c, versions.Count > 0, today, entries, rates, carried, settings.ReportingCurrency, c.End.AddDays(1), adjustments);
+                var evaluation = PlanMath.Evaluate(c, versions.Count > 0, today, entries, rates, carried, settings.ReportingCurrency, c.End.AddDays(1), adjustments, null, covers);
                 list.Add(evaluation.Month);
                 carried = Carry(c, evaluation);
             }
@@ -738,12 +1114,24 @@ namespace MyFinances.Services
             return list;
         }
 
-        private async Task<PlanEvaluation> EvaluateAsync(List<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry>? entries, List<PlanAdjustment> adjustments)
+        private async Task<PlanEvaluation> EvaluateAsync(List<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry>? entries, List<PlanAdjustment> adjustments, PlanGoalDays? goalDays = null)
         {
             entries ??= await EntriesAsync(Back(versions, cycle).Start, cycle.End);
-            var carried = Carried(versions, cycle, today, rates, reporting, entries, adjustments);
+            var covers = await CoversAsync();
 
-            return PlanMath.Evaluate(cycle, versions.Count > 0, today, entries, rates, carried, reporting, cycle.End.AddDays(1), adjustments);
+            return Evaluate(versions, cycle, today, rates, reporting, entries, adjustments, covers, goalDays);
+        }
+
+        /// <summary>
+        /// A cycle worked out from records already loaded, rollover included:
+        /// the same sums as the month view. The shared household view loads
+        /// the owner's records itself and calls this, so the figures match.
+        /// </summary>
+        public static PlanEvaluation Evaluate(List<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry> entries, IReadOnlyList<PlanAdjustment> adjustments, IReadOnlyList<PlanCover> covers, PlanGoalDays? goalDays = null)
+        {
+            var carried = Carried(versions, cycle, today, rates, reporting, entries, adjustments, covers);
+
+            return PlanMath.Evaluate(cycle, versions.Count > 0, today, entries, rates, carried, reporting, cycle.End.AddDays(1), adjustments, goalDays, covers);
         }
 
         // ---------- Moving money between lines ----------
@@ -857,7 +1245,7 @@ namespace MyFinances.Services
         }
 
         /// <summary>The earliest cycle a rollover into this one can come from.</summary>
-        private static PlanCycle Back(IReadOnlyList<Plan> versions, PlanCycle cycle)
+        public static PlanCycle Back(IReadOnlyList<Plan> versions, PlanCycle cycle)
         {
             var earliest = cycle;
 
@@ -878,7 +1266,7 @@ namespace MyFinances.Services
         }
 
         /// <summary>What each rollover line carries into <paramref name="cycle"/>, following the chain back.</summary>
-        private static Dictionary<string, decimal> Carried(IReadOnlyList<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry> entries, IReadOnlyList<PlanAdjustment> adjustments)
+        private static Dictionary<string, decimal> Carried(IReadOnlyList<Plan> versions, PlanCycle cycle, DateOnly today, RateBook rates, Currency reporting, List<PlanEntry> entries, IReadOnlyList<PlanAdjustment> adjustments, IReadOnlyList<PlanCover> covers)
         {
             var chain = new List<PlanCycle>();
             var earliest = Back(versions, cycle);
@@ -889,7 +1277,7 @@ namespace MyFinances.Services
             var carried = new Dictionary<string, decimal>();
 
             foreach (var c in chain)
-                carried = Carry(c, PlanMath.Evaluate(c, true, today, entries, rates, carried, reporting, null, adjustments));
+                carried = Carry(c, PlanMath.Evaluate(c, true, today, entries, rates, carried, reporting, null, adjustments, null, covers));
 
             return carried;
         }
@@ -911,10 +1299,50 @@ namespace MyFinances.Services
             return carried;
         }
 
+        /// <summary>Every drawdown, as the month view reads it: what covered spending beyond a line, and from where.</summary>
+        public Task<List<PlanCover>> CoversAsync() => CoversAsync(_context.Drawdowns);
+
+        /// <summary>The same from the drawdowns given (the shared view passes the owner's).</summary>
+        public static async Task<List<PlanCover>> CoversAsync(IQueryable<Drawdown> drawdowns) =>
+            (await drawdowns
+                .AsNoTracking()
+                .Select(d => new
+                {
+                    d.Id,
+                    d.Source,
+                    d.LineKey,
+                    d.CycleStart,
+                    d.NextCycleStart,
+                    d.Amount,
+                    d.FromLine,
+                    Goal = d.Goal != null ? d.Goal.Name : null,
+                    GoalKind = d.Goal != null ? (GoalKind?)d.Goal.Kind : null,
+                    d.RepaidOn
+                })
+                .ToListAsync())
+            .Select(d => new PlanCover(
+                d.Id,
+                d.Source,
+                d.LineKey,
+                d.CycleStart,
+                d.NextCycleStart,
+                d.Amount,
+                d.Source switch
+                {
+                    DrawdownSource.Goal => d.GoalKind == GoalKind.Emergency ? "the emergency fund" : d.Goal ?? "a goal",
+                    DrawdownSource.NextCycle => Covers.NextCyclePlan,
+                    _ => d.FromLine ?? "another line"
+                },
+                d.RepaidOn != null))
+            .ToList();
+
         /// <summary>Income and expenses in a range, with what the plan needs to place them.</summary>
-        private async Task<List<PlanEntry>> EntriesAsync(DateOnly from, DateOnly to)
+        private Task<List<PlanEntry>> EntriesAsync(DateOnly from, DateOnly to) => EntriesAsync(_context.Transactions, from, to);
+
+        /// <summary>The same from the ledger given (the shared view passes the owner's).</summary>
+        public static async Task<List<PlanEntry>> EntriesAsync(IQueryable<Transaction> ledger, DateOnly from, DateOnly to)
         {
-            var rows = await _context.Transactions
+            var rows = await ledger
                 .AsNoTracking()
                 .Where(t => (t.Type == TransactionType.Income || t.Type == TransactionType.Expense) && t.Date >= from && t.Date <= to)
                 .Select(t => new

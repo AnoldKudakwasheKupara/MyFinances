@@ -86,7 +86,23 @@ namespace MyFinances.ViewModels
 
         public string Icon { get; set; } = "piggy-bank";
 
+        [Display(Name = "Kind of goal")]
+        public GoalKind? Kind { get; set; }
+
+        /// <summary>A sinking fund's due date.</summary>
+        [Display(Name = "Due date")]
+        public DateOnly? DueDate { get; set; }
+
+        [Display(Name = "Months of cover")]
+        [Range(1, Contracts.Savings.MaxCoverMonths, ErrorMessage = "Pick from 1 to 24 months.")]
+        public int? CoverMonths { get; set; }
+
         public List<Account> Accounts { get; set; } = new();
+
+        /// <summary>For an emergency fund: the plan's monthly essentials, to suggest a target.</summary>
+        public decimal Essentials { get; set; }
+
+        public Currency EssentialsCurrency { get; set; }
 
         public static readonly IReadOnlyList<(string Icon, string Example)> Ideas =
         [
@@ -100,7 +116,14 @@ namespace MyFinances.ViewModels
             ("piggy-bank", "Something else")
         ];
 
-        public static IEnumerable<string> Icons => Ideas.Select(i => i.Icon);
+        /// <summary>The icons a goal may use: the ideas' and the sinking fund templates'.</summary>
+        public static IEnumerable<string> Icons => Ideas.Select(i => i.Icon).Concat(Contracts.Savings.Templates.Select(t => t.Icon)).Distinct();
+
+        /// <summary>Every icon with a name to pick it by.</summary>
+        public static IEnumerable<(string Icon, string Name)> IconChoices =>
+            Ideas.Select(i => (i.Icon, i.Example))
+                .Concat(Contracts.Savings.Templates.Select(t => (t.Icon, t.Name)))
+                .DistinctBy(i => i.Icon);
     }
 
     public class ContributionFormViewModel
@@ -133,6 +156,64 @@ namespace MyFinances.ViewModels
         public ContributionFormViewModel Form { get; init; } = new();
 
         public List<Account> Accounts { get; init; } = new();
+
+        public Contracts.GoalTimeline? Timeline { get; init; }
+
+        public List<GoalTargetChange> TargetChanges { get; init; } = new();
+
+        /// <summary>The payday saving transfer set up for this goal, if any.</summary>
+        public Bill? PaydayBill { get; init; }
+
+        /// <summary>For a sinking fund: the monthly set-aside, and whether it is due a review.</summary>
+        public decimal? MonthlySetAside { get; init; }
+
+        public bool NeedsReview { get; init; }
+
+        /// <summary>For the emergency fund: what it holds in months of essentials, an estimate.</summary>
+        public decimal? MonthsOfCover { get; init; }
+
+        /// <summary>What has been taken from this goal to cover spending past a plan line.</summary>
+        public List<Contracts.DrawdownResponse> Drawdowns { get; init; } = new();
+
+        public PaydayFormViewModel Payday { get; init; } = new();
+
+        /// <summary>Accounts a payday transfer can come from: active, in the goal's currency, not its own.</summary>
+        public List<Account> FromAccounts { get; init; } = new();
+    }
+
+    /// <summary>The Save view on the website: the summary, and accounts extra income can move from.</summary>
+    public class SavingsViewModel
+    {
+        public Contracts.SavingsResponse Summary { get; init; } = default!;
+
+        public List<Account> Accounts { get; init; } = new();
+    }
+
+    /// <summary>Placing extra income on the website.</summary>
+    public class AllocationFormViewModel
+    {
+        /// <summary>A goal, or empty for the buffer.</summary>
+        public int? GoalId { get; set; }
+
+        [Range(0.01, 9_999_999_999_999, ErrorMessage = "Enter an amount above zero.")]
+        public decimal Amount { get; set; }
+
+        public int? FromAccountId { get; set; }
+    }
+
+    /// <summary>Setting up a payday saving transfer on the website.</summary>
+    public class PaydayFormViewModel
+    {
+        [Range(0.01, 9_999_999_999_999, ErrorMessage = "Enter an amount above zero.")]
+        public decimal Amount { get; set; }
+
+        [Display(Name = "From")]
+        public int? FromAccountId { get; set; }
+
+        [Display(Name = "Next payday")]
+        public DateOnly NextDueDate { get; set; } = UserPreferences.Today;
+
+        public Frequency Frequency { get; set; } = Frequency.Monthly;
     }
 }
 

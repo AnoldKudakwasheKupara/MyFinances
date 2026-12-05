@@ -1,0 +1,89 @@
+@model MyFinances.Contracts.YearReviewResponse
+@using MyFinances.Contracts
+@using MyFinances.Services
+@{
+    ViewData["Title"] = "Year-end review";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Plan", Url.Action("Index", "Plan")!) };
+    var c = Model.Currency;
+    string M(decimal v) => Money.Format(v, c);
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Year-end review</h1>
+        <p class="page-lede">@Model.From.ToString("d MMM yyyy") to @Model.To.ToString("d MMM yyyy"). Every amount is in @c, each at the rate of its own date. The PDF prints exactly these tables.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-action="Year" asp-route-year="@(Model.Year - 1)"><i class="bi bi-chevron-left" aria-hidden="true"></i> @(Model.Year - 1)</a>
+        @if (Model.Year < UserPreferences.Today.Year)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Year" asp-route-year="@(Model.Year + 1)">@(Model.Year + 1) <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        }
+        <a class="btn btn-primary" asp-action="YearPdf" asp-route-year="@Model.Year"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> Download PDF</a>
+    </div>
+</div>
+
+<div class="alert alert-warning small" role="note"><i class="bi bi-shield-lock" aria-hidden="true"></i> @Model.Warning</div>
+
+<div class="mf-grid-3">
+    <section class="mf-card"><h2 class="mf-card__title">Money in</h2><div class="mf-kpi mf-amt mf-amt--in num">@M(Model.TotalIn)</div></section>
+    <section class="mf-card"><h2 class="mf-card__title">Money out</h2><div class="mf-kpi mf-amt num">@M(Model.TotalOut)</div></section>
+    <section class="mf-card"><h2 class="mf-card__title">Saved</h2><div class="mf-kpi mf-amt mf-amt--save num">@M(Model.Where.Saving)</div><div class="mf-kpi__sub">income received less spending, per cycle</div></section>
+</div>
+
+@foreach (var part in Model.Sections)
+{
+    <div class="card mb-3" id="@part.Key">
+        <div class="card-header"><span class="panel-title">@part.Title</span></div>
+        @if (part.Rows.Count == 0)
+        {
+            <div class="card-body"><p class="text-muted mb-0">Nothing was recorded for this in the year.</p></div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            @foreach (var col in part.Columns)
+                            {
+                                <th class="@(col.Numeric ? "text-end" : "")">@col.Header</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in part.Rows)
+                        {
+                            <tr>
+                                @for (var i = 0; i < part.Columns.Count; i++)
+                                {
+                                    <td class="@(part.Columns[i].Numeric ? "text-end num" : "")">@(i < row.Count ? row[i].Text : "")</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                    @if (part.Totals != null)
+                    {
+                        <tfoot>
+                            <tr class="fw-semibold">
+                                @for (var i = 0; i < part.Columns.Count; i++)
+                                {
+                                    <td class="@(part.Columns[i].Numeric ? "text-end num" : "")">@(i < part.Totals.Count ? part.Totals[i].Text : "")</td>
+                                }
+                            </tr>
+                        </tfoot>
+                    }
+                </table>
+            </div>
+        }
+        @foreach (var note in part.Notes)
+        {
+            <div class="card-body pt-2 pb-2"><p class="small text-muted mb-0">@note</p></div>
+        }
+    </div>
+}
+
+@foreach (var note in Model.Notes)
+{
+    <p class="small text-muted">@note</p>
+}

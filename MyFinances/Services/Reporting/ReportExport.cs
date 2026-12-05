@@ -18,6 +18,7 @@ namespace MyFinances.Services.Reporting
 
             csv.AppendLine(TransactionSearch.Cell(report.Definition.Title) + "," + TransactionSearch.Cell(report.Period));
             csv.AppendLine(TransactionSearch.Cell($"Amounts in {report.Currency} unless a currency is shown"));
+            csv.AppendLine(TransactionSearch.Cell(Contracts.Reviews.PersonalDataWarning));
             csv.AppendLine();
             csv.AppendLine(string.Join(",", report.Columns.Select(c => TransactionSearch.Cell(c.Header))));
 
@@ -49,7 +50,6 @@ namespace MyFinances.Services.Reporting
             var navy = "#0f1f3d";
             var teal = "#0f766e";
             var muted = "#64748b";
-            var line = "#e3e8ef";
 
             var landscape = report.Columns.Count > 6;
 
@@ -66,66 +66,14 @@ namespace MyFinances.Services.Reporting
                         column.Item().Text("MyFinances").FontSize(10).SemiBold().FontColor(teal);
                         column.Item().Text(report.Definition.Title).FontSize(18).Bold();
                         column.Item().Text($"{report.Period} · {ownerName} · amounts in {report.Currency} unless shown").FontColor(muted);
+                        column.Item().PaddingTop(4).Text(Contracts.Reviews.PersonalDataWarning).FontSize(8).SemiBold().FontColor(muted);
                     });
 
-                    page.Content().Column(column =>
-                    {
-                        if (!report.Rows.Any())
-                        {
-                            column.Item().PaddingVertical(20).Text("Nothing was recorded for this report in the period chosen.").FontColor(muted);
-                        }
-                        else
-                        {
-                            column.Item().Table(table =>
-                            {
-                                table.ColumnsDefinition(columns =>
-                                {
-                                    foreach (var c in report.Columns)
-                                    {
-                                        if (c.Numeric)
-                                            columns.RelativeColumn(2);
-                                        else
-                                            columns.RelativeColumn(3);
-                                    }
-                                });
-
-                                table.Header(header =>
-                                {
-                                    foreach (var c in report.Columns)
-                                    {
-                                        var cell = header.Cell().Background("#f4f6f9").PaddingVertical(5).PaddingHorizontal(4);
-                                        (c.Numeric ? cell.AlignRight() : cell).Text(c.Header.ToUpperInvariant()).FontSize(7).SemiBold().FontColor(muted);
-                                    }
-                                });
-
-                                void Row(List<ReportCell> cells, bool bold)
-                                {
-                                    for (var i = 0; i < report.Columns.Count; i++)
-                                    {
-                                        var text = i < cells.Count ? cells[i].Text : "";
-                                        var cell = table.Cell().BorderBottom(bold ? 0 : 0.5f).BorderTop(bold ? 1 : 0).BorderColor(line).PaddingVertical(4).PaddingHorizontal(4);
-                                        var span = (report.Columns[i].Numeric ? cell.AlignRight() : cell).Text(text);
-
-                                        if (bold)
-                                            span.SemiBold();
-                                    }
-                                }
-
-                                foreach (var row in report.Rows)
-                                    Row(row, false);
-
-                                if (report.Totals != null)
-                                    Row(report.Totals, true);
-                            });
-                        }
-
-                        foreach (var note in report.Notes)
-                            column.Item().PaddingTop(6).Text(note).FontSize(8).FontColor(muted);
-                    });
+                    page.Content().Column(column => Body(column, report));
 
                     page.Footer().Row(row =>
                     {
-                        row.RelativeItem().Text($"Produced {Clock.Now:d MMM yyyy, HH:mm}").FontSize(7).FontColor(muted);
+                        row.RelativeItem(3).Text($"Produced {Clock.Now:d MMM yyyy, HH:mm}. Contains personal details; keep it private.").FontSize(7).FontColor(muted);
                         row.RelativeItem().AlignRight().Text(t =>
                         {
                             t.DefaultTextStyle(s => s.FontSize(7).FontColor(muted));
@@ -137,6 +85,68 @@ namespace MyFinances.Services.Reporting
                     });
                 });
             }).GeneratePdf();
+        }
+
+        /// <summary>
+        /// A report's table and notes, as the PDF prints them. The year-end
+        /// review prints each of its sections through here too.
+        /// </summary>
+        public static void Body(ColumnDescriptor column, Report report)
+        {
+            const string muted = "#64748b";
+            const string line = "#e3e8ef";
+
+            if (!report.Rows.Any())
+            {
+                column.Item().PaddingVertical(20).Text("Nothing was recorded for this report in the period chosen.").FontColor(muted);
+            }
+            else
+            {
+                column.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(columns =>
+                    {
+                        foreach (var c in report.Columns)
+                        {
+                            if (c.Numeric)
+                                columns.RelativeColumn(2);
+                            else
+                                columns.RelativeColumn(3);
+                        }
+                    });
+
+                    table.Header(header =>
+                    {
+                        foreach (var c in report.Columns)
+                        {
+                            var cell = header.Cell().Background("#f4f6f9").PaddingVertical(5).PaddingHorizontal(4);
+                            (c.Numeric ? cell.AlignRight() : cell).Text(c.Header.ToUpperInvariant()).FontSize(7).SemiBold().FontColor(muted);
+                        }
+                    });
+
+                    void Row(List<ReportCell> cells, bool bold)
+                    {
+                        for (var i = 0; i < report.Columns.Count; i++)
+                        {
+                            var text = i < cells.Count ? cells[i].Text : "";
+                            var cell = table.Cell().BorderBottom(bold ? 0 : 0.5f).BorderTop(bold ? 1 : 0).BorderColor(line).PaddingVertical(4).PaddingHorizontal(4);
+                            var span = (report.Columns[i].Numeric ? cell.AlignRight() : cell).Text(text);
+
+                            if (bold)
+                                span.SemiBold();
+                        }
+                    }
+
+                    foreach (var row in report.Rows)
+                        Row(row, false);
+
+                    if (report.Totals != null)
+                        Row(report.Totals, true);
+                });
+            }
+
+            foreach (var note in report.Notes)
+                column.Item().PaddingTop(6).Text(note).FontSize(8).FontColor(muted);
         }
     }
 

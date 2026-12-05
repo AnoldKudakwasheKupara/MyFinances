@@ -166,9 +166,15 @@ public static class ReportIcons
 		"account-balances" => Icons.Bank,
 		"cash-flow" => Water,
 		"budget-performance" => Gauge,
+		"savings" => "%",
 		"savings-goals" => Icons.PiggyBank,
 		"debt-summary" => Icons.Debts,
+		"people" => Icons.Handshake,
+		"projects" => ProjectsRoutes.Hammer,
+		"investments" => HoldingsParts.ChartLine,
 		"net-worth" => Icons.TrendUp,
+		"insights" => Icons.Lightbulb,
+		"intent" => Icons.SignsPost,
 		_ => Icons.Reports
 	};
 }

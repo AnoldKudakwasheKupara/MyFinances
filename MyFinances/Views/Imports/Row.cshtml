@@ -1,0 +1,114 @@
+@model MyFinances.Contracts.ImportRowResponse
+@using MyFinances.Contracts
+@using MyFinances.Entities
+@using MyFinances.Services
+@{
+    var batch = (ImportBatchResponse)ViewData["Batch"]!;
+    var accounts = (List<Account>)ViewData["Accounts"]!;
+    var categories = (List<Category>)ViewData["Categories"]!;
+    var payers = (List<string>)ViewData["Payers"]!;
+    var posted = ViewData["Posted"] as ImportRowRequest;
+    ViewData["Title"] = $"Row {Model.Line}";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Import", Url.Action("Index")!), (batch.Source, Url.Action("Review", new { id = batch.Id })!) };
+    // A refused save keeps what was typed.
+    var date = posted?.Date ?? Model.Date;
+    var description = posted?.Description ?? Model.Description;
+    var amount = posted?.Amount ?? Model.Amount;
+    var type = posted?.Type ?? Model.Type;
+    var accountId = posted?.AccountId ?? Model.AccountId;
+    var categoryId = posted?.CategoryId ?? Model.CategoryId;
+    var payer = posted != null ? posted.Counterparty : Model.CounterpartyName;
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Row @Model.Line</h1>
+        <p class="page-lede">As read: <span class="text-muted">@Model.Raw</span></p>
+    </div>
+</div>
+
+<div class="card form-card">
+    <div class="card-body">
+        <form method="post" asp-action="Row" asp-route-id="@batch.Id" asp-route-rowId="@Model.Id">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            @if (Model.Problem != null && posted == null)
+            {
+                <div class="alert alert-warning" role="status"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @Model.Problem</div>
+            }
+            @if (Model.DuplicateText != null)
+            {
+                <p class="small"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @Model.DuplicateText. <a asp-controller="Transactions" asp-action="Details" asp-route-id="@Model.DuplicateOfId">See it</a>. You can still add this row if it is a different entry.</p>
+            }
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="row-date">Date</label>
+                    <input id="row-date" name="Date" type="date" class="form-control" value="@date?.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="row-amount">Amount</label>
+                    <input id="row-amount" name="Amount" type="number" step="0.01" min="0.01" inputmode="decimal" class="form-control num" value="@amount?.ToString("0.00")" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="row-type">Which way</label>
+                    <select id="row-type" name="Type" class="form-select">
+                        <option value="Expense" selected="@(type == TransactionType.Expense)">Money out</option>
+                        <option value="Income" selected="@(type == TransactionType.Income)">Money in</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="row-description">Description</label>
+                    <input id="row-description" name="Description" class="form-control" maxlength="200" value="@description" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="row-account">Account</label>
+                    <select id="row-account" name="AccountId" class="form-select">
+                        <option value="">Choose an account</option>
+                        @foreach (var a in accounts)
+                        {
+                            <option value="@a.Id" selected="@(a.Id == accountId)">@a.Name (@a.Currency)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="row-category">Category</label>
+                    <select id="row-category" name="CategoryId" class="form-select">
+                        <option value="">Choose a category</option>
+                        <optgroup label="Money out">
+                            @foreach (var c in categories.Where(c => c.Kind == CategoryKind.Expense))
+                            {
+                                <option value="@c.Id" selected="@(c.Id == categoryId)">@c.Name</option>
+                            }
+                        </optgroup>
+                        <optgroup label="Money in">
+                            @foreach (var c in categories.Where(c => c.Kind == CategoryKind.Income))
+                            {
+                                <option value="@c.Id" selected="@(c.Id == categoryId)">@c.Name</option>
+                            }
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="row-payer">Paid to or received from</label>
+                    <input id="row-payer" name="counterpartyName" class="form-control" maxlength="100" list="row-payers" autocomplete="off" value="@payer" />
+                    <datalist id="row-payers">
+                        @foreach (var p in payers)
+                        {
+                            <option value="@p"></option>
+                        }
+                    </datalist>
+                </div>
+                <div class="col-md-6 d-flex align-items-end">
+                    <input type="hidden" name="Learn" value="false" />
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" role="switch" id="row-learn" name="Learn" value="true" checked="@(posted?.Learn ?? true)" />
+                        <label class="form-check-label" for="row-learn">Remember the payer and category for rows like this</label>
+                    </div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <a class="btn btn-light" asp-action="Review" asp-route-id="@batch.Id">Cancel</a>
+                <button type="submit" class="btn btn-primary">Save the row</button>
+            </div>
+        </form>
+    </div>
+</div>

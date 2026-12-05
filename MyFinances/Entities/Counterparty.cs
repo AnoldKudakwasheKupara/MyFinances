@@ -27,6 +27,19 @@ namespace MyFinances.Entities
         /// <summary>Hidden from the pickers; past entries keep it.</summary>
         public bool IsActive { get; set; } = true;
 
+        /// <summary>
+        /// The day to remind the person to ask for repayment (People ›
+        /// Set a reminder). Shown while they still owe something; empty
+        /// is no reminder.
+        /// </summary>
+        public DateOnly? RemindOn { get; set; }
+
+        /// <summary>
+        /// "Was this a gift or a loan?" is not asked about this person
+        /// before this day: answering "Gift" sets it a while ahead.
+        /// </summary>
+        public DateOnly? GiftAskAfter { get; set; }
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime UpdatedAt { get; set; }

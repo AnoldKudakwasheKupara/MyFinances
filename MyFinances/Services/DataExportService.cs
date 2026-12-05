@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
@@ -24,13 +24,16 @@ namespace MyFinances.Services
         private readonly TransactionSearch _search;
         private readonly ReceiptStorage _receipts;
         private readonly CurrentUser _currentUser;
+        private readonly SharedHouseholdService _sharedWithMe;
 
         public DataExportService(
             ApplicationDbContext context,
             TransactionSearch search,
             ReceiptStorage receipts,
-            CurrentUser currentUser)
+            CurrentUser currentUser,
+            SharedHouseholdService sharedWithMe)
         {
+            _sharedWithMe = sharedWithMe;
             _context = context;
             _search = search;
             _receipts = receipts;
@@ -49,7 +52,8 @@ namespace MyFinances.Services
             var data = new
             {
                 ExportedAt = DateTime.UtcNow,
-                Format = "MyFinances export, version 5",
+                Format = "MyFinances export, version 11",
+                Warning = Contracts.Reviews.PersonalDataWarning,
                 User = user,
                 Settings = await _context.UserSettings.AsNoTracking().FirstOrDefaultAsync(),
                 Accounts = await _context.Accounts.AsNoTracking().OrderBy(a => a.Id).ToListAsync(),
@@ -62,16 +66,37 @@ namespace MyFinances.Services
                 Budgets = await _context.Budgets.AsNoTracking().OrderBy(b => b.Id).ToListAsync(),
                 Plans = await _context.Plans.AsNoTracking().Include(p => p.Incomes).Include(p => p.Lines).AsSplitQuery().OrderBy(p => p.EffectiveFrom).ToListAsync(),
                 PlanAdjustments = await _context.PlanAdjustments.AsNoTracking().OrderBy(a => a.Id).ToListAsync(),
-                SavingsGoals = await _context.SavingsGoals.AsNoTracking().Include(g => g.Contributions).OrderBy(g => g.Id).ToListAsync(),
+                SavingsGoals = await _context.SavingsGoals.AsNoTracking().Include(g => g.Contributions).OrderBy(g => g.Order).ThenBy(g => g.Id).ToListAsync(),
+                GoalTargetChanges = await _context.GoalTargetChanges.AsNoTracking().OrderBy(c => c.Id).ToListAsync(),
+                ExtraIncomeAllocations = await _context.IncomeAllocations.AsNoTracking().OrderBy(a => a.Id).ToListAsync(),
+                Drawdowns = await _context.Drawdowns.AsNoTracking().OrderBy(d => d.Id).ToListAsync(),
                 Debts = await _context.Debts.AsNoTracking().Include(d => d.Payments).OrderBy(d => d.Id).ToListAsync(),
                 Bills = await _context.Bills.AsNoTracking().Include(b => b.Payments).OrderBy(b => b.Id).ToListAsync(),
-                AssetsAndLiabilities = await _context.Holdings.AsNoTracking().Include(h => h.Valuations).OrderBy(h => h.Id).ToListAsync()
+                AssetsAndLiabilities = await _context.Holdings.AsNoTracking().Include(h => h.Valuations).OrderBy(h => h.Id).ToListAsync(),
+                Projects = await _context.Projects.AsNoTracking().Include(p => p.Items).OrderBy(p => p.Id).ToListAsync(),
+                WatchListSettings = await _context.WatchSettings.AsNoTracking().OrderBy(w => w.Id).ToListAsync(),
+                Reviews = await _context.Reviews.AsNoTracking().OrderBy(r => r.CycleStart).ToListAsync(),
+                Tips = await _context.Tips.AsNoTracking().OrderBy(t => t.Id).ToListAsync(),
+                RegularEntries = await _context.RecurringEntries.AsNoTracking().OrderBy(r => r.Id).ToListAsync(),
+                Imports = await _context.ImportBatches.AsNoTracking().Include(b => b.Rows.OrderBy(r => r.Line)).OrderBy(b => b.Id).ToListAsync(),
+                MatchRules = await _context.MatchRules.AsNoTracking().OrderBy(r => r.Id).ToListAsync(),
+                EditHistory = await _context.TransactionChanges.AsNoTracking().OrderBy(c => c.Id).ToListAsync(),
+                // Who the household is shared with; never the invite tokens.
+                HouseholdShares = await _context.HouseholdShares.AsNoTracking().OrderBy(s => s.Id)
+                    .Select(s => new { s.Id, s.InviteEmail, Status = s.Status.ToString(), s.MemberId, s.CreatedAt, s.AcceptedAt, s.EndedAt })
+                    .ToListAsync(),
+                SharedWithMe = await _sharedWithMe.SharedWithMeAsync()
             };
 
             using var buffer = new MemoryStream();
 
             using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
             {
+                var readme = zip.CreateEntry("README.txt", CompressionLevel.Optimal);
+                await using (var stream = readme.Open())
+                await using (var writer = new StreamWriter(stream))
+                    await writer.WriteAsync("MyFinances: everything you recorded.\r\n\r\n" + Contracts.Reviews.PersonalDataWarning + "\r\n");
+
                 var json = zip.CreateEntry("myfinances.json", CompressionLevel.Optimal);
                 await using (var stream = json.Open())
                     await JsonSerializer.SerializeAsync(stream, data, Json);

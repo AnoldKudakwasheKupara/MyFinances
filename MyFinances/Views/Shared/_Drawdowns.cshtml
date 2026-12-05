@@ -1,0 +1,49 @@
+@model (IReadOnlyList<MyFinances.Contracts.DrawdownResponse> Items, string ReturnUrl, bool ShowEntry)
+@using MyFinances.Contracts
+@using MyFinances.Services
+@* What covered spending beyond a line: each drawdown with its date, entry and source, and Put back / Undo where they still apply. *@
+<ul class="list-rows">
+    @foreach (var d in Model.Items)
+    {
+        <li class="list-row">
+            <span class="cat-icon @(d.RepaidOn != null ? "tone-green" : "tone-amber")"><i class="bi bi-@(d.Source == DrawdownSource.Goal ? "piggy-bank" : d.Source == DrawdownSource.NextCycle ? "skip-forward" : "arrow-left-right")" aria-hidden="true"></i></span>
+            <div class="list-row-main">
+                <span class="list-row-title">Covered @d.Line from @d.From</span>
+                <span class="list-row-sub">
+                    @d.Date.ToString("d MMM yyyy")
+                    @if (Model.ShowEntry)
+                    {
+                        <text> · </text><a asp-controller="Transactions" asp-action="Details" asp-route-id="@d.TransactionId">@d.Entry</a>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(d.Reason))
+                    {
+                        <text> · @d.Reason</text>
+                    }
+                    @if (d.RepaidOn != null)
+                    {
+                        <text> · </text><span class="status-pill tone-green">Put back</span>
+                    }
+                </span>
+            </div>
+            <div class="list-row-end d-flex align-items-center gap-2">
+                <span class="amount num">@Money.Format(d.Amount, d.Currency)</span>
+                @if (d.CanRepay)
+                {
+                    <form asp-controller="Plan" asp-action="Repay" method="post">
+                        <input type="hidden" name="id" value="@d.Id" />
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <button class="btn btn-sm btn-light" type="submit">Put @Money.Format(d.Amount, d.Currency) back</button>
+                    </form>
+                }
+                @if (d.CanUndo)
+                {
+                    <form asp-controller="Plan" asp-action="Uncover" method="post" data-confirm="Take this back? @d.Line shows the extra as over again.">
+                        <input type="hidden" name="id" value="@d.Id" />
+                        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                        <button class="btn btn-sm btn-light" type="submit" aria-label="Take back: @d.Text"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo</button>
+                    </form>
+                }
+            </div>
+        </li>
+    }
+</ul>

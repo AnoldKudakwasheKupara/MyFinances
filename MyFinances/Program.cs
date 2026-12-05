@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
@@ -185,14 +185,29 @@ builder.Services.AddScoped<LedgerService>();
 builder.Services.AddScoped<TransactionSearch>();
 builder.Services.AddScoped<BudgetService>();
 builder.Services.AddScoped<GoalService>();
+builder.Services.AddScoped<SavingsService>();
+builder.Services.AddScoped<DrawdownService>();
+builder.Services.AddScoped<StartService>();
 builder.Services.AddScoped<DebtService>();
+builder.Services.AddScoped<PeopleService>();
 builder.Services.AddScoped<BillService>();
 builder.Services.AddScoped<NetWorthService>();
+builder.Services.AddScoped<ProjectService>();
+builder.Services.AddScoped<ReviewService>();
+builder.Services.AddScoped<WatchService>();
+builder.Services.AddScoped<TipService>();
+builder.Services.AddScoped<HistoryService>();
+builder.Services.AddScoped<RecurringService>();
+builder.Services.AddScoped<MatchRuleService>();
+builder.Services.AddScoped<MyFinances.Services.Importing.ImportService>();
 builder.Services.AddScoped<ReminderService>();
 builder.Services.AddScoped<MyFinances.Services.Reporting.Analytics>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<MyFinances.Services.Reporting.ReportService>();
 builder.Services.AddScoped<DataExportService>();
+builder.Services.AddScoped<SharedHouseholdService>();
+builder.Services.AddScoped<SharingService>();
+builder.Services.AddScoped<InsightsService>();
 builder.Services.AddScoped<MyFinances.Controllers.Api.IdempotencyFilter>();
 builder.Services.AddHostedService<ReminderEmailWorker>();
 
@@ -230,7 +245,7 @@ builder.Services.Configure<GzipCompressionProviderOptions>(options =>
 
 builder.Services.AddRateLimiter(SignInLimits.Configure);
 
-builder.Services.AddControllersWithViews()
+builder.Services.AddControllersWithViews(options => options.Filters.Add<HideAmountsFilter>())
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

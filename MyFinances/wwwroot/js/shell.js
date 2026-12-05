@@ -14,7 +14,7 @@
         h: "/",
         a: "/Transactions",
         p: "/Plan",
-        l: "/Counterparties"
+        l: "/People"
     };
 
     var chordTimer = null;

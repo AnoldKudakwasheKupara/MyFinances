@@ -292,6 +292,9 @@ public sealed class DashboardViewModel : INotifyPropertyChanged
 		if (d.Period == DashboardPeriod.ThisMonth)
 			Widget.Update(MyFinances.Services.Money.Format(d.Available.Amount, c), MyFinances.Services.Money.Format(d.Expenses.Amount, c));
 
+		// The plan widget shows the running cycle, whatever period is shown here.
+		Widget.UpdatePlan(d.Cycle);
+
 		Tiles.Clear();
 		Tiles.Add(new Tile("BALANCE", Icons.Wallet, "Total available", Amounts.Format(d.Available.Amount, c),
 			d.AvailableUnconverted.Count == 0

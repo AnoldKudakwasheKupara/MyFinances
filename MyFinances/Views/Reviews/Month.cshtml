@@ -1,0 +1,147 @@
+@model MyFinances.Contracts.ReviewResponse
+@using MyFinances.Contracts
+@using MyFinances.Services
+@{
+    ViewData["Title"] = "Monthly review";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Plan", Url.Action("Index", "Plan")!) };
+    var c = Model.Currency;
+    string M(decimal v) => Money.Format(v, c);
+    string D(decimal v) => v > 0 ? "+" + M(v) : v < 0 ? "−" + M(-v) : M(0);
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Review: @Model.CycleStart.ToString("d MMM") to @Model.CycleEnd.ToString("d MMM yyyy")</h1>
+        <p class="page-lede">The plan against what was spent, the biggest overruns and what they cost, and one decision for each. A decision changes the plan from @Model.AppliesFrom.ToString("d MMM yyyy"); this cycle and past ones stay as they were.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-secondary" asp-action="Month" asp-route-date="@Model.Previous.ToString("yyyy-MM-dd")"><i class="bi bi-chevron-left" aria-hidden="true"></i> Cycle before</a>
+        @if (Model.Next is { } next && next <= UserPreferences.Today)
+        {
+            <a class="btn btn-outline-secondary" asp-action="Month" asp-route-date="@next.ToString("yyyy-MM-dd")">Cycle after <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        }
+        <a class="btn btn-outline-secondary" asp-action="Year" asp-route-year="@Model.CycleStart.Year"><i class="bi bi-journal-text" aria-hidden="true"></i> Year-end review</a>
+    </div>
+</div>
+
+<div class="mf-grid-3">
+    <section class="mf-card" aria-labelledby="review-saving">
+        <h2 class="mf-card__title" id="review-saving">Saving</h2>
+        <div class="mf-kpi mf-amt mf-amt--save num">@M(Model.Saved)</div>
+        <div class="mf-kpi__sub">@(Model.PlannedSaving is { } p ? $"of {M(p)} planned" : "no saving planned")</div>
+        <p class="small mt-2 mb-0">@Model.Summary</p>
+    </section>
+    <section class="mf-card" aria-labelledby="review-in">
+        <h2 class="mf-card__title" id="review-in">Income received</h2>
+        <div class="mf-kpi mf-amt mf-amt--in num">@M(Model.Income)</div>
+    </section>
+    <section class="mf-card" aria-labelledby="review-out">
+        <h2 class="mf-card__title" id="review-out">Spent</h2>
+        <div class="mf-kpi mf-amt num">@M(Model.Spent)</div>
+    </section>
+</div>
+
+@if (!Model.HasPlan)
+{
+    <div class="card"><div class="card-body"><p class="mb-0">@Model.Summary <a asp-controller="Plan" asp-action="Index">Open the plan</a>.</p></div></div>
+}
+else
+{
+    <div class="mf-grid-2">
+        <section class="card" aria-labelledby="overruns-title">
+            <div class="card-header">
+                <span class="panel-title" id="overruns-title">The biggest overruns</span>
+                @if (Model.DoneAt is { } done)
+                {
+                    <span class="mf-badge mf-badge--ok">Reviewed @Clock.ToLocal(done).ToString("d MMM")</span>
+                }
+            </div>
+            <div class="card-body">
+                @if (Model.Overruns.Count == 0)
+                {
+                    <p class="mb-3">No line went over its plan this cycle.</p>
+                }
+                <form method="post" asp-action="Month">
+                    <input type="hidden" name="cycleStart" value="@Model.CycleStart.ToString("yyyy-MM-dd")" />
+                    @foreach (var o in Model.Overruns)
+                    {
+                        var chosen = o.Decided ?? ReviewDecision.Hold;
+                        <fieldset class="mb-3">
+                            <legend class="fs-6 fw-semibold mb-1">@o.Name</legend>
+                            <p class="small text-muted mb-2">@o.Text</p>
+                            <div class="mf-chips" role="radiogroup" aria-label="Decision for @o.Name">
+                                <label class="mf-chip"><input type="radio" class="mf-sr-only" name="decisions[@o.LineId]" value="Raise" checked="@(chosen == ReviewDecision.Raise)" />Raise the plan to @M(o.RaiseTo)</label>
+                                <label class="mf-chip"><input type="radio" class="mf-sr-only" name="decisions[@o.LineId]" value="Hold" checked="@(chosen == ReviewDecision.Hold)" />Hold at @M(o.Planned)</label>
+                                <label class="mf-chip"><input type="radio" class="mf-sr-only" name="decisions[@o.LineId]" value="Cut" checked="@(chosen == ReviewDecision.Cut)" />Cut to @M(o.CutTo) next month</label>
+                            </div>
+                        </fieldset>
+                    }
+                    @if (Model.CanReview)
+                    {
+                        <button type="submit" class="btn btn-primary">@(Model.DoneAt == null ? "Mark reviewed" : "Save the review again")</button>
+                    }
+                    else
+                    {
+                        <p class="small text-muted mb-0">A cycle can be reviewed in its last @Reviews.ReviewDaysBeforeEnd days or once it has ended.</p>
+                    }
+                </form>
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="intent-title">
+            <div class="card-header"><span class="panel-title" id="intent-title">Planned, unplanned and impulse</span></div>
+            <div class="card-body">
+                <p>@Model.Intent.Text</p>
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr><td>Planned</td><td class="text-end num">@M(Model.Intent.Planned)</td></tr>
+                        <tr><td>Unplanned</td><td class="text-end num">@M(Model.Intent.Unplanned)</td></tr>
+                        <tr><td>Impulse</td><td class="text-end num">@M(Model.Intent.Impulse)</td></tr>
+                        <tr><td>Not tagged</td><td class="text-end num">@M(Model.Intent.NotTagged)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header"><span class="panel-title">Plan against actual, by group</span><span class="panel-note">largest difference first</span></div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>Group</th><th class="text-end">Planned</th><th class="text-end">Spent</th><th class="text-end">Difference</th></tr></thead>
+                <tbody>
+                    @foreach (var g in Model.Groups)
+                    {
+                        <tr><td>@g.Name</td><td class="text-end num">@M(g.Planned)</td><td class="text-end num">@M(g.Spent)</td><td class="text-end num">@D(g.Difference)</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header"><span class="panel-title">Plan against actual, by line</span><span class="panel-note">largest difference first</span></div>
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead><tr><th>Line</th><th class="text-end">Planned</th><th class="text-end">Spent</th><th class="text-end">Difference</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var l in Model.Lines)
+                    {
+                        <tr>
+                            <td><i class="bi bi-@l.Icon text-muted" aria-hidden="true"></i> @l.Name</td>
+                            <td class="text-end num">@M(l.Planned)</td>
+                            <td class="text-end num">@M(l.Spent)</td>
+                            <td class="text-end num">@D(l.Difference)</td>
+                            <td>@Plans.Text(l.Status)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@foreach (var note in Model.MissingRates)
+{
+    <p class="small text-muted">@note</p>
+}

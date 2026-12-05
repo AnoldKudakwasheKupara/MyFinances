@@ -42,13 +42,67 @@ The architecture, schema and money rules are in
   or case by case) show paid against agreed and what went outside them.
   "Move X from A to B" changes one cycle only, can be undone, and asks
   first when it comes out of saving.
+- **Savings and goal timelines** — your saving rate, what you saved this
+  cycle, this year and in all (savings, investments and goals, each
+  counted once) and the last twelve cycles. Goals sit in order: planned
+  saving fills the first one not yet funded, then the next, and each
+  shows when it is reached at the plan and at your pace (both
+  estimates). An emergency fund with a suggested target from your
+  essentials, sinking funds for costs that come round, a payday transfer
+  you confirm with one tap, extra income given a home, and the days an
+  overspend delays your first goal.
+- **Starting position and covers** — say where you stand today: balances
+  on a date, what each goal already holds, investments and who owes whom,
+  and the date your records start from; a goal never earmarks more than
+  its account holds. When a line goes over, choose what covers it:
+  another line, the emergency fund, a goal (put it back later), next
+  cycle's plan, or leave it over; the month view and verdict say so.
+- **Money coming in, for everyone** — a job, a business, side work, an
+  allowance, help from family, grants or investments, weekly to yearly
+  or whenever it comes, with a lowest usual amount the plan counts on,
+  and a starter plan for a learner on an allowance.
 - **Budgets, savings goals, debts & loans, bills** — budgets stay as
   budget history; goals, debts and bills with warnings,
   progress, principal/interest split, pay-once bills and reminders.
-- **Assets & liabilities** — valuations over time and net worth.
-- **Reports** — seventeen reports, including plan vs actual, family support and giving, spending by group (needs, family
+- **Assets & liabilities** — valuations over time, what each asset cost (the amount put in plus
+  the spending of the projects that build it) with its gain or loss, and net worth month by month.
+- **Projects** — a budget for building, an event or a small business: spent and left, items
+  needed and bought, spending by category, and for a business its sales, costs and result.
+  Spending is tagged to a project in quick add or on the entry form.
+- **People** — who owes you and whom you owe, one row per person with the
+  net in each currency, due dates and an overdue badge; lend and borrow
+  from quick add, a repayment in one tap (or part of it with a note), a
+  reminder to ask for repayment, a gentle note when lending again to
+  someone who still owes you, and "Was this a gift or a loan?" when the
+  same person is paid again and again.
+- **Watch list and reviews** — "What needs attention?" on Home and the
+  phone: up to five facts in your own numbers (a line running out, income
+  late, a bill the account cannot cover, a debt overdue and more), each
+  with one action, every rule with its own on/off and threshold. A
+  monthly review of plan against actual with raise, hold or cut for the
+  biggest overruns (changing the plan from the next cycle), a year-end
+  review with a PDF, an optional "Was it planned?" tag on spending, and
+  at most one saving tip a week (general guidance, never advice), with a
+  benchmark, a "What if I saved more?" slider and a suggested split of
+  extra money on the Save view.
+- **Capture** — regular entries (rent, pay, support sent home) that wait
+  for you to confirm, change or skip each one and are never posted on
+  their own; imports from a CSV or Excel file (debit and credit columns
+  too) or a pasted statement, all waiting in review, with entries that
+  look like ones you already have flagged; rules learned from your
+  corrections; a balances sheet as your starting position; Undo after
+  saving and an edit history on each entry; a note of days with nothing
+  recorded on the month view; and an eye that hides every amount on
+  screen. Every download says it holds personal data.
+- **Sharing and insights** — invite a partner to see the plan lines and
+  goals you choose, read-only, with their own account (nothing is shared
+  until you share it, and either of you can stop at any time); insights
+  on how each group's share of spending has moved, the biggest changes
+  and costs that come at the same time each year; and an Android widget
+  with what is left to spend this cycle.
+- **Reports** — twenty-three reports, including spending insights, including planned, unplanned and impulse spending, plan vs actual, project spending, investments (put in, value, gain or loss), family support and giving, spending by group (needs, family
   support, giving…), income by source, spending by recipient, spending by
-  household member and habit spending, each exportable to CSV and PDF with exactly
+  household member, habit spending, the saving rate and who owes whom, each exportable to CSV and PDF with exactly
   the figures shown.
 - **Settings** — main currency, date format, financial year, budget
   thresholds, theme, reminders, categories, exchange rates and a full

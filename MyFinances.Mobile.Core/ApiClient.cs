@@ -176,6 +176,61 @@ public sealed class ApiClient
 	public Task<TransactionResponse> RemoveReceiptAsync(int id) =>
 		SendJsonAsync<TransactionResponse>(HttpMethod.Delete, $"transactions/{id}/receipt", null);
 
+	// ---------- Capture: regular entries, imports, rules, history ----------
+
+	public Task<List<RecurringEntryResponse>> RecurringAsync() => GetAsync<List<RecurringEntryResponse>>("recurring");
+
+	public Task<RecurringPendingResponse> RecurringPendingAsync() => GetAsync<RecurringPendingResponse>("recurring/pending");
+
+	public Task<RecurringEntryResponse> RecurringEntryAsync(int id) => GetAsync<RecurringEntryResponse>($"recurring/{id}");
+
+	public Task<List<ImportBatchResponse>> ImportsAsync() => GetAsync<List<ImportBatchResponse>>("imports");
+
+	public Task<ImportDetailsResponse> ImportAsync(int id) => GetAsync<ImportDetailsResponse>($"imports/{id}");
+
+	public Task<ImportDetailsResponse> PasteAsync(ImportPasteRequest request) =>
+		SendJsonAsync<ImportDetailsResponse>(HttpMethod.Post, "imports/paste", request);
+
+	public Task<ImportDetailsResponse> EditImportRowAsync(int batchId, int rowId, ImportRowRequest request) =>
+		SendJsonAsync<ImportDetailsResponse>(HttpMethod.Put, $"imports/{batchId}/rows/{rowId}", request);
+
+	public Task<ImportPosted> PostImportAsync(int batchId, ImportPostRequest request) =>
+		SendJsonAsync<ImportPosted>(HttpMethod.Post, $"imports/{batchId}/post", request);
+
+	public Task<ImportDetailsResponse> ImportBalancesAsync(int batchId, ImportBalancesRequest request) =>
+		SendJsonAsync<ImportDetailsResponse>(HttpMethod.Post, $"imports/{batchId}/balances", request);
+
+	public Task DiscardImportAsync(int batchId) => SendAsync(HttpMethod.Delete, $"imports/{batchId}");
+
+	/// <summary>A CSV or .xlsx file: one import per sheet, waiting for review.</summary>
+	public async Task<List<ImportBatchResponse>> UploadImportAsync(byte[] bytes, string fileName, int? accountId)
+	{
+		var response = await AuthorizedAsync(HttpMethod.Post, "imports/upload", () =>
+		{
+			var file = new ByteArrayContent(bytes);
+			file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+			var form = new MultipartFormDataContent { { file, "file", fileName } };
+
+			if (accountId != null)
+				form.Add(new StringContent(accountId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)), "accountId");
+
+			return form;
+		});
+
+		return await ReadAsync<List<ImportBatchResponse>>(response);
+	}
+
+	public Task<List<MatchRuleResponse>> RulesAsync() => GetAsync<List<MatchRuleResponse>>("rules");
+
+	public Task<TransactionHistoryResponse> HistoryAsync(int transactionId) =>
+		GetAsync<TransactionHistoryResponse>($"transactions/{transactionId}/history");
+
+	public Task<UndoResponse> UndoAsync(int transactionId) =>
+		SendJsonAsync<UndoResponse>(HttpMethod.Post, $"transactions/{transactionId}/undo", null);
+
+	public Task<SettingsResponse> HideAmountsAsync(bool hidden) =>
+		SendJsonAsync<SettingsResponse>(HttpMethod.Put, "settings/hide-amounts", new HideAmountsRequest { Hidden = hidden });
+
 	// ---------- Any other part of the API ----------
 
 	/// <summary>Reads any /api/v1 path, such as "budgets" or "reports/cash-flow?from=2026-01-01".</summary>
@@ -257,6 +312,7 @@ public sealed class ApiClient
 		Add("categoryId", q.CategoryId);
 		Add("counterpartyId", q.CounterpartyId);
 		Add("spenderId", q.SpenderId);
+		Add("projectId", q.ProjectId);
 		Add("type", q.Type);
 		Add("sort", q.Sort == "date" ? null : q.Sort);
 		Add("asc", q.Asc ? "true" : null);

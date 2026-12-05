@@ -39,6 +39,13 @@ public static class Feedback
 			MainThread.BeginInvokeOnMainThread(async () => await Once(commit)));
 	}
 
+	/// <summary>A message with one action, such as "Cover it", that stays a little longer.</summary>
+	public static void WithAction(string message, string action, Func<Task> act, int seconds = 8)
+	{
+		Buzz();
+		Show(message, action, () => MainThread.BeginInvokeOnMainThread(async () => await act()), TimeSpan.FromSeconds(seconds));
+	}
+
 	/// <summary>A light tap felt in the hand, on saves and deletes.</summary>
 	public static void Buzz()
 	{

@@ -271,6 +271,11 @@ public static class HoldingsParts
 		_ => category.ToString()
 	};
 
+	/// <summary>"+1,950.00 (+63.9%)", or the loss with a minus.</summary>
+	public static string Gain(decimal gain, decimal? percent, Currency currency) =>
+		(gain < 0 ? "−" : "+") + Amounts.Format(Math.Abs(gain), currency) +
+		(percent is { } p ? " (" + p.ToString("+0.0;-0.0", System.Globalization.CultureInfo.InvariantCulture) + "%)" : "");
+
 	public static string Icon(this HoldingKind kind) => kind == HoldingKind.Asset ? Box : CreditCard;
 
 	public static Color Ink(this HoldingKind kind) => kind == HoldingKind.Asset ? Palette.Income : Palette.Expense;

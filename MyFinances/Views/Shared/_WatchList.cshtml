@@ -1,0 +1,62 @@
+@model MyFinances.Contracts.WatchListResponse?
+@using MyFinances.Contracts
+@* "What needs attention?" on Home: the watch list, at most five items, ranked on the server.
+   Each item is a fact, the numbers it rests on and one action; "Mute" mutes its rule
+   (Settings › Watch list turns it back on). *@
+@{
+    string Tone(WatchLevel level) => level switch
+    {
+        WatchLevel.Urgent => "mf-attn__dot--over",
+        WatchLevel.Warning => "mf-attn__dot--stretch",
+        _ => "mf-attn__dot--info"
+    };
+}
+
+<section class="mf-card" aria-labelledby="home-attn-title">
+    <div class="mf-card__head">
+        <h2 class="mf-card__title" id="home-attn-title">Needs attention</h2>
+        <a class="mf-btn mf-btn--ghost mf-btn--sm" asp-controller="Watch" asp-action="Index">Watch list</a>
+    </div>
+
+    @if (Model == null || Model.Items.Count == 0)
+    {
+        <div class="mf-attn">
+            <span class="mf-attn__dot mf-attn__dot--ok"><i class="bi bi-check-circle" aria-hidden="true"></i></span>
+            <span>Nothing needs attention right now.</span>
+        </div>
+    }
+    else
+    {
+        foreach (var item in Model.Items)
+        {
+            <div class="mf-attn">
+                <span class="mf-attn__dot @Tone(item.Level)"><i class="bi bi-@item.Icon" aria-hidden="true"></i></span>
+                <div class="mf-attn__body">
+                    <b>@item.Title</b>
+                    <span class="mf-attn__reason">@item.Reason</span>
+                    @if (item.Figures.Count > 0)
+                    {
+                        <ul class="mf-attn__figs" aria-label="The numbers">
+                            @foreach (var f in item.Figures)
+                            {
+                                <li>@f.Label <b>@f.Value</b></li>
+                            }
+                        </ul>
+                    }
+                    <div class="mf-attn__actions">
+                        <a class="mf-btn mf-btn--soft mf-btn--sm" href="@item.Link">@item.ActionText</a>
+                        <form method="post" asp-controller="Watch" asp-action="Mute" asp-route-rule="@item.Rule">
+                            <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                            <button type="submit" class="mf-btn mf-btn--ghost mf-btn--sm" title="Stop watching for this">Mute</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        }
+
+        if (Model.More > 0)
+        {
+            <p class="small text-muted mb-0 mt-2">@Model.More more on the <a asp-controller="Watch" asp-action="Index">watch list</a>.</p>
+        }
+    }
+</section>

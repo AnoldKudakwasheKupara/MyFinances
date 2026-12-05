@@ -1,35 +1,59 @@
 @* Plan and People each hold several of the older pages. The selector pill switches
-   between them (Month, Save, Invest; Payers and payees, Debts, Household), as the style
+   between them (Month, Save, Invest, where projects live too; People, Payers and payees, Debts, Household, Shared household;
+   Activity's Entries, Insights, Import and Rules), as the style
    direction asks, instead of giving every page its own sidebar item. *@
 @{
     var current = ViewContext.RouteData.Values["controller"] as string;
 
     (string Label, string Controller)[]? tabs = current switch
     {
-        "Plan" or "Budgets" or "Goals" or "Holdings" =>
+        "Plan" or "Budgets" or "Goals" or "Holdings" or "Projects" or "Reviews" =>
         [
             ("Month", "Plan"),
             ("Save", "Goals"),
             ("Invest", "Holdings")
         ],
-        "Counterparties" or "Debts" or "Household" =>
+        "People" or "Counterparties" or "Debts" or "Household" or "SharedHousehold" =>
         [
+            ("People", "People"),
             ("Payers and payees", "Counterparties"),
             ("Debts and loans", "Debts"),
-            ("Household", "Household")
+            ("Household", "Household"),
+            ("Shared household", "SharedHousehold")
+        ],
+        "Transactions" or "Imports" or "Rules" or "Insights" =>
+        [
+            ("Entries", "Transactions"),
+            ("Insights", "Insights"),
+            ("Import", "Imports"),
+            ("Rules", "Rules")
+        ],
+        "Bills" or "Recurring" =>
+        [
+            ("Bills", "Bills"),
+            ("Regular entries", "Recurring")
         ],
         _ => null
+    };
+
+    var sectionName = current switch
+    {
+        "Plan" or "Budgets" or "Goals" or "Holdings" or "Projects" or "Reviews" => "Plan",
+        "Transactions" or "Imports" or "Rules" or "Insights" => "Activity",
+        "Bills" or "Recurring" => "Bills",
+        _ => "People"
     };
 }
 
 @if (tabs is not null)
 {
-    <nav class="section-tabs" aria-label="@(current is "Plan" or "Budgets" or "Goals" or "Holdings" ? "Plan" : "People") views">
+    <nav class="section-tabs" aria-label="@sectionName views">
         @foreach (var tab in tabs)
         {
             // Budget history belongs to the month view.
             var on = string.Equals(current, tab.Controller, StringComparison.OrdinalIgnoreCase)
-                || (current == "Budgets" && tab.Controller == "Plan");
+                || (current is "Budgets" or "Reviews" && tab.Controller == "Plan")
+                || (current == "Projects" && tab.Controller == "Holdings");
 
             <a class="section-tab @(on ? "is-on" : "")"
                asp-controller="@tab.Controller"

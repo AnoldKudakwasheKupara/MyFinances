@@ -18,6 +18,10 @@ namespace MyFinances.Controllers
         private readonly CurrentUser _currentUser;
         private readonly HouseholdService _household;
         private readonly ArrangementService _arrangements;
+        private readonly PlanService _plans;
+        private readonly DrawdownService _drawdowns;
+        private readonly PeopleService _people;
+        private readonly HistoryService _history;
 
         public TransactionsController(
             ApplicationDbContext context,
@@ -28,8 +32,16 @@ namespace MyFinances.Controllers
             ReceiptStorage receipts,
             CurrentUser currentUser,
             HouseholdService household,
-            ArrangementService arrangements)
+            ArrangementService arrangements,
+            PlanService plans,
+            DrawdownService drawdowns,
+            PeopleService people,
+            HistoryService history)
         {
+            _history = history;
+            _people = people;
+            _plans = plans;
+            _drawdowns = drawdowns;
             _household = household;
             _arrangements = arrangements;
             _context = context;
@@ -62,10 +74,12 @@ namespace MyFinances.Controllers
                 HasAccounts = await _context.Accounts.AnyAsync(),
                 CounterpartyName = filter.CounterpartyId == null ? null
                     : await _context.Counterparties.Where(c => c.Id == filter.CounterpartyId).Select(c => c.Name).FirstOrDefaultAsync(),
-                Members = await _household.ListAsync()
+                Members = await _household.ListAsync(),
+                Projects = await _context.Projects.AsNoTracking().OrderBy(p => p.Status == ProjectStatus.Done).ThenBy(p => p.Name).ToListAsync()
             });
         }
 
+        [ShowAmounts]
         public async Task<IActionResult> Export([FromQuery] TransactionFilter filter)
         {
             var bytes = await _search.CsvAsync(filter);
@@ -82,21 +96,74 @@ namespace MyFinances.Controllers
                 .Include(t => t.Category)
                 .Include(t => t.Party)
                 .Include(t => t.Spender)
+                .Include(t => t.Project)
                 .FirstOrDefaultAsync(t => t.Id == id);
 
-            return transaction == null ? NotFound() : View(transaction);
+            if (transaction == null)
+                return NotFound();
+
+            if (transaction.Type == TransactionType.Expense)
+            {
+                // This page shows its own cover block, so the flash need not repeat it.
+                TempData.Remove("CoverFor");
+                ViewData["Cover"] = await _drawdowns.OfferAsync(id, null, UserPreferences.Today);
+                ViewData["Covers"] = await _drawdowns.ForTransactionAsync(id);
+            }
+
+            ViewData["History"] = await _history.GetAsync(id);
+
+            return View(transaction);
         }
 
-        public async Task<IActionResult> Create(TransactionType type = TransactionType.Expense, int? accountId = null)
+        /// <summary>
+        /// Records what covered an entry's extra: another line, the emergency
+        /// fund, a goal or next month's plan; "leave it over" records nothing.
+        /// Pick is "Line:12", "EmergencyFund", "Goal:5", "NextCycle" or "LeaveOver".
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Cover(int transactionId, string? pick, decimal? amount, string? reason, string? returnUrl = null)
         {
-            if (type is TransactionType.DebtIn or TransactionType.DebtOut)
-                type = TransactionType.Expense;
+            var parts = (pick ?? "").Split(':', 2);
+            var request = new Contracts.CoverRequest { TransactionId = transactionId, Amount = amount, Reason = reason };
 
+            if (!Enum.TryParse<Contracts.CoverChoice>(parts[0], out var choice))
+            {
+                TempData["FlashError"] = "Pick where the extra came from.";
+                TempData["CoverFor"] = transactionId;
+            }
+            else
+            {
+                request.Choice = choice;
+
+                if (parts.Length == 2 && int.TryParse(parts[1], out var id))
+                {
+                    if (choice == Contracts.CoverChoice.Line)
+                        request.LineId = id;
+                    else
+                        request.GoalId = id;
+                }
+
+                var (result, _) = await _drawdowns.CoverAsync(request, UserPreferences.Today);
+                TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+                if (!result.Succeeded)
+                    TempData["CoverFor"] = transactionId;
+            }
+
+            return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl!) : RedirectToAction(nameof(Details), new { id = transactionId });
+        }
+
+        public async Task<IActionResult> Create(TransactionType type = TransactionType.Expense, int? accountId = null, string? counterparty = null)
+        {
+            // DebtOut is Lend and DebtIn is Borrow here: they become a debt to or from a person.
             var settings = await _preferences.GetAsync();
 
             var form = new TransactionFormViewModel
             {
                 Type = type,
+                Counterparty = string.IsNullOrWhiteSpace(counterparty) ? null : counterparty.Trim(),
+                LendCurrency = settings.ReportingCurrency,
                 AccountId = accountId ?? settings.DefaultAccountId ?? 0,
                 // A new expense is the account holder's until someone else is picked.
                 SpenderId = (await _household.AccountHolderAsync(save: true)).Id
@@ -117,6 +184,23 @@ namespace MyFinances.Controllers
             if (!ModelState.IsValid)
                 return View("Form", await FillAsync(form));
 
+            if (form.IsLendOrBorrow)
+            {
+                var (lent, note, partyId) = await _people.LendAsync(form.ToLendRequest());
+
+                if (!lent.Succeeded)
+                {
+                    ModelState.AddModelError(string.Empty, lent.Message!);
+                    return View("Form", await FillAsync(form));
+                }
+
+                TempData["Flash"] = note == null ? lent.Message : $"{lent.Message} {note}";
+
+                return next == "another"
+                    ? RedirectToAction(nameof(Create), new { type = form.Type })
+                    : RedirectToAction("Details", "People", new { id = partyId });
+            }
+
             var result = await _ledger.CreateAsync(form.ToInput(), form.Receipt);
 
             if (!result.Succeeded)
@@ -125,7 +209,25 @@ namespace MyFinances.Controllers
                 return View("Form", await FillAsync(form));
             }
 
-            TempData["Flash"] = $"{form.Type.Text()} of {Money.Format(result.Transaction!.Amount, result.Transaction.Currency)} recorded.";
+            var flash = $"{form.Type.Text()} of {Money.Format(result.Transaction!.Amount, result.Transaction.Currency)} recorded.";
+
+            // What it did to the plan: the line beyond plan, and the days it delays the first goal.
+            if (result.Transaction.Type == TransactionType.Expense &&
+                await _drawdowns.EffectAsync(result.Transaction.Id, null, UserPreferences.Today) is { Status: PlanLineStatus.Stretch or PlanLineStatus.Over, Text: { } effect } full)
+            {
+                flash += " " + effect;
+
+                // Past the line's limit: the next page asks what covered the extra.
+                if (full.Cover is { Extra: > 0 })
+                    TempData["CoverFor"] = result.Transaction.Id;
+            }
+
+            TempData["Flash"] = flash;
+            TempData["UndoFor"] = result.Transaction.Id;
+
+            // The same person paid again and again with no loan open: "Was this a gift or a loan?"
+            if (await _people.AskAsync(result.Transaction.Id, null) is not null)
+                TempData["GiftOrLoanFor"] = result.Transaction.Id;
 
             return next == "another"
                 ? RedirectToAction(nameof(Create), new { type = form.Type, accountId = form.AccountId })
@@ -159,6 +261,8 @@ namespace MyFinances.Controllers
                 ExpenseCategoryId = t.Type == TransactionType.Expense ? t.CategoryId : null,
                 Counterparty = t.Party?.Name,
                 SpenderId = t.Type == TransactionType.Expense ? t.SpenderId : null,
+                ProjectId = t.ProjectId,
+                Intent = t.Type == TransactionType.Expense ? t.Intent : null,
                 OutsideArrangement = t.OutsideArrangement == true,
                 Notes = t.Notes,
                 ExistingReceiptName = t.ReceiptFileName
@@ -197,8 +301,27 @@ namespace MyFinances.Controllers
             }
 
             TempData["Flash"] = result.Message;
+            TempData["UndoFor"] = id;
 
             return RedirectToAction(nameof(Details), new { id });
+        }
+
+        /// <summary>
+        /// Takes back the last save for a short while: a new entry is
+        /// removed, an edit is put back as it was.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Undo(int id, [FromServices] HistoryService history)
+        {
+            var (result, deleted) = await history.UndoAsync(id);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+            return deleted ? RedirectToAction(nameof(Index)) : RedirectToAction(nameof(Details), new { id });
         }
 
         [HttpPost]
@@ -253,8 +376,22 @@ namespace MyFinances.Controllers
                 form.ToAmount = null;
             }
 
+            if (form.IsLendOrBorrow)
+            {
+                // A loan needs a person and an amount; the rest is optional.
+                ModelState.Remove(nameof(form.Description));
+                ModelState.Remove(nameof(form.AccountId));
+
+                if (string.IsNullOrWhiteSpace(form.Counterparty))
+                    ModelState.AddModelError(nameof(form.Counterparty), form.Type == TransactionType.DebtOut ? "Say who you lent it to." : "Say who you borrowed it from.");
+
+                return;
+            }
+
+            ModelState.Remove(nameof(form.LendCurrency));
+
             if (form.Type is not (TransactionType.Income or TransactionType.Expense or TransactionType.Transfer))
-                ModelState.AddModelError(nameof(form.Type), "Pick income, expense or transfer.");
+                ModelState.AddModelError(nameof(form.Type), "Pick income, expense, transfer, lend or borrow.");
         }
 
         private async Task<TransactionFormViewModel> FillAsync(TransactionFormViewModel form, Transaction? existing = null)
@@ -283,6 +420,30 @@ namespace MyFinances.Controllers
             form.Members = (await _household.ListAsync())
                 .Where(m => m.IsActive || m.Id == existing?.SpenderId || m.Id == form.SpenderId)
                 .ToList();
+
+            // Projects still going, and the one the entry has.
+            var keepProject = existing?.ProjectId ?? form.ProjectId;
+            form.Projects = await _context.Projects
+                .AsNoTracking()
+                .Where(p => p.Status != ProjectStatus.Done || p.Id == keepProject)
+                .OrderBy(p => p.Name)
+                .ToListAsync();
+
+            form.IntentByCategory = await LedgerService.IntentsByCategoryAsync(_context);
+
+            var settings = await _preferences.GetAsync();
+            form.LendCurrency ??= settings.ReportingCurrency;
+
+            // Who still owes you, for the note shown before lending again.
+            foreach (var p in (await _people.ListAsync()).People)
+            {
+                var owed = p.Amounts.Where(a => a.OwedToMe > 0)
+                    .Select(a => MyFinances.Contracts.People.StillOwes(p.Name, Money.Format(a.OwedToMe, a.Currency)))
+                    .ToList();
+
+                if (owed.Count > 0)
+                    form.StillOwes[MyFinances.Contracts.Counterparties.Normalize(p.Name)] = owed;
+            }
 
             var arrangements = await _arrangements.AllAsync(UserPreferences.Today);
 

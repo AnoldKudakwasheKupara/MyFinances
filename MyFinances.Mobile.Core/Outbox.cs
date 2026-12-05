@@ -95,6 +95,12 @@ public sealed class Outbox
 	/// <summary>Raised whenever the queue changes, on whichever thread changed it.</summary>
 	public event Action? Changed;
 
+	// The server ids of entries sent while the app is open, for Undo after a save.
+	private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, int> _created = new();
+
+	/// <summary>The id the server gave a new entry sent in this session, if it has been sent.</summary>
+	public int? IdOf(Guid clientId) => _created.TryGetValue(clientId, out var id) ? id : null;
+
 	public async Task<IReadOnlyList<PendingOperation>> AllAsync() =>
 		await LockedAsync(ops => (IReadOnlyList<PendingOperation>)ops.Select(Copy).ToList(), save: false);
 
@@ -347,6 +353,9 @@ public sealed class Outbox
 
 			foreach (var later in ops.Where(o => o.ClientId == op.ClientId))
 				later.TransactionId = transactionId;
+
+			if (op.ClientId is { } clientId)
+				_created[clientId] = transactionId;
 
 			if (op.ReceiptFile != null)
 			{

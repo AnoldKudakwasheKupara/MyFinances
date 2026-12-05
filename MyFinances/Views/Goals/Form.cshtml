@@ -3,13 +3,13 @@
 @{
     var editing = Model.Id != null;
     ViewData["Title"] = editing ? "Edit goal" : "New goal";
-    ViewData["Crumbs"] = new List<(string, string)> { ("Savings goals", Url.Action("Index")!) };
+    ViewData["Crumbs"] = new List<(string, string)> { ("Savings", Url.Action("Index")!) };
 }
 
 <div class="page-head">
     <div>
         <h1 class="page-heading">@ViewData["Title"]</h1>
-        <p class="page-lede">If the money lives in its own savings account, pick it: contributions from other accounts are then recorded as transfers into it.</p>
+        <p class="page-lede">If the money lives in its own savings account, pick it: contributions from other accounts are then recorded as transfers into it. A goal grows only from what you record; the account's balance is never taken into it on its own.</p>
     </div>
 </div>
 
@@ -27,12 +27,36 @@
                 <div class="col-md-4">
                     <label asp-for="Icon" class="form-label"></label>
                     <select asp-for="Icon" class="form-select">
-                        @foreach (var (icon, example) in GoalFormViewModel.Ideas)
+                        @foreach (var (icon, example) in GoalFormViewModel.IconChoices)
                         {
                             <option value="@icon" selected="@(icon == Model.Icon)">@example</option>
                         }
                     </select>
                 </div>
+                <div class="col-md-8">
+                    <label asp-for="Kind" class="form-label"></label>
+                    <select asp-for="Kind" class="form-select" id="goal-kind" asp-items="EnumText.Options<GoalKind>(Model.Kind ?? GoalKind.Standard)"></select>
+                    <div class="form-text">An emergency fund sits first and is sized from your plan's essentials. A sinking fund saves for a cost that falls due on a date, such as school fees.</div>
+                </div>
+                <div class="col-md-4" data-kind="Emergency">
+                    <label asp-for="CoverMonths" class="form-label"></label>
+                    <input asp-for="CoverMonths" class="form-control num" type="number" min="1" max="24" placeholder="3" />
+                    <span asp-validation-for="CoverMonths" class="text-danger"></span>
+                </div>
+                <div class="col-md-4" data-kind="SinkingFund">
+                    <label asp-for="DueDate" class="form-label"></label>
+                    <input asp-for="DueDate" class="form-control" type="date" />
+                </div>
+                @if (Model.Essentials > 0)
+                {
+                    <div class="col-12" data-kind="Emergency">
+                        <div class="form-text">
+                            Your plan's essentials (needs, household and debt repayment) come to @Money.Format(Model.Essentials, Model.EssentialsCurrency) a month:
+                            @MyFinances.Contracts.Savings.DefaultCoverMonths months is @Money.Format(GoalMath.EmergencyTarget(MyFinances.Contracts.Savings.DefaultCoverMonths, Model.Essentials), Model.EssentialsCurrency),
+                            6 months is @Money.Format(GoalMath.EmergencyTarget(6, Model.Essentials), Model.EssentialsCurrency). The target is yours to set.
+                        </div>
+                    </div>
+                }
                 <div class="col-md-4">
                     <label asp-for="TargetAmount" class="form-label"></label>
                     <input asp-for="TargetAmount" class="form-control num" type="number" step="0.01" min="0.01" value="@(Model.TargetAmount == 0 ? "" : Model.TargetAmount.ToString("0.00"))" />
@@ -42,7 +66,7 @@
                     <label asp-for="Currency" class="form-label"></label>
                     <select asp-for="Currency" class="form-select" asp-items="EnumText.Options<Currency>(Model.Currency)"></select>
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-4" data-kind="Standard Emergency">
                     <label asp-for="TargetDate" class="form-label"></label>
                     <input asp-for="TargetDate" class="form-control" type="date" />
                 </div>
@@ -80,4 +104,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/goal-form.js" asp-append-version="true"></script>
 }

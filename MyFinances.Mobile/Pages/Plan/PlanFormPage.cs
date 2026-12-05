@@ -13,7 +13,8 @@ namespace MyFinances.Mobile.Pages;
 /// </summary>
 public sealed class PlanFormPage : ContentPage
 {
-	private static readonly Frequency[] FrequencyChoices = [Frequency.Monthly, Frequency.Weekly, Frequency.Quarterly, Frequency.Yearly];
+	private static readonly IncomeFrequency[] HowOftenChoices =
+		[IncomeFrequency.Monthly, IncomeFrequency.Weekly, IncomeFrequency.Fortnightly, IncomeFrequency.Quarterly, IncomeFrequency.Yearly, IncomeFrequency.Irregular];
 	private static readonly PlanLineBehaviour[] BehaviourChoices = Enum.GetValues<PlanLineBehaviour>();
 	private static readonly CategoryGroup[] GroupChoices = Enum.GetValues<CategoryGroup>();
 
@@ -34,6 +35,10 @@ public sealed class PlanFormPage : ContentPage
 	private readonly Label _saving = new() { FontFamily = "MontserratBold", FontSize = 18 };
 	private readonly Label _savingNote = new() { FontSize = 12 };
 	private readonly Button _save = new() { Text = "Save plan" };
+	private readonly Label _payHelp = new() { Margin = new Thickness(0, 4, 0, 0) };
+	private readonly VerticalStackLayout _comingIn = new() { Spacing = 8 };
+	private readonly Border _learner = new() { IsVisible = false };
+	private readonly Button _learnerButton = new() { Text = "Add the learner lines", Style = Parts.Style("LightButton") };
 
 	private readonly List<IncomeRow> _incomeRows = [];
 	private readonly List<LineRow> _lineRows = [];
@@ -56,7 +61,21 @@ public sealed class PlanFormPage : ContentPage
 			_payDay.Items.Add(d == 1 ? "1st (calendar month)" : Ordinal(d));
 
 		_payDay.SelectedIndex = 0;
+		_payHelp.Style = Parts.Style("Muted");
 		_currency.SelectedIndexChanged += (_, _) => Recalculate();
+		_learnerButton.Clicked += async (_, _) => await AddLearnerAsync();
+
+		_learner.Style = Parts.Style("Card");
+		_learner.Content = new VerticalStackLayout
+		{
+			Spacing = 8,
+			Children =
+			{
+				new Label { Text = "Living on an allowance?", Style = Parts.Style("PanelTitle") },
+				PlanParts.Muted("Start from lines a learner usually needs: data and airtime, transport, lunch and snacks, supplies and fun. What is left is your saving jar. They are added below, and nothing changes until you save."),
+				_learnerButton
+			}
+		};
 		_save.Clicked += async (_, _) => await SaveAsync();
 
 		var cancel = new Button { Text = "Cancel", Style = Parts.Style("LightButton") };
@@ -81,13 +100,29 @@ public sealed class PlanFormPage : ContentPage
 							Children =
 							{
 								Parts.Field("Name", _name),
-								Parts.Field("Payday", _payDay, "Each cycle runs from payday to the day before the next."),
+								Parts.Field("Payday", _payDay),
+								_payHelp,
 								Parts.Field("Plan currency", _currency, "Income and spending in other currencies are converted.")
 							}
 						}
 					},
 					Section("Income you expect", "Count on regular pay. Leave side income uncounted: it shows as extra when it comes.",
 						_incomes, "Add income", () => { AddIncome(null); Recalculate(); }),
+					new Border
+					{
+						Style = Parts.Style("Card"),
+						Content = new VerticalStackLayout
+						{
+							Spacing = 8,
+							Children =
+							{
+								new Label { Text = "Your money coming in", Style = Parts.Style("PanelTitle") },
+								PlanParts.Muted("Counted money sets the plan. Extra money shows when it arrives and is never planned on."),
+								_comingIn
+							}
+						}
+					},
+					_learner,
 					Section("Where it goes", "One line per category or group, as an amount or a share of income.",
 						_lines, "Add a line", () => { AddLine(null); Recalculate(); }),
 					new Border
@@ -207,6 +242,7 @@ public sealed class PlanFormPage : ContentPage
 		var row = new IncomeRow(from?.Key ?? $"n{++_key}", PlanCurrency);
 		row.Fill(from);
 		row.Changed += Recalculate;
+		row.KindPicked += KindPicked;
 		row.Renamed += RefreshSources;
 		row.Removed += () =>
 		{
@@ -268,16 +304,18 @@ public sealed class PlanFormPage : ContentPage
 
 			if (i.Currency != currency)
 			{
-				otherCurrency |= i.IsGuaranteed && i.Amount > 0;
+				otherCurrency |= i.IsCounted && i.Amount > 0;
 				continue;
 			}
 
-			var monthly = Plans.Monthly(i.Amount, i.Frequency);
+			var monthly = i.Monthly;
 			perIncome[i.Key] = monthly;
 
-			if (i.IsGuaranteed)
+			if (i.IsCounted)
 				income += monthly;
 		}
+
+		ShowComingIn();
 
 		var lines = 0m;
 
@@ -312,6 +350,128 @@ public sealed class PlanFormPage : ContentPage
 
 		if (otherCurrency)
 			_savingNote.Text += " Income in another currency is converted when you save.";
+	}
+
+	// ---------- Money coming in ----------
+
+	/// <summary>Each source marked Counted or Extra, with its monthly figure; the learner lines and the payday help follow the kinds.</summary>
+	private void ShowComingIn()
+	{
+		_comingIn.Children.Clear();
+
+		foreach (var i in _incomeRows.Where(i => !i.IsBlank))
+		{
+			var counted = i.IsCounted;
+			string figure;
+
+			if (i.HowOften == IncomeFrequency.Irregular)
+				figure = "Whenever it comes";
+			else if (counted)
+				figure = $"{PlanParts.Format(i.Monthly, i.Currency)} a month" + (i.Lowest is > 0 ? ", your lowest usual month" : "");
+			else
+				figure = $"About {PlanParts.Format(i.Monthly, i.Currency)} a month (an estimate)";
+
+			_comingIn.Children.Add(new Grid
+			{
+				ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+				ColumnSpacing = 10,
+				Children =
+				{
+					new VerticalStackLayout
+					{
+						Spacing = 2,
+						Children =
+						{
+							new Label { Text = i.Name, Style = Parts.Style("RowTitle") },
+							PlanParts.Muted($"{IncomeKinds.Text(i.Kind)} · {figure}")
+						}
+					},
+					new Label
+					{
+						Text = counted ? "Counted" : "Extra",
+						FontFamily = "MontserratBold",
+						FontSize = 12,
+						TextColor = counted ? Palette.Income : Palette.Muted,
+						VerticalOptions = LayoutOptions.Center
+					}.Column(1)
+				}
+			});
+		}
+
+		if (_comingIn.Children.Count == 0)
+			_comingIn.Children.Add(PlanParts.Muted("Nothing yet. Add where your money comes from above."));
+
+		_learner.IsVisible = _incomeRows.Any(i => i.Kind == IncomeKind.Allowance);
+		_payHelp.Text = _incomeRows.Any(i => i.Kind == IncomeKind.Job)
+			? "Your cycle starts on payday and runs to the day before the next."
+			: "Without a job, the cycle usually starts on the 1st. Pick another day if your money comes then.";
+	}
+
+	/// <summary>A kind picked by hand: the cycle starts on payday for a job, on the 1st for everyone else.</summary>
+	private void KindPicked()
+	{
+		var payday = IncomeKinds.DefaultPayDay(_incomeRows.Where(i => !i.IsBlank || _incomeRows.Count == 1).Select(i => i.Kind), _payDay.SelectedIndex + 1);
+		_payDay.SelectedIndex = Math.Clamp(payday, 1, 28) - 1;
+		Recalculate();
+	}
+
+	/// <summary>
+	/// The learner template: the server finds or adds the categories and
+	/// hands back the lines, which join the editor unsaved. Lines for a
+	/// category already in the plan are left as they are.
+	/// </summary>
+	private async Task AddLearnerAsync()
+	{
+		_learnerButton.IsEnabled = false;
+
+		try
+		{
+			var template = await _api.SendAsync<PlanTemplateResponse>(HttpMethod.Post, "plans/templates/learner");
+			var added = 0;
+
+			foreach (var t in template.Lines)
+			{
+				if (_lineRows.Any(r => r.CategoryId == t.CategoryId))
+					continue;
+
+				var target = _targets.FindIndex(x => x.CategoryId == t.CategoryId);
+				if (target < 0)
+					_targets.Add((t.Name, t.CategoryId, null));
+
+				var category = target >= 0 ? _targets[target].Text : t.Name;
+
+				// Drop an empty line the editor started with.
+				var blank = _lineRows.FirstOrDefault(r => r.IsBlank);
+				if (blank != null)
+				{
+					_lineRows.Remove(blank);
+					_lines.Children.Remove(blank.View);
+				}
+
+				AddLine(new PlanLineResponse(0, t.Name, t.Icon, t.CategoryId, null, null, PlanLineMode.Fixed, t.Value, null, t.Behaviour,
+					false, null, null, 0, t.Value, Label: string.Equals(category, t.Name, StringComparison.OrdinalIgnoreCase) ? null : t.Name));
+				added++;
+			}
+
+			Recalculate();
+
+			var jar = template.SavingJar != null ? $" What is left goes to {template.SavingJar}." : "";
+			Feedback.Done(added == 0
+				? "Those lines are already in your plan."
+				: $"{added} {(added == 1 ? "line" : "lines")} added. Set an amount on each, then save.{jar}");
+		}
+		catch (OfflineException)
+		{
+			_notice.Show("The learner lines need a connection. Try again when you're online.", Icons.Wifi);
+		}
+		catch (ApiException ex)
+		{
+			_notice.Show(ex.Message, Icons.Warning);
+		}
+		finally
+		{
+			_learnerButton.IsEnabled = true;
+		}
 	}
 
 	// ---------- Save ----------
@@ -405,24 +565,54 @@ public sealed class PlanFormPage : ContentPage
 		private readonly Picker _currency = PlanParts.CurrencyPicker();
 		private readonly Picker _frequency = new() { Title = "How often" };
 		private readonly Switch _guaranteed = new() { IsToggled = true };
+		private readonly Picker _kind = new() { Title = "Where it comes from" };
+		private readonly Label _kindHelp = new() { Margin = new Thickness(0, 4, 0, 0) };
+		private readonly Entry _lowest = new() { Keyboard = Keyboard.Numeric, Placeholder = "Optional" };
+		private readonly VerticalStackLayout _lowestField;
+		private readonly Label _sureHelp = new() { Margin = new Thickness(0, 2, 0, 0) };
 		private int? _counterpartyId;
 		private string? _sourceName;
+		private bool _filling;
 
 		public IncomeRow(string key, Currency currency)
 		{
 			Key = key;
 
-			foreach (var f in FrequencyChoices)
-				_frequency.Items.Add(Plans.Text(f));
+			foreach (var f in HowOftenChoices)
+				_frequency.Items.Add(IncomeKinds.Text(f));
+
+			foreach (var k in IncomeKinds.All)
+				_kind.Items.Add(k.Name);
+
+			_kindHelp.Style = Parts.Style("Muted");
+			_sureHelp.Style = Parts.Style("Muted");
+			_lowestField = Parts.Field("Lowest usual month", _lowest,
+				"A lean month for the business. The plan counts this; anything above it arrives as extra.");
 
 			_frequency.SelectedIndex = 0;
+			_kind.SelectedIndex = 0;
 			_currency.SelectedIndex = Array.IndexOf(PlanParts.Currencies, currency);
 
 			_source.Unfocused += (_, _) => Renamed?.Invoke();
 			_amount.TextChanged += (_, _) => Changed?.Invoke();
 			_currency.SelectedIndexChanged += (_, _) => Changed?.Invoke();
-			_frequency.SelectedIndexChanged += (_, _) => Changed?.Invoke();
-			_guaranteed.Toggled += (_, _) => Changed?.Invoke();
+			_frequency.SelectedIndexChanged += (_, _) => { ShowKind(); Changed?.Invoke(); };
+			_guaranteed.Toggled += (_, _) => { ShowKind(); Changed?.Invoke(); };
+			_lowest.TextChanged += (_, _) => Changed?.Invoke();
+			_kind.SelectedIndexChanged += (_, _) =>
+			{
+				// "How sure" follows the kind when it is picked: a job is counted on, side work comes and goes.
+				if (!_filling)
+					_guaranteed.IsToggled = IncomeKinds.CountOnByDefault(Kind);
+
+				ShowKind();
+				Changed?.Invoke();
+
+				if (!_filling)
+					KindPicked?.Invoke();
+			};
+
+			ShowKind();
 
 			View = new Border
 			{
@@ -438,18 +628,22 @@ public sealed class PlanFormPage : ContentPage
 							ColumnSpacing = 8,
 							Children = { Parts.Field("From", _source), RemoveButton("this income", () => Removed?.Invoke()).Column(1) }
 						},
+						Parts.Field("Where it comes from", _kind),
+						_kindHelp,
 						PlanParts.Pair(Parts.Field("Amount", _amount), Parts.Field("Currency", _currency)),
 						Parts.Field("How often", _frequency),
+						_lowestField,
 						new Grid
 						{
 							Margin = new Thickness(0, 10, 0, 0),
 							ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
 							Children =
 							{
-								new Label { Text = "Count on it (regular pay)", Style = Parts.Style("FieldLabel"), VerticalOptions = LayoutOptions.Center },
+								new Label { Text = "I can count on it", Style = Parts.Style("FieldLabel"), VerticalOptions = LayoutOptions.Center },
 								_guaranteed.Column(1)
 							}
-						}
+						},
+						_sureHelp
 					}
 				}
 			};
@@ -458,6 +652,8 @@ public sealed class PlanFormPage : ContentPage
 		public event Action? Changed;
 
 		public event Action? Renamed;
+
+		public event Action? KindPicked;
 
 		public event Action? Removed;
 
@@ -471,9 +667,42 @@ public sealed class PlanFormPage : ContentPage
 
 		public Currency Currency => PlanParts.PickedCurrency(_currency);
 
-		public Frequency Frequency => FrequencyChoices[Math.Max(0, _frequency.SelectedIndex)];
+		public IncomeFrequency HowOften => HowOftenChoices[Math.Max(0, _frequency.SelectedIndex)];
 
-		public bool IsGuaranteed => _guaranteed.IsToggled;
+		public Frequency Frequency => IncomeKinds.Legacy(HowOften);
+
+		public IncomeKind Kind => IncomeKinds.All[Math.Max(0, _kind.SelectedIndex)].Kind;
+
+		public bool IsGuaranteed => _guaranteed.IsToggled && HowOften != IncomeFrequency.Irregular;
+
+		/// <summary>The lowest usual amount, asked of a business only.</summary>
+		public decimal? Lowest => IncomeKinds.Info(Kind).AsksLowest && TryAmount(_lowest, out var l) && l > 0 ? l : null;
+
+		public bool IsCounted => IncomeKinds.IsCounted(IsGuaranteed, HowOften);
+
+		/// <summary>The monthly figure the plan works with, in this income's currency.</summary>
+		public decimal Monthly => IncomeKinds.Monthly(Amount, HowOften, IsGuaranteed, Lowest);
+
+		/// <summary>The kind's help, the lowest month for a business, and money that comes whenever never counted on.</summary>
+		private void ShowKind()
+		{
+			var info = IncomeKinds.Info(Kind);
+			var whenever = HowOften == IncomeFrequency.Irregular;
+
+			_kindHelp.Text = info.Help;
+			_lowestField.IsVisible = info.AsksLowest;
+			_amount.Placeholder = whenever ? "Optional" : "0.00";
+			_guaranteed.IsEnabled = !whenever;
+
+			if (whenever && _guaranteed.IsToggled)
+				_guaranteed.IsToggled = false;
+
+			_sureHelp.Text = whenever
+				? "Money that comes whenever is never counted on. It shows as extra when it arrives."
+				: _guaranteed.IsToggled
+					? "Counted: the plan is built on it."
+					: "It comes and goes: it shows as extra when it arrives.";
+		}
 
 		public bool IsBlank => string.IsNullOrWhiteSpace(_source.Text) && Amount == 0;
 
@@ -487,8 +716,13 @@ public sealed class PlanFormPage : ContentPage
 			_source.Text = i.Source;
 			_amount.Text = Parts.AmountText(i.ExpectedAmount);
 			_currency.SelectedIndex = Array.IndexOf(PlanParts.Currencies, i.Currency);
-			_frequency.SelectedIndex = Math.Max(0, Array.IndexOf(FrequencyChoices, i.Frequency));
+			_filling = true;
+			_kind.SelectedIndex = Math.Max(0, IncomeKinds.All.ToList().FindIndex(k => k.Kind == i.Kind));
+			_frequency.SelectedIndex = Math.Max(0, Array.IndexOf(HowOftenChoices, i.HowOften));
 			_guaranteed.IsToggled = i.IsGuaranteed;
+			_lowest.Text = i.LowestUsualAmount is { } lowest ? Parts.AmountText(lowest) : null;
+			_filling = false;
+			ShowKind();
 		}
 
 		/// <summary>A payer typed afresh is found or added by name, not kept as the old one.</summary>
@@ -510,7 +744,10 @@ public sealed class PlanFormPage : ContentPage
 				ExpectedAmount = Amount,
 				Currency = Currency,
 				Frequency = Frequency,
-				IsGuaranteed = IsGuaranteed
+				IsGuaranteed = IsGuaranteed,
+				Kind = Kind,
+				HowOften = HowOften,
+				LowestUsualAmount = Lowest
 			};
 		}
 	}
@@ -649,6 +886,8 @@ public sealed class PlanFormPage : ContentPage
 		public PlanLineMode Mode => _mode.SelectedIndex == 1 ? PlanLineMode.PercentOfIncome : PlanLineMode.Fixed;
 
 		public decimal Value => TryAmount(_value, out var v) ? v : 0;
+
+		public int? CategoryId => _target.SelectedIndex >= 0 && _target.SelectedIndex < _targets.Count ? _targets[_target.SelectedIndex].CategoryId : null;
 
 		public string? SourceKey => _source.SelectedIndex > 0 && _source.SelectedIndex < _sourceKeys.Count ? _sourceKeys[_source.SelectedIndex] : null;
 

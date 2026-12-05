@@ -1,0 +1,45 @@
+@model MyFinances.Contracts.ShareInvitePreview
+@using MyFinances.Contracts
+@{
+    ViewData["Title"] = "Shared household invite";
+    var token = ViewBag.Token as string;
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">An invite to a shared household</h1>
+        <p class="page-lede">See someone's household plan with your own account, read-only.</p>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card">
+            @if (Model.Usable)
+            {
+                <div class="card-body">
+                    <p><strong>@Model.OwnerName</strong> invited @Model.SentTo to see their household plan.</p>
+                    <p class="small text-muted">
+                        You will see what @Model.OwnerName chose to share: plan lines with what was planned, spent and left, goals and how far each has come,
+                        spending on those lines per person, and limits with who set them and when. You will not see their accounts, entries, notes or income.
+                        @Model.OwnerName can see that you have this view, and either of you can stop it at any time.
+                    </p>
+                    <form asp-action="Accept" method="post" class="d-flex gap-2">
+                        <input type="hidden" name="token" value="@token" />
+                        <button class="btn btn-primary" type="submit">Accept</button>
+                        <a class="btn btn-light" asp-controller="Home" asp-action="Index">Not now</a>
+                    </form>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state is-compact">
+                    <div class="empty-icon"><i class="bi bi-link-45deg" aria-hidden="true"></i></div>
+                    <div class="empty-title">This invite cannot be used</div>
+                    <p class="empty-text">@Model.Problem</p>
+                    <a class="btn btn-light" asp-controller="Home" asp-action="Index">Go to Home</a>
+                </div>
+            }
+        </div>
+    </div>
+</div>

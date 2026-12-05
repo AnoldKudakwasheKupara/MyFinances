@@ -6,7 +6,7 @@ Decided on 2 December 2026:
 | --- | --- |
 | How it is built | .NET MAUI in C#, so the app shares its models with the website |
 | Phones | Android first; iPhone later (needs a Mac or a cloud build and an Apple developer account) |
-| What it does | Everything the website does: every module and all seventeen reports |
+| What it does | Everything the website does: every module and all twenty-three reports |
 | Without signal | Record now, send later; everything last seen stays readable |
 
 ## How the pieces fit
@@ -76,6 +76,9 @@ page points the app elsewhere.
 | 4. Planning | Done: budgets (by month, with history), savings goals (contributions and withdrawals, optionally moving money between accounts), debts and loans (payments split into principal and interest), bills (pay, skip, undo), assets and liabilities with the net worth statement; every change can be made offline and is sent once |
 | 5. Reports and settings | Done: the seventeen reports with their charts and date choices, CSV and PDF through the share sheet; categories, exchange rates, settings, the data download, closing the account; the website's reminders as phone notifications, checked every few hours |
 | 6. Release | Done: one signed APK (`MyFinances/wwwroot/app/MyFinances.apk`, version 1.0) with the website's address built in, which updates itself from the website as Fiscal Star does; `scripts/release-apk.ps1` makes each new version. See [ANDROID-RELEASE.md](ANDROID-RELEASE.md) |
+| Savings (improvement plan, phase 4) | Done: the Savings screen (from More) with the saving rate, saved this cycle, this year and so far, the twelve-cycle trend, goals in order with up and down, pause and resume, plan and pace dates, payday transfers confirmed with one tap, extra income placed in a goal or left as buffer, the emergency fund and sinking fund templates; the goal form's kind, due date and months of cover; the goal screen's dates, payday transfer setup, yearly check and earlier targets; "Set aside this cycle" in the month view; and the days an expense delays the first goal in quick add's toast |
+| Starting position, covers and income kinds (improvement plan, 4.18 and 4.19) | Done: the Starting position screen (from More and the Save view) for balances on a date, already saved per goal, investments, people and the ledger start, sent through the outbox; "Cover it" on quick add's toast and a cover sheet on the transaction screen (another line, the emergency fund, a goal, next cycle's plan, or leave it over), "Put it back" and undo; "Covered from …" and the verdict in the month view; drawdowns and months of cover on the goal screens; the plan form's income kinds, how often, lowest usual amount, Counted or Extra summary and the learner template (online only) |
+| Capture and polish (improvement plan, phase 8) | Done: Regular entries (from More, and a "waiting" badge on the dashboard card) with confirm as it is, change, or skip, sent through the outbox with a `ClientId`; Import (from More): a CSV or Excel file picked on the phone or a pasted statement, the review list with likely duplicates flagged, row corrections that teach rules, post and discard, and the rules list (changing the column mapping is left to the website, and the screen says so); Undo on the quick-add toast for 8 seconds and the edit history with "Undo last save" on the transaction screen; the full form gains the "outside the usual arrangement" switch and the intent suggestion and keeps what was typed when something is refused; the Plan month shows the unrecorded days; an eye that hides every amount, kept on the device; the learning template still needs a connection and says so |
 
 ## Design round (version 1.1)
 
@@ -90,6 +93,8 @@ page points the app elsewhere.
 - **App lock**: a 4–6 digit PIN, with fingerprint or face where the phone has it; asks on opening and after a minute away; blocks screenshots while on.
 - **Settings** as short pages: Profile, Security, Money & dates, Budgets & bills, Notifications, Appearance, Your data, App version.
 - **Home-screen widget** with the balance, this month's spending and "+ Add".
+- **Plan widget** with what is left to spend this cycle, the verdict and the days left ("Hidden" when amounts are hidden; a tap opens the Plan page).
+- **Sharing** (Settings › Sharing), **Shared household** and **Insights** (More), as on the website; sharing changes need a connection.
 - **Bill reminders** have Mark paid and Snooze (until the next morning) on the notification.
 - **First-run guide** for someone with no accounts: currency, first account, optional budget.
 - **Accessibility**: 48 dp touch targets, darker grey text, descriptions on icon-only buttons.

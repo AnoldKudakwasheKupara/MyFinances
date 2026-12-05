@@ -1,0 +1,85 @@
+@model (MyFinances.Contracts.CoverOffer Offer, string ReturnUrl)
+@using MyFinances.Contracts
+@using MyFinances.Services
+@{
+    var o = Model.Offer;
+    string M(decimal v) => Money.Format(v, o.Currency);
+    var id = $"cover-{o.TransactionId}";
+    string Inv(decimal v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+}
+@* "Cover the extra X from:" after an entry takes its line past the ceiling (or plan). Nothing here blocks the entry. *@
+@if (o.Extra > 0)
+{
+    <form asp-controller="Transactions" asp-action="Cover" method="post" aria-labelledby="@id-title">
+        <input type="hidden" name="TransactionId" value="@o.TransactionId" />
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+        <p class="fw-semibold mb-2" id="@id-title">@o.Text</p>
+        <div class="mf-chips" role="radiogroup" aria-labelledby="@id-title">
+            @foreach (var l in o.Lines)
+            {
+                <label class="mf-chip">
+                    <input type="radio" class="mf-sr-only" name="Pick" value="Line:@l.LineId" required />
+                    <i class="bi bi-arrow-left-right" aria-hidden="true"></i>@l.Name (@M(l.Room) left)
+                </label>
+            }
+            @if (o.Emergency is { } e)
+            {
+                <label class="mf-chip">
+                    <input type="radio" class="mf-sr-only" name="Pick" value="EmergencyFund" required />
+                    <i class="bi bi-shield-check" aria-hidden="true"></i>Emergency fund (@M(e.Balance))
+                </label>
+            }
+            @foreach (var g in o.Goals)
+            {
+                <label class="mf-chip">
+                    <input type="radio" class="mf-sr-only" name="Pick" value="Goal:@g.GoalId" required />
+                    <i class="bi bi-piggy-bank" aria-hidden="true"></i>@g.Name (@M(g.Balance))
+                </label>
+            }
+            @if (o.CanBorrow)
+            {
+                <label class="mf-chip">
+                    <input type="radio" class="mf-sr-only" name="Pick" value="NextCycle" required />
+                    <i class="bi bi-skip-forward" aria-hidden="true"></i>Next month's plan
+                </label>
+            }
+            <label class="mf-chip">
+                <input type="radio" class="mf-sr-only" name="Pick" value="LeaveOver" required />
+                Leave it over
+            </label>
+        </div>
+        @{
+            var goals = (o.Emergency == null ? o.Goals : o.Goals.Prepend(o.Emergency)).Where(g => g.Days != null || g.MonthsOfCoverAfter != null).ToList();
+        }
+        @if (goals.Any())
+        {
+            <ul class="small text-muted mt-2 mb-0 ps-3">
+                @foreach (var g in goals)
+                {
+                    <li>
+                        From @g.Name: @(g.Covers < o.Extra ? $"it holds {M(g.Balance)}, so it covers that much. " : "")@(g.Days is { } d ? $"it is about {Savings.Days(d)} further away (an estimate)." : "")
+                        @(g.MonthsOfCoverAfter is { } cover ? $" It would then cover {cover:0.#} months of essentials." : "")
+                    </li>
+                }
+            </ul>
+        }
+        <div class="row g-2 mt-1 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label small" for="@id-amount">Amount</label>
+                <input class="form-control num" id="@id-amount" name="Amount" type="number" step="0.01" min="0.01" max="@Inv(o.Extra)" value="@Inv(o.Extra)" inputmode="decimal" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small" for="@id-reason">Reason (optional)</label>
+                <input class="form-control" id="@id-reason" name="Reason" maxlength="@Covers.MaxReason" placeholder="e.g. Visitors for the weekend" />
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-light w-100" type="submit">Save</button>
+            </div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">This only records where the money came from. Taking from a goal lowers it, so its date moves; you can put it back later.</p>
+    </form>
+}
+else
+{
+    <p class="small text-muted mb-0">@o.Text</p>
+}

@@ -16,7 +16,7 @@ namespace MyFinances.Services
     /// <summary>
     /// What needs the user's attention, worked out fresh from their
     /// records each time: bills due or overdue, budgets near or over,
-    /// debts past their date, goals running late, and spending that
+    /// debts past their date, people to ask for repayment, goals running late, and spending that
     /// cannot be converted. Nothing is stored, so a reminder goes away
     /// as soon as its cause does.
     /// </summary>
@@ -28,6 +28,8 @@ namespace MyFinances.Services
         private readonly GoalService _goals;
         private readonly CurrencyService _currency;
         private readonly UserPreferences _preferences;
+        private readonly PeopleService _people;
+        private readonly ReviewService _reviews;
 
         private List<Reminder>? _cached;
 
@@ -37,8 +39,12 @@ namespace MyFinances.Services
             DebtService debts,
             GoalService goals,
             CurrencyService currency,
-            UserPreferences preferences)
+            UserPreferences preferences,
+            PeopleService people,
+            ReviewService reviews)
         {
+            _reviews = reviews;
+            _people = people;
             _context = context;
             _budgets = budgets;
             _debts = debts;
@@ -78,6 +84,18 @@ namespace MyFinances.Services
                 }
             }
 
+            // Regular entries waiting to be confirmed: nothing is recorded until the person says so.
+            var pending = (await _context.RecurringEntries.AsNoTracking().Include(r => r.Account)
+                    .Where(r => r.IsActive && r.NextDate <= today).OrderBy(r => r.NextDate).ToListAsync())
+                .Where(r => !RecurringService.Ended(r));
+
+            foreach (var r in pending)
+            {
+                list.Add(new Reminder(ReminderLevel.Warning, "arrow-repeat", $"Confirm {r.Name}",
+                    $"{Money.Format(r.Amount, r.Account?.Currency ?? settings.ReportingCurrency)} {(r.Type == TransactionType.Income ? "coming in" : "going out")} on {r.NextDate:d MMM}. It is recorded only when you confirm it.",
+                    $"/Recurring/Index/{r.Id}"));
+            }
+
             foreach (var status in await _budgets.StatusAsync(today))
             {
                 if (status.State == BudgetState.Over)
@@ -114,6 +132,16 @@ namespace MyFinances.Services
                 }
             }
 
+            // People › Set a reminder: ask for repayment, while they still owe something.
+            foreach (var person in (await _people.ListAsync()).People.Where(p => p.ReminderDue))
+            {
+                var owed = string.Join(" and ", person.Amounts.Where(a => a.OwedToMe > 0).Select(a => Money.Format(a.OwedToMe, a.Currency)));
+
+                list.Add(new Reminder(ReminderLevel.Warning, "bell", $"Ask {person.Name} about the money they owe",
+                    $"{owed} is owed to you. You set this reminder for {person.RemindOn:d MMM}.",
+                    $"/People/Details/{person.CounterpartyId}"));
+            }
+
             foreach (var goal in await _goals.ListAsync(activeOnly: true))
             {
                 var g = goal.Goal;
@@ -124,6 +152,14 @@ namespace MyFinances.Services
                         $"{Money.Format(goal.Remaining, g.Currency)} still to save. Set a new date or keep going.",
                         $"/Goals/Details/{g.Id}"));
                 }
+            }
+
+            // A cycle ended: an invitation to review it, until it is reviewed or two weeks pass.
+            if (await _reviews.InvitationAsync(today) is { } ended)
+            {
+                list.Add(new Reminder(ReminderLevel.Warning, "list-check", "Time to review last cycle",
+                    $"The cycle from {ended.Start:d MMM} to {ended.End:d MMM} has ended. See the plan against what was spent, and decide what to change for the next one.",
+                    $"/Reviews/Month?date={ended.Start:yyyy-MM-dd}"));
             }
 
             var unconverted = await _currency.UnconvertedCountAsync(settings.ReportingCurrency);

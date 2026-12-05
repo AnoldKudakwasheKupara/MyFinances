@@ -1,0 +1,151 @@
+@model MyFinances.Contracts.InsightsResponse
+@using MyFinances.Contracts
+@using MyFinances.Services
+@{
+    ViewData["Title"] = "Insights";
+    var m = Model;
+    string M(decimal v) => Money.Format(v, m.Currency);
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Insights</h1>
+        <p class="page-lede">How your spending has moved: each group's share over the last @(m.Basis.StartsWith("Pay") ? "pay cycles" : "months"), the biggest changes, and costs that come at the same time each year.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-light" asp-controller="Reports" asp-action="Show" asp-route-id="insights"><i class="bi bi-download" aria-hidden="true"></i> As a report</a>
+    </div>
+</div>
+
+@if (m.Periods.Count == 0)
+{
+    <div class="card">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-lightning-charge" aria-hidden="true"></i></div>
+            <div class="empty-title">Insights show after a whole @(m.Basis.StartsWith("Pay") ? "pay cycle" : "month")</div>
+            <p class="empty-text">They compare whole periods of your spending, so they start once one has ended with entries in it.</p>
+        </div>
+    </div>
+    return;
+}
+
+<div class="row g-3">
+    <div class="col-xl-8">
+        <div class="card mb-3">
+            <div class="card-header">
+                <span class="panel-title">Share of spending by group</span>
+                <span class="panel-note">@m.Basis · the running one left out</span>
+            </div>
+            <div class="card-body">
+                @if (m.Drift.Count > 0)
+                {
+                    @foreach (var d in m.Drift)
+                    {
+                        <p class="mb-2"><i class="bi bi-graph-up-arrow text-muted" aria-hidden="true"></i> @d</p>
+                    }
+                }
+                else if (m.Periods.Count < Insights.DriftPeriods)
+                {
+                    <p class="small text-muted">Drift is described once there are @Insights.DriftPeriods whole periods (@m.Periods.Count so far).</p>
+                }
+                else
+                {
+                    <p class="small text-muted">No group's share moved by @Insights.DriftPoints.ToString("0") points or more between the first three and the last three periods.</p>
+                }
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Group</th>
+                            @foreach (var p in m.Periods)
+                            {
+                                <th class="text-end">@p.Label</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var g in m.Groups)
+                        {
+                            <tr>
+                                <td><i class="bi bi-@PlanMath.GroupIcon(g.Group) text-muted" aria-hidden="true"></i> @g.Name</td>
+                                @for (var i = 0; i < m.Periods.Count; i++)
+                                {
+                                    <td class="text-end num" title="@M(g.Amounts[i])">@g.Shares[i].ToString("0")%</td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th>Spent</th>
+                            @foreach (var p in m.Periods)
+                            {
+                                <th class="text-end num">@M(p.Spent)</th>
+                            }
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card mb-3">
+            <div class="card-header">
+                <span class="panel-title">Biggest changes</span>
+                @if (m.ChangesBetween != null)
+                {
+                    <span class="panel-note">@m.ChangesBetween</span>
+                }
+            </div>
+            @if (m.Changes.Count == 0)
+            {
+                <div class="card-body"><p class="text-muted small mb-0">@(m.Periods.Count < 2 ? "Changes show once there are two whole periods." : "Nothing changed between the last two periods.")</p></div>
+            }
+            else
+            {
+                <ul class="list-rows">
+                    @foreach (var c in m.Changes)
+                    {
+                        <li class="list-row">
+                            <span class="cat-icon tone-teal"><i class="bi bi-@c.Icon" aria-hidden="true"></i></span>
+                            <div class="list-row-main">
+                                <span class="list-row-title">@c.Name</span>
+                                <span class="list-row-sub">@c.Text</span>
+                            </div>
+                            <div class="list-row-end"><span class="amount num @(c.Change > 0 ? "text-danger" : "")">@(c.Change > 0 ? "+" : "−")@M(Math.Abs(c.Change))</span></div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><span class="panel-title">The same time each year</span><span class="panel-note">estimates</span></div>
+            @if (m.Patterns.Count > 0)
+            {
+                <ul class="list-rows">
+                    @foreach (var p in m.Patterns)
+                    {
+                        <li class="list-row d-block">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="cat-icon tone-teal"><i class="bi bi-@p.Icon" aria-hidden="true"></i></span>
+                                <div class="list-row-main">
+                                    <span class="list-row-title">@p.Name in @Insights.MonthName(p.Month)</span>
+                                    <span class="list-row-sub">@p.Text</span>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            <div class="card-body small text-muted">@m.PatternsNote</div>
+        </div>
+
+        @if (m.Unconverted > 0)
+        {
+            <p class="small text-muted">@m.Unconverted @(m.Unconverted == 1 ? "entry has" : "entries have") no exchange rate to @m.Currency and @(m.Unconverted == 1 ? "is" : "are") left out.</p>
+        }
+    </div>
+</div>

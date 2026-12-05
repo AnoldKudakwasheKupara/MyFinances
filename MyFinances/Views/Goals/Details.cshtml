@@ -1,12 +1,14 @@
 @model GoalDetailsViewModel
 @using MyFinances.Services
+@using MyFinances.Contracts
 @inject UserPreferences Preferences
 @{
     var p = Model.Progress;
     var g = p.Goal;
     ViewData["Title"] = g.Name;
-    ViewData["Crumbs"] = new List<(string, string)> { ("Savings goals", Url.Action("Index")!) };
+    ViewData["Crumbs"] = new List<(string, string)> { ("Savings", Url.Action("Index")!) };
     await Preferences.GetAsync();
+    var here = Url.Action("Details", new { id = g.Id })!;
 }
 
 <div class="page-head">
@@ -16,6 +18,10 @@
             <h1 class="page-heading">@g.Name</h1>
             <p class="page-lede mt-1">
                 <span class="status-pill @(g.Status == GoalStatus.Achieved ? "tone-green" : g.Status == GoalStatus.Active ? "tone-teal" : "tone-slate")">@g.Status</span>
+                @if (g.Kind != GoalKind.Standard)
+                {
+                    <span class="status-pill tone-blue">@Savings.Text(g.Kind)</span>
+                }
                 @if (g.Account != null)
                 {
                     <span class="ms-1">Kept in <a asp-controller="Accounts" asp-action="Details" asp-route-id="@g.AccountId">@g.Account.Name</a></span>
@@ -24,6 +30,13 @@
         </div>
     </div>
     <div class="page-actions">
+        @if (g.Status is GoalStatus.Active or GoalStatus.Paused)
+        {
+            <form asp-action="Pause" asp-route-id="@g.Id" method="post" class="d-inline">
+                <input type="hidden" name="pause" value="@(g.Status == GoalStatus.Active ? "true" : "false")" />
+                <button type="submit" class="btn btn-light">@(g.Status == GoalStatus.Active ? "Pause" : "Resume")</button>
+            </form>
+        }
         <a class="btn btn-light" asp-action="Edit" asp-route-id="@g.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         <form asp-action="Delete" asp-route-id="@g.Id" method="post" class="d-inline" data-confirm="Delete the @g.Name goal and its history?">
             <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
@@ -34,6 +47,16 @@
 @if (!string.IsNullOrWhiteSpace(g.Description))
 {
     <p class="text-muted">@g.Description</p>
+}
+
+@if (Model.NeedsReview)
+{
+    <div class="alert alert-info d-flex align-items-center gap-3 flex-wrap" role="status">
+        <i class="bi bi-info-circle" aria-hidden="true"></i>
+        <span class="flex-grow-1">It is a year since this was last checked. Costs drift: is @Money.Format(g.TargetAmount, g.Currency) by @Preferences.Date(g.DueDate) still right?</span>
+        <form asp-action="Reviewed" asp-route-id="@g.Id" method="post" class="d-inline"><button class="btn btn-sm btn-light" type="submit">Still right</button></form>
+        <a class="btn btn-sm btn-primary" asp-action="Edit" asp-route-id="@g.Id">Change it</a>
+    </div>
 }
 
 <div class="stat-grid">
@@ -47,7 +70,28 @@
         <div class="stat-value num">@Money.Format(p.Remaining, g.Currency)</div>
         <div class="stat-note">@(g.TargetDate == null ? "No target date" : "Target " + Preferences.Date(g.TargetDate))</div>
     </div>
-    @if (p.MonthlyNeeded != null)
+    @if (g.Kind == GoalKind.SinkingFund)
+    {
+        <div class="stat-card">
+            <div class="stat-top"><span class="stat-label">Set aside each month</span></div>
+            <div class="stat-value num">@Money.Format(Model.MonthlySetAside ?? 0, g.Currency)</div>
+            <div class="stat-note">@(g.DueDate is { } due && due < UserPreferences.Today && p.Remaining > 0 ? $"Was due {Preferences.Date(due)}: the rest is needed now" : $"to be ready by {Preferences.Date(g.DueDate)}")</div>
+        </div>
+    }
+    else if (Model.Timeline is { } t && g.Status == GoalStatus.Active && p.Remaining > 0)
+    {
+        <div class="stat-card">
+            <div class="stat-top"><span class="stat-label">Plan date</span><span class="stat-icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span></div>
+            <div class="stat-value">@t.PlanText</div>
+            <div class="stat-note">an estimate, at the planned saving</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-top"><span class="stat-label">Pace date</span><span class="stat-icon"><i class="bi bi-speedometer" aria-hidden="true"></i></span></div>
+            <div class="stat-value">@t.PaceText</div>
+            <div class="stat-note">an estimate, at the pace of recent cycles</div>
+        </div>
+    }
+    else if (p.MonthlyNeeded != null)
     {
         <div class="stat-card">
             <div class="stat-top"><span class="stat-label">Needed each month</span></div>
@@ -55,7 +99,21 @@
             <div class="stat-note">to reach it on time</div>
         </div>
     }
+    @if (g.Kind == GoalKind.Emergency && Model.MonthsOfCover is { } months)
+    {
+        <div class="stat-card">
+            <div class="stat-top"><span class="stat-label">Months of cover</span><span class="stat-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span></div>
+            <div class="stat-value num">@months.ToString("0.#")</div>
+            <div class="stat-note">an estimate, of your essential spending</div>
+        </div>
+    }
 </div>
+
+@if (Model.Timeline is { } tl && g.Kind != GoalKind.SinkingFund && g.Status == GoalStatus.Active && p.Remaining > 0)
+{
+    <p class="small text-muted">@tl.Assumption</p>
+}
+<p class="small text-muted">@Savings.GrowthRule</p>
 
 <div class="row g-3">
     <div class="col-xl-7">
@@ -74,18 +132,22 @@
                         <li class="list-row">
                             <span class="cat-icon @(c.Amount >= 0 ? "tone-green" : "tone-rose")"><i class="bi bi-@(c.Amount >= 0 ? "plus-lg" : "dash-lg")" aria-hidden="true"></i></span>
                             <div class="list-row-main">
-                                <span class="list-row-title">@(c.Amount >= 0 ? "Contribution" : "Withdrawal")</span>
+                                <span class="list-row-title">@(c.IsOpening ? "Already saved" : c.Amount >= 0 ? "Contribution" : "Withdrawal")</span>
                                 <span class="list-row-sub">
                                     @Preferences.Date(c.Date)
                                     @if (transfer != null)
                                     {
                                         <span>· transfer @transfer.Account?.Name → @transfer.ToAccount?.Name</span>
                                     }
+                                    else if (c.IsOpening)
+                                    {
+                                        <span>· from your starting position</span>
+                                    }
                                     else
                                     {
                                         <span>· earmarked, no money moved</span>
                                     }
-                                    @if (c.Notes != null)
+                                    @if (c.Notes != null && !(c.IsOpening && c.Notes == "Already saved"))
                                     {
                                         <span>· @c.Notes</span>
                                     }
@@ -104,6 +166,17 @@
                 </ul>
             }
         </div>
+
+        @if (Model.Drawdowns.Any())
+        {
+            <div class="card mt-3">
+                <div class="card-header">
+                    <span class="panel-title">Used to cover spending</span>
+                    <span class="panel-note">@Money.Format(Model.Drawdowns.Where(d => d.RepaidOn == null).Sum(d => d.Amount), g.Currency) not put back</span>
+                </div>
+                <partial name="_Drawdowns" model="((IReadOnlyList<DrawdownResponse>)Model.Drawdowns, here, true)" />
+            </div>
+        }
     </div>
 
     <div class="col-xl-5">
@@ -160,5 +233,74 @@
                 </form>
             </div>
         </div>
+
+        @if (g.Status is GoalStatus.Active or GoalStatus.Paused)
+        {
+            <div class="card mt-3">
+                <div class="card-header"><span class="panel-title">Pay yourself first</span></div>
+                <div class="card-body">
+                    @if (Model.PaydayBill is { } bill)
+                    {
+                        <p class="small">
+                            @Money.Format(bill.Amount, bill.Currency) @Plans.Text(bill.Frequency).ToLowerInvariant(), next on @Preferences.Date(bill.NextDueDate)@(bill.Account != null ? $", from {bill.Account.Name}" : "").
+                            It waits for you to confirm it on payday; nothing is moved on its own.
+                            <a asp-controller="Bills" asp-action="Details" asp-route-id="@bill.Id">See it with your bills</a>.
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="small">Set a transfer for payday, like a bill: on the day it waits for one tap to put the money towards this goal, before it can be spent.</p>
+                    }
+                    <form asp-action="Payday" asp-route-id="@g.Id" method="post">
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label" for="pd-amount">Amount (@g.Currency)</label>
+                                <input class="form-control num" id="pd-amount" name="Payday.Amount" type="number" step="0.01" min="0.01" value="@(Model.Payday.Amount == 0 ? "" : Model.Payday.Amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))" required />
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label" for="pd-date">Next payday</label>
+                                <input class="form-control" id="pd-date" name="Payday.NextDueDate" type="date" value="@Model.Payday.NextDueDate.ToString("yyyy-MM-dd")" required />
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label" for="pd-freq">Repeats</label>
+                            <select class="form-select" id="pd-freq" name="Payday.Frequency" asp-items="EnumText.Options<Frequency>(Model.Payday.Frequency)"></select>
+                        </div>
+                        @if (g.AccountId != null)
+                        {
+                            <div class="mb-3">
+                                <label class="form-label" for="pd-from">From</label>
+                                <select class="form-select" id="pd-from" name="Payday.FromAccountId">
+                                    <option value="">Already in @g.Account?.Name: just earmark it</option>
+                                    @foreach (var a in Model.FromAccounts)
+                                    {
+                                        <option value="@a.Id" selected="@(a.Id == Model.Payday.FromAccountId)">@a.Name</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+                        <button class="btn btn-light w-100" type="submit">@(Model.PaydayBill == null ? "Set up the payday transfer" : "Change it")</button>
+                    </form>
+                </div>
+            </div>
+        }
+
+        @if (Model.TargetChanges.Any())
+        {
+            <div class="card mt-3">
+                <div class="card-header"><span class="panel-title">Earlier targets</span></div>
+                <ul class="list-rows">
+                    @foreach (var ch in Model.TargetChanges)
+                    {
+                        <li class="list-row">
+                            <div class="list-row-main">
+                                <span class="list-row-title num">@Money.Format(ch.OldTarget, g.Currency) → @Money.Format(ch.NewTarget, g.Currency)</span>
+                                <span class="list-row-sub">Changed @Preferences.Date(ch.ChangedOn)@(ch.OldDate != ch.NewDate ? $" · date {Preferences.Date(ch.OldDate, "none")} → {Preferences.Date(ch.NewDate, "none")}" : "")</span>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
     </div>
 </div>

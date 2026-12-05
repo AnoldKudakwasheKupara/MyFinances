@@ -67,12 +67,26 @@ namespace MyFinances.Entities
         public HouseholdMember? Spender { get; set; }
 
         /// <summary>
+        /// The project this belongs to: spending, or a business project's
+        /// sales. Never a transfer. Empty: none.
+        /// </summary>
+        public int? ProjectId { get; set; }
+
+        public Project? Project { get; set; }
+
+        /// <summary>
         /// For an expense to someone with a standing arrangement: true when
         /// the person marked it as a request outside the usual arrangement,
         /// so all of it counts outside. Empty or false: worked out from the
         /// agreed amount.
         /// </summary>
         public bool? OutsideArrangement { get; set; }
+
+        /// <summary>
+        /// Planned, unplanned or impulse, as the person chose; expenses
+        /// only. Empty: not tagged, which is never taken to be either.
+        /// </summary>
+        public TransactionIntent? Intent { get; set; }
 
         public string? Notes { get; set; }
 
@@ -106,6 +120,16 @@ namespace MyFinances.Entities
         public int? GoalContributionId { get; set; }
 
         public GoalContribution? GoalContribution { get; set; }
+
+        /// <summary>
+        /// The regular entry this confirms, with the occurrence's date:
+        /// one ledger row per occurrence at most. Empty for anything else.
+        /// </summary>
+        public int? RecurringEntryId { get; set; }
+
+        public RecurringEntry? RecurringEntry { get; set; }
+
+        public DateOnly? RecurringDate { get; set; }
 
         public DateTime CreatedAt { get; set; }
 

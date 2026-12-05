@@ -59,10 +59,20 @@ namespace MyFinances.Entities
 
         public Currency Currency { get; set; }
 
-        /// <summary>How often it comes; the plan counts it as a monthly figure.</summary>
-        public Frequency Frequency { get; set; } = Frequency.Monthly;
+        /// <summary>How often it comes; the plan counts it as a monthly figure (nothing for money that comes whenever).</summary>
+        public IncomeFrequency Frequency { get; set; } = IncomeFrequency.Monthly;
 
         public bool IsGuaranteed { get; set; } = true;
+
+        /// <summary>Where it comes from: a job, a business, an allowance and so on. Words and defaults only.</summary>
+        public IncomeKind Kind { get; set; } = IncomeKind.Other;
+
+        /// <summary>
+        /// The lowest usual amount, for money that varies (a business
+        /// owner's lean month). When set and the money can be counted on,
+        /// the plan counts this rather than <see cref="ExpectedAmount"/>.
+        /// </summary>
+        public decimal? LowestUsualAmount { get; set; }
 
         public int SortOrder { get; set; }
 
@@ -137,6 +147,18 @@ namespace MyFinances.Entities
         public string? Notes { get; set; }
 
         public int SortOrder { get; set; }
+
+        /// <summary>
+        /// Shown in the shared household view, or kept private (the default).
+        /// Carried to the same line when the plan is saved again.
+        /// </summary>
+        public ShareVisibility Visibility { get; set; } = ShareVisibility.Private;
+
+        /// <summary>
+        /// A personal allowance the household agreed to keep private: the
+        /// shared view shows its total only, never what it went on.
+        /// </summary>
+        public bool IsPrivateAllowance { get; set; }
 
         public DateTime CreatedAt { get; set; }
 

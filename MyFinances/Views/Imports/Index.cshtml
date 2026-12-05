@@ -1,0 +1,106 @@
+@model List<MyFinances.Contracts.ImportBatchResponse>
+@using MyFinances.Contracts
+@using MyFinances.Entities
+@using MyFinances.Services
+@inject UserPreferences Preferences
+@{
+    ViewData["Title"] = "Import";
+    ViewData["Crumbs"] = new List<(string, string)> { ("Activity", Url.Action("Index", "Transactions")!) };
+    var settings = await Preferences.GetAsync();
+    var accounts = (List<Account>)ViewData["Accounts"]!;
+    var paste = ViewData["Paste"] as ImportPasteRequest;
+    var pick = paste?.AccountId ?? settings.DefaultAccountId;
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">Import</h1>
+        <p class="page-lede">Bring in a bank or mobile-money statement, or a spreadsheet you kept. @Capture.ImportHelp</p>
+    </div>
+</div>
+
+<div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><span class="panel-title"><i class="bi bi-filetype-csv" aria-hidden="true"></i> A file</span></div>
+            <div class="card-body">
+                <form asp-action="Upload" method="post" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label class="form-label" for="import-file">CSV or Excel (.xlsx) file</label>
+                        <input id="import-file" name="file" type="file" class="form-control" accept=".csv,.txt,.xlsx" required />
+                        <div class="form-text">Up to 5 MB. Each sheet of a workbook becomes its own import. A sheet of account balances can become your starting position.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="import-account">The account it belongs to</label>
+                        <select id="import-account" name="accountId" class="form-select">
+                            <option value="">Named in the file, or pick later</option>
+                            @foreach (var a in accounts)
+                            {
+                                <option value="@a.Id" selected="@(a.Id == pick)">@a.Name (@a.Currency)</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-box-arrow-in-down-left" aria-hidden="true"></i> Read the file</button>
+                </form>
+            </div>
+            <div class="card-footer small text-muted">The columns are guessed from their names; you can correct them on the next page before anything is added.</div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><span class="panel-title"><i class="bi bi-journal-text" aria-hidden="true"></i> Paste a statement</span></div>
+            <div class="card-body">
+                <form asp-action="Paste" method="post">
+                    <div class="mb-3">
+                        <label class="form-label" for="paste-text">Text from your bank or mobile money</label>
+                        <textarea id="paste-text" name="Text" class="form-control" rows="6" maxlength="200000" required aria-describedby="paste-help"
+                                  placeholder="03/12/2026 POS purchase SPAR Avondale -45.20 1,204.80">@paste?.Text</textarea>
+                        <div class="form-text" id="paste-help">@Capture.PasteHelp</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="paste-account">Account</label>
+                        <select id="paste-account" name="AccountId" class="form-select">
+                            <option value="">Pick later</option>
+                            @foreach (var a in accounts)
+                            {
+                                <option value="@a.Id" selected="@(a.Id == pick)">@a.Name (@a.Currency)</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Read the text</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.Any())
+{
+    <div class="card">
+        <div class="card-header">
+            <span class="panel-title">Imports</span>
+            <a class="panel-note" asp-controller="Rules" asp-action="Index">Rules that fill them in</a>
+        </div>
+        <ul class="list-rows">
+            @foreach (var b in Model)
+            {
+                <li class="list-row">
+                    <span class="cat-icon tone-blue"><i class="bi bi-@(b.Kind == ImportKind.Pasted ? "journal-text" : b.Kind == ImportKind.Balances ? "wallet2" : "filetype-csv")" aria-hidden="true"></i></span>
+                    <div class="list-row-main">
+                        <a class="list-row-title" asp-action="Review" asp-route-id="@b.Id">@b.Source</a>
+                        <span class="list-row-sub">
+                            @Clock.ToLocal(b.CreatedAt).ToString("d MMM yyyy") · @(b.Kind == ImportKind.Balances ? "balances" : "entries")
+                            · @b.Posted added · @b.Waiting waiting@(b.Skipped > 0 ? $" · {b.Skipped} skipped" : "")
+                        </span>
+                    </div>
+                    @if (b.Waiting > 0)
+                    {
+                        <span class="list-row-end"><span class="status-pill tone-amber">To review</span></span>
+                    }
+                </li>
+            }
+        </ul>
+    </div>
+}

@@ -1,4 +1,4 @@
-using MyFinances.Contracts;
+﻿using MyFinances.Contracts;
 using MyFinances.Entities;
 using MyFinances.Mobile.Services;
 using MyFinances.Mobile.ViewModels;
@@ -85,6 +85,8 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 	private readonly VerticalStackLayout _busy = PlanParts.Placeholder();
 	private readonly Action _onSent;
 	private readonly Action _onChanged;
+	private readonly Action _onAmounts;
+	private readonly ToolbarItem _eye = new() { Order = ToolbarItemOrder.Primary };
 
 	private DateOnly? _shown;
 	private PlanMonthResponse? _month;
@@ -123,6 +125,10 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 			Children = { _previous, _cycle.Column(1), _next.Column(2), _thisCycle.Row(1).SpanColumns(3) }
 		};
 
+		_eye.Clicked += (_, _) => Amounts.Toggle();
+		ShowEye();
+		ToolbarItems.Add(_eye);
+
 		ToolbarItems.Add(new ToolbarItem { Text = "Edit plan", Order = ToolbarItemOrder.Primary }.Let(t =>
 			t.Clicked += async (_, _) => await Shell.Current.GoToAsync(MonthPlanRoutes.Form)));
 
@@ -139,6 +145,26 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 
 		_onSent = PlanParts.OnMain(LoadAsync);
 		_onChanged = PlanParts.OnMain(() => _changes.ShowWaitingAsync(_waiting, MonthPlanParts.Group));
+		_onAmounts = () => MainThread.BeginInvokeOnMainThread(() =>
+		{
+			ShowEye();
+
+			if (_month != null)
+				Draw(_month);
+		});
+	}
+
+	/// <summary>An open eye while amounts show; a crossed one while they're hidden (on this phone).</summary>
+	private void ShowEye()
+	{
+		_eye.Text = Amounts.Hidden ? "Show amounts" : "Hide amounts";
+		_eye.IconImageSource = new FontImageSource
+		{
+			FontFamily = "FA",
+			Glyph = Amounts.Hidden ? Icons.EyeSlash : Icons.Eye,
+			Size = 18,
+			Color = Palette.Muted
+		};
 	}
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -155,6 +181,8 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 
 		_sync.Sent += _onSent;
 		_sync.Changed += _onChanged;
+		Amounts.Changed += _onAmounts;
+		ShowEye();
 
 		await _changes.ShowWaitingAsync(_waiting, MonthPlanParts.Group);
 
@@ -173,6 +201,7 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 
 		_sync.Sent -= _onSent;
 		_sync.Changed -= _onChanged;
+		Amounts.Changed -= _onAmounts;
 	}
 
 	private string CacheKey => _shown is { } day ? $"{MonthPlanParts.CacheKey}-{day:yyyy-MM-dd}" : MonthPlanParts.CacheKey;
@@ -191,7 +220,15 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 		_notice.Show(loaded.Problem);
 
 		if (loaded.Value != null)
+		{
+			// The running cycle also feeds the plan widget.
+			if (shown == null && !loaded.FromCache)
+				Widget.UpdatePlan(loaded.Value is { HasPlan: true, IsCurrent: true } m
+					? new PlanCycleSummary(m.CycleStart, m.CycleEnd, m.DaysLeft, m.Currency, m.LeftToSpend, m.Verdict, null)
+					: null);
+
 			Draw(loaded.Value);
+		}
 	}
 
 	private void Draw(PlanMonthResponse m)
@@ -222,12 +259,19 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 		string M(decimal v) => PlanParts.Format(v, c);
 
 		// The verdict, with its reasons in words.
-		var verdict = new VerticalStackLayout { Spacing = 6, Children = { MonthPlanParts.Status(Plans.Text(m.Verdict), m.Verdict) } };
+		var verdict = new VerticalStackLayout { Spacing = 6, Children = { MonthPlanParts.Status(Amounts.TextOrNull(m.VerdictText) ?? Plans.Text(m.Verdict), m.Verdict) } };
 
 		foreach (var reason in m.Reasons)
-			verdict.Children.Add(new Label { Text = reason, Style = Parts.Style("Secondary") });
+			verdict.Children.Add(new Label { Text = Amounts.Text(reason), Style = Parts.Style("Secondary") });
 
 		_body.Children.Add(new Border { Style = Parts.Style("Card"), Content = verdict });
+
+		// Days with nothing recorded, which may be spending not written down yet.
+		if (m.Unrecorded is { Count: > 0 } gaps)
+		{
+			_body.Children.Add(HoldingsParts.Alert(gaps.Text,
+				action: () => Shell.Current.GoToAsync(AppShell.Routes.QuickAdd), actionText: "Add spending"));
+		}
 
 		// Left to spend.
 		var note = m.IsCurrent
@@ -250,6 +294,40 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 				saving.Planned < 0 ? Palette.Expense : null),
 			PlanParts.Stat("Income", M(m.Income.Received), $"{M(m.Income.StillExpected)} still expected")));
 
+		// Sinking funds take their share of planned saving first; the rest goes to the goals in order.
+		if (m.SetAside is { Items.Count: > 0 } aside)
+		{
+			var funds = aside.Items.Select(i => (View)new Grid
+			{
+				Padding = new Thickness(16, 10),
+				ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) },
+				ColumnSpacing = 10,
+				Children =
+				{
+					Parts.IconTile(GoalParts.Glyph(i.Icon), size: 32),
+					new VerticalStackLayout
+					{
+						Spacing = 2,
+						VerticalOptions = LayoutOptions.Center,
+						Children =
+						{
+							new Label { Text = i.Name, Style = Parts.Style("RowTitle") },
+							PlanParts.Muted(i.DueDate is { } due
+								? (i.PastDue ? "Past due " : "Due ") + due.ToString("d MMM yyyy")
+								: "No due date", i.PastDue ? Palette.Expense : null)
+						}
+					}.Column(1),
+					new Label { Text = M(i.Amount), Style = Parts.Style("Amount"), VerticalOptions = LayoutOptions.Center }.Column(2)
+				}
+			}.OnTap(() => Shell.Current.GoToAsync($"{PlanRoutes.Goal}?id={i.GoalId}"))).ToList();
+
+			funds.Add(new Label { Text = aside.Text, Style = Parts.Style("Muted"), Margin = new Thickness(16, 8, 16, 12) });
+
+			var asideList = new VerticalStackLayout();
+			HoldingsParts.AddRows(asideList, funds);
+			_body.Children.Add(HoldingsParts.Panel(Icons.PiggyBank, "Set aside this cycle", M(aside.Total), asideList));
+		}
+
 		// The lines, each with its sub-lines and the arrangements it holds.
 		var placed = (m.Arrangements ?? []).ToLookup(a => a.LineId);
 		var rows = m.Lines.Select(l => (View)LineRow(l, c, placed[l.LineId])).ToList();
@@ -260,6 +338,10 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 		var lines = new VerticalStackLayout();
 		HoldingsParts.AddRows(lines, rows);
 		_body.Children.Add(HoldingsParts.Panel(Icons.ListCheck, "Lines", $"{M(m.Spent)} spent", lines));
+
+		// What covered spending beyond a line this cycle, with put back and undo.
+		if (CoverParts.Panel(this, m.Covers, _changes, _notice, LoadAsync) is { } covers)
+			_body.Children.Add(covers);
 
 		// Moving money between lines, this cycle only.
 		if (m.IsCurrent || m.Moves is { Count: > 0 })
@@ -374,6 +456,9 @@ public sealed class MonthPlanPage : ContentPage, IQueryAttributable
 
 		if (l.Cost is { } cost)
 			stack.Children.Add(PlanParts.Muted(cost.Text));
+
+		if (l.CoverNote != null)
+			stack.Children.Add(PlanParts.Muted(l.CoverNote));
 
 		foreach (var sub in l.SubLines ?? [])
 		{

@@ -22,9 +22,12 @@
         {
             <a class="btn btn-light" href="@exportUrl"><i class="bi bi-download" aria-hidden="true"></i> Export CSV</a>
         }
+        <a class="btn btn-light" asp-controller="Imports" asp-action="Index"><i class="bi bi-box-arrow-in-down-left" aria-hidden="true"></i> Import</a>
         <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</a>
     </div>
 </div>
+
+<partial name="_PendingTray" />
 
 <div class="card mb-3">
     <div class="card-body">
@@ -85,6 +88,19 @@
                         @foreach (var m in Model.Members)
                         {
                             <option value="@m.Id" selected="@(m.Id == f.SpenderId)">@m.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+            @if (Model.Projects.Any() || f.ProjectId != null)
+            {
+                <div>
+                    <label class="form-label" for="projectId">Project</label>
+                    <select class="form-select" id="projectId" name="projectId">
+                        <option value="">Any</option>
+                        @foreach (var p in Model.Projects)
+                        {
+                            <option value="@p.Id" selected="@(p.Id == f.ProjectId)">@p.Name</option>
                         }
                     </select>
                 </div>

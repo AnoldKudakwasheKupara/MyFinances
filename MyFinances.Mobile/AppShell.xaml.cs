@@ -33,6 +33,7 @@ public partial class AppShell : Shell
 		public const string ExchangeRates = "exchange-rates";
 		public const string Reminders = "reminders";
 		public const string CloseAccount = "close-account";
+		public const string Start = "starting-position";
 	}
 
 	/// <summary>The tabs' own routes, for "//transactions?…" and the like.</summary>
@@ -54,6 +55,7 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(Routes.Bills, typeof(BillsPage));
 		Routing.RegisterRoute(Routes.Holdings, typeof(HoldingsPage));
 		Routing.RegisterRoute(Routes.Settings, typeof(SettingsPage));
+		Routing.RegisterRoute(Routes.Start, typeof(StartingPositionPage));
 
 		Routing.RegisterRoute(Routes.Account, typeof(AccountPage));
 		Routing.RegisterRoute(Routes.AccountForm, typeof(AccountFormPage));
@@ -76,6 +78,11 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(BillRoutes.Payment, typeof(BillPaymentPage));
 		Routing.RegisterRoute(HoldingsRoutes.Holding, typeof(HoldingPage));
 		Routing.RegisterRoute(HoldingsRoutes.HoldingForm, typeof(HoldingFormPage));
+		Routing.RegisterRoute(PeopleRoutes.People, typeof(PeoplePage));
+		Routing.RegisterRoute(PeopleRoutes.Person, typeof(PersonPage));
+		Routing.RegisterRoute(ProjectsRoutes.Projects, typeof(ProjectsPage));
+		Routing.RegisterRoute(ProjectsRoutes.Project, typeof(ProjectPage));
+		Routing.RegisterRoute(ProjectsRoutes.ProjectForm, typeof(ProjectFormPage));
 		Routing.RegisterRoute(PayerRoutes.Payers, typeof(PayersPage));
 		Routing.RegisterRoute(PayerRoutes.Form, typeof(PayerFormPage));
 		Routing.RegisterRoute(HouseholdRoutes.Household, typeof(HouseholdPage));
@@ -86,6 +93,20 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(HoldingsRoutes.ExchangeRateForm, typeof(ExchangeRateFormPage));
 		Routing.RegisterRoute(Routes.Reminders, typeof(RemindersPage));
 		Routing.RegisterRoute(Routes.CloseAccount, typeof(CloseAccountPage));
+		Routing.RegisterRoute(ReviewRoutes.Watch, typeof(WatchPage));
+		Routing.RegisterRoute(ReviewRoutes.WatchSettings, typeof(WatchSettingsPage));
+		Routing.RegisterRoute(ReviewRoutes.Month, typeof(MonthReviewPage));
+		Routing.RegisterRoute(ReviewRoutes.Year, typeof(YearReviewPage));
+		Routing.RegisterRoute(RecurringRoutes.List, typeof(RecurringPage));
+		Routing.RegisterRoute(RecurringRoutes.Form, typeof(RecurringFormPage));
+		Routing.RegisterRoute(RecurringRoutes.Confirm, typeof(RecurringConfirmPage));
+		Routing.RegisterRoute(ImportRoutes.Imports, typeof(ImportsPage));
+		Routing.RegisterRoute(ImportRoutes.Review, typeof(ImportReviewPage));
+		Routing.RegisterRoute(ImportRoutes.Row, typeof(ImportRowPage));
+		Routing.RegisterRoute(ImportRoutes.Rules, typeof(RulesPage));
+		Routing.RegisterRoute(SharingRoutes.Sharing, typeof(SharingPage));
+		Routing.RegisterRoute(SharingRoutes.Shared, typeof(SharedHouseholdPage));
+		Routing.RegisterRoute(SharingRoutes.Insights, typeof(InsightsPage));
 
 		foreach (var (route, page) in SettingsRoutes.All)
 			Routing.RegisterRoute(route, page);

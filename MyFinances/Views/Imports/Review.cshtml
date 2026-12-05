@@ -1,0 +1,231 @@
+@model MyFinances.Contracts.ImportDetailsResponse
+@using System.Text.Json
+@using MyFinances.Contracts
+@using MyFinances.Entities
+@using MyFinances.Services
+@inject UserPreferences Preferences
+@{
+    var b = Model.Batch;
+    ViewData["Title"] = b.Source;
+    ViewData["Crumbs"] = new List<(string, string)> { ("Import", Url.Action("Index")!) };
+    await Preferences.GetAsync();
+    var map = b.Mapping ?? new ImportMapping();
+    var waiting = Model.Rows.Where(r => r.Status == ImportRowStatus.Waiting).ToList();
+    var ready = waiting.Count(r => r.Problem == null && r.DuplicateOfId == null);
+    var balances = b.Kind == ImportKind.Balances;
+    var shown = Model.Rows.Take(300).ToList();
+    string[] Cells(string raw) { try { return JsonSerializer.Deserialize<string[]>(raw) ?? []; } catch (JsonException) { return [raw]; } }
+    var fields = new (string Name, string Label, int? Value)[]
+    {
+        ("Date", "Date", map.Date), ("Description", "Description", map.Description), ("Amount", "Amount (one column)", map.Amount),
+        ("Debit", "Money out (debit)", map.Debit), ("Credit", "Money in (credit)", map.Credit), ("Currency", "Currency", map.Currency),
+        ("Account", "Account", map.Account), ("Category", "Category", map.Category), ("Payer", "Paid to or received from", map.Payer),
+        ("Balance", "Balance", map.Balance)
+    };
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">@b.Source</h1>
+        <p class="page-lede">@(balances ? "A balances sheet: one balance per account. Use it as your starting position, or check the columns." : Capture.ImportHelp)</p>
+    </div>
+    <div class="page-actions">
+        <form asp-action="Discard" asp-route-id="@b.Id" method="post">
+            <button type="submit" class="btn btn-light"><i class="bi bi-trash3" aria-hidden="true"></i> Discard</button>
+        </form>
+    </div>
+</div>
+
+<div class="stat-grid">
+    <div class="stat-card"><div class="stat-top"><span class="stat-label">Waiting</span></div><div class="stat-value num">@b.Waiting</div><div class="stat-note">@ready ready to add</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-label">To fix</span></div><div class="stat-value num">@b.Problems</div><div class="stat-note">a date, amount, account or category missing</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-label">Possible duplicates</span></div><div class="stat-value num">@b.Duplicates</div><div class="stat-note">same day, amount and account as an entry you have</div></div>
+    <div class="stat-card"><div class="stat-top"><span class="stat-label">Added</span></div><div class="stat-value num">@b.Posted</div><div class="stat-note">@b.Skipped skipped</div></div>
+</div>
+
+@if (b.Kind != ImportKind.Pasted)
+{
+    <details class="card mb-3" @(b.Problems > 0 && b.Posted == 0 ? "open" : "")>
+        <summary class="card-header"><span class="panel-title">Columns</span><span class="panel-note">which column holds what</span></summary>
+        <div class="card-body">
+            <form asp-action="Mapping" asp-route-id="@b.Id" method="post">
+                <div class="row g-2">
+                    @foreach (var f in fields)
+                    {
+                        <div class="col-sm-6 col-lg-3">
+                            <label class="form-label small mb-1" for="map-@f.Name">@f.Label</label>
+                            <select id="map-@f.Name" name="@f.Name" class="form-select">
+                                <option value="">Not in the file</option>
+                                @for (var i = 0; i < b.Headers.Count; i++)
+                                {
+                                    <option value="@i" selected="@(f.Value == i)">@b.Headers[i]</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                </div>
+                <div class="d-flex flex-wrap gap-3 mt-3">
+                    <input type="hidden" name="PositiveIsIncome" value="false" />
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="map-positive" name="PositiveIsIncome" value="true" checked="@map.PositiveIsIncome" />
+                        <label class="form-check-label" for="map-positive">In one amount column, positive figures are money in</label>
+                    </div>
+                    <input type="hidden" name="DayFirst" value="false" />
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="map-dayfirst" name="DayFirst" value="true" checked="@map.DayFirst" />
+                        <label class="form-check-label" for="map-dayfirst">Dates are day first (03/04 is 3 April)</label>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-light">Read the rows again</button>
+                </div>
+            </form>
+            @if (Model.Rows.Any())
+            {
+                <div class="table-responsive mt-2">
+                    <table class="table table-sm small mb-0" aria-label="The first rows as read">
+                        <thead><tr>@foreach (var h in b.Headers) { <th>@h</th> }</tr></thead>
+                        <tbody>
+                            @foreach (var r in Model.Rows.Take(3))
+                            {
+                                <tr>@foreach (var c in Cells(r.Raw)) { <td>@Money.MaskFigures(c)</td> }</tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </details>
+}
+
+@if (balances)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <form asp-action="Balances" asp-route-id="@b.Id" method="post" class="d-flex flex-wrap gap-2 align-items-end">
+                <div>
+                    <label class="form-label" for="balances-asof">Balances on</label>
+                    <input id="balances-asof" name="asOf" type="date" class="form-control" value="@UserPreferences.Today.ToString("yyyy-MM-dd")" max="@UserPreferences.Today.ToString("yyyy-MM-dd")" />
+                </div>
+                <button type="submit" class="btn btn-primary" @(b.Waiting == 0 ? "disabled" : "")><i class="bi bi-wallet2" aria-hidden="true"></i> Use these as my starting balances</button>
+            </form>
+            <p class="small text-muted mt-2 mb-0">Each account's opening balance is set so that, with your entries, it comes to this balance on that date. You can change it later under Settings › Starting position.</p>
+        </div>
+    </div>
+}
+else if (b.Waiting > 0)
+{
+    <div class="card mb-3">
+        <div class="card-body d-flex flex-wrap gap-3 align-items-center">
+            <form asp-action="Post" asp-route-id="@b.Id" method="post" class="d-flex flex-wrap gap-3 align-items-center">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i> Add the ready rows</button>
+                @if (b.Duplicates > 0)
+                {
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="post-dupes" name="includeDuplicates" value="true" />
+                        <label class="form-check-label" for="post-dupes">Add the possible duplicates too</label>
+                    </div>
+                }
+            </form>
+            <span class="small text-muted">Rows with something to fix wait until you fix them. Changing a payer or category teaches a rule for next time.</span>
+        </div>
+    </div>
+}
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover table-stack mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>@(balances ? "Account" : "Category")</th>
+                    <th class="text-end">@(balances ? "Balance" : "Amount")</th>
+                    <th>Status</th>
+                    <th><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in shown)
+                {
+                    var currency = r.Currency ?? Currency.USD;
+                    <tr class="@(r.Status == ImportRowStatus.Waiting ? "" : "opacity-75")">
+                        <td data-label="Date" class="text-nowrap">@(r.Date is { } d ? Preferences.Date(d) : "—")</td>
+                        <td data-label="Description">
+                            <span class="row-title">@r.Description</span>
+                            <span class="row-sub">
+                                @(r.CounterpartyName ?? "No payer or payee")@(r.AccountName != null && !balances ? " · " + r.AccountName : "")
+                                @if (r.RuleId != null)
+                                {
+                                    <span> · filled by a rule</span>
+                                }
+                            </span>
+                        </td>
+                        <td data-label="@(balances ? "Account" : "Category")">@(balances ? r.AccountName ?? "—" : r.CategoryName ?? "—")</td>
+                        <td data-label="@(balances ? "Balance" : "Amount")" class="text-end amount num">
+                            @if (balances)
+                            {
+                                @(r.Balance is { } bal ? Money.Format(bal, currency) : "—")
+                            }
+                            else if (r.Amount is { } amount)
+                            {
+                                @Money.Signed(r.Type == TransactionType.Income ? amount : -amount, currency)
+                            }
+                            else
+                            {
+                                <text>—</text>
+                            }
+                        </td>
+                        <td data-label="Status">
+                            @switch (r.Status)
+                            {
+                                case ImportRowStatus.Posted:
+                                    @if (r.TransactionId is { } tid)
+                                    {
+                                        <a class="status-pill tone-green" asp-controller="Transactions" asp-action="Details" asp-route-id="@tid">Added</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-pill tone-green">Used</span>
+                                    }
+                                    break;
+                                case ImportRowStatus.Skipped:
+                                    <span class="status-pill tone-slate">Skipped</span>
+                                    break;
+                                default:
+                                    if (r.Problem != null)
+                                    {
+                                        <span class="status-pill tone-amber">To fix</span>
+                                        <span class="row-sub">@r.Problem</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="status-pill tone-blue">Ready</span>
+                                    }
+                                    if (r.DuplicateText != null)
+                                    {
+                                        <span class="row-sub"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> @r.DuplicateText</span>
+                                    }
+                                    break;
+                            }
+                        </td>
+                        <td data-label="" class="text-end text-nowrap">
+                            @if (r.Status != ImportRowStatus.Posted)
+                            {
+                                <a class="btn btn-light mf-btn--sm" asp-action="Row" asp-route-id="@b.Id" asp-route-rowId="@r.Id">Change</a>
+                                <form asp-action="Skip" asp-route-id="@b.Id" asp-route-rowId="@r.Id" method="post" class="d-inline">
+                                    <input type="hidden" name="skip" value="@(r.Status == ImportRowStatus.Skipped ? "false" : "true")" />
+                                    <button type="submit" class="btn btn-light mf-btn--sm">@(r.Status == ImportRowStatus.Skipped ? "Bring back" : "Skip")</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.Rows.Count > shown.Count)
+    {
+        <div class="card-footer small text-muted">Showing the first @shown.Count of @Model.Rows.Count rows. Add or skip these to see the rest.</div>
+    }
+</div>

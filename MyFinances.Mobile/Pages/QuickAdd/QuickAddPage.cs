@@ -17,7 +17,17 @@ namespace MyFinances.Mobile.Pages;
 /// </summary>
 public sealed class QuickAddPage : ContentPage, IQueryAttributable
 {
-	private static readonly TransactionType[] Kinds = [TransactionType.Expense, TransactionType.Income, TransactionType.Transfer];
+	/// <summary>DebtOut is Lend and DebtIn is Borrow: they become a debt to or from a person (People), not an entry of their own.</summary>
+	private static readonly TransactionType[] Kinds = [TransactionType.Expense, TransactionType.Income, TransactionType.Transfer, TransactionType.DebtOut, TransactionType.DebtIn];
+
+	private static string KindText(TransactionType kind) => kind switch
+	{
+		TransactionType.DebtOut => "Lend",
+		TransactionType.DebtIn => "Borrow",
+		_ => kind.ToString()
+	};
+
+	private bool Lending => _kind is TransactionType.DebtOut or TransactionType.DebtIn;
 
 	/// <summary>The largest amount the website accepts (LedgerService.MaxAmount).</summary>
 	private const decimal MaxAmount = 9_999_999_999_999m;
@@ -36,11 +46,12 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private readonly DataStore _data;
 	private readonly Session _session;
 	private readonly SyncService _sync;
+	private readonly Changes _changes;
 
 	// ---------- What is shown ----------
 
 	private readonly Notice _notice = new();
-	private readonly Button[] _typeButtons = new Button[3];
+	private readonly Button[] _typeButtons = new Button[5];
 	private readonly Label _amountText = new() { FontFamily = "MontserratBold", FontSize = 40, HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.HeadTruncation };
 	private readonly Border _amountBox;
 	private readonly ContentView _currency = new() { HorizontalOptions = LayoutOptions.Center };
@@ -62,10 +73,33 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private readonly Label _outsideHint = new() { Style = Parts.Style("Secondary") };
 	private readonly VerticalStackLayout _outsideSection = new() { Spacing = 2, IsVisible = false };
 	private readonly Label _payerCaption = Caption("Paid to (optional)");
+	private readonly Label _payerError = Parts.ErrorLabel();
+
+	// Lend and Borrow: the currency when no account is picked, a due date, and the gentle note.
+	private readonly VerticalStackLayout _lendSection = new() { Spacing = 8, IsVisible = false };
+	private readonly VerticalStackLayout _lendCurrencySection = new() { Spacing = 8 };
+	private readonly HorizontalStackLayout _lendCurrencyRow = new() { Spacing = 8 };
+	private readonly HorizontalStackLayout _dueRow = new() { Spacing = 8 };
+	private readonly Label _stillOwes = new() { IsVisible = false };
+	private VerticalStackLayout _receiptSection = new();
+	private VerticalStackLayout _descriptionSection = new();
+	private readonly Label _descriptionCaption = Caption("Description (optional)");
+	private Button _more = new();
+	private bool _noAccount;
+	private Currency? _lendCurrency;
+	private DateOnly? _due;
+	private string _dueLabel = "No date";
+	private PeopleResponse? _people;
 	private readonly HorizontalStackLayout _payerRow = new() { Spacing = 8 };
 
 	private readonly VerticalStackLayout _spenderSection = new() { Spacing = 8 };
 	private readonly HorizontalStackLayout _spenderRow = new() { Spacing = 8 };
+
+	private readonly VerticalStackLayout _projectSection = new() { Spacing = 8, IsVisible = false };
+	private readonly HorizontalStackLayout _projectRow = new() { Spacing = 8 };
+
+	private readonly VerticalStackLayout _intentSection = new() { Spacing = 8, IsVisible = false };
+	private readonly HorizontalStackLayout _intentRow = new() { Spacing = 8 };
 
 	private readonly VerticalStackLayout _categorySection = new() { Spacing = 8 };
 	private readonly Grid _categoryGrid = new() { ColumnSpacing = 8, RowSpacing = 8 };
@@ -113,6 +147,18 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 	/// <summary>Set once someone is picked or cleared, so the account holder is not put back.</summary>
 	private bool _spenderChosen;
+
+	/// <summary>Active projects, for the optional chip row.</summary>
+	private List<ProjectResponse> _projects = [];
+
+	/// <summary>The project picked: spending, or a business project's sales. Null is none.</summary>
+	private ProjectResponse? _project;
+	/// <summary>Planned, unplanned or impulse: optional, expenses only; null is not tagged.</summary>
+	private TransactionIntent? _intent;
+
+	/// <summary>Set once a tag is tapped, so picking another category does not change it.</summary>
+	private bool _intentChosen;
+
 	private TransactionType _kind = TransactionType.Expense;
 	private int? _accountId;
 	private int? _toAccountId;
@@ -136,8 +182,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private IDictionary<string, object> _query = new Dictionary<string, object>();
 	private bool _started;
 
-	public QuickAddPage(ApiClient api, DataStore data, Session session, SyncService sync)
+	public QuickAddPage(ApiClient api, DataStore data, Session session, SyncService sync, Changes changes)
 	{
+		_changes = changes;
 		_api = api;
 		_data = data;
 		_session = session;
@@ -148,6 +195,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			"Type the amount on the number pad, tap a category and save. " +
 			"The categories you use most come first, and \"Repeat last\" fills in your last entry. " +
 			"Without a connection it's kept on your phone and sent when you're back online. " +
+			"Lend and Borrow record money lent to or borrowed from someone; it shows under People. " +
 			"\"More details\" opens the full form, for notes and the rest.");
 
 		// ----- Expense / Income / Transfer -----
@@ -159,9 +207,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			var kind = Kinds[i];
 			var button = new Button
 			{
-				Text = kind.ToString(),
-				FontSize = 14,
-				Padding = new Thickness(4, 8),
+				Text = KindText(kind),
+				FontSize = 13,
+				Padding = new Thickness(2, 8),
 				HeightRequest = 48,
 				MinimumHeightRequest = 48,
 				CornerRadius = 6
@@ -218,6 +266,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		_payerSection.Children.Add(_payerCaption);
 		_payerSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _payerRow });
+		_payerSection.Children.Add(_payerError);
+		_stillOwes.Style = Parts.Style("Secondary");
+		_payerSection.Children.Add(_stillOwes);
 
 		var outsideLabel = new Label { Text = Arrangements.OutsideLabel, Style = Parts.Style("FieldLabel"), VerticalOptions = LayoutOptions.Center };
 		SemanticProperties.SetDescription(_outside, Arrangements.OutsideLabel);
@@ -234,6 +285,11 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_spenderSection.Children.Add(Caption("Spent by"));
 		_spenderSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _spenderRow });
 
+		// ----- Project: optional, active projects only -----
+
+		_projectSection.Children.Add(Caption("Project (optional)"));
+		_projectSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _projectRow });
+
 		// ----- Category, or where a transfer goes -----
 
 		for (var c = 0; c < TileColumns; c++)
@@ -243,6 +299,11 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_categorySection.Children.Add(_categoryGrid);
 		_categorySection.Children.Add(_noCategories);
 		_categorySection.Children.Add(_categoryError);
+
+		// ----- Was it planned? Optional, one tap, expenses only -----
+
+		_intentSection.Children.Add(Caption("Was it planned? (optional)"));
+		_intentSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _intentRow });
 
 		_receivedBox = new Border
 		{
@@ -288,11 +349,19 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_description.Unfocused += (_, _) => _padArea!.IsVisible = true;
 		_description.Completed += (_, _) => _description.Unfocus();
 
-		var descriptionSection = new VerticalStackLayout
+		// ----- Lend and Borrow: currency without an account, and when it is due -----
+
+		_lendCurrencySection.Children.Add(Caption("Currency"));
+		_lendCurrencySection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _lendCurrencyRow });
+		_lendSection.Children.Add(_lendCurrencySection);
+		_lendSection.Children.Add(Caption("Due back (optional)"));
+		_lendSection.Children.Add(new ScrollView { Orientation = ScrollOrientation.Horizontal, HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Content = _dueRow });
+
+		var descriptionSection = _descriptionSection = new VerticalStackLayout
 		{
 			Children =
 			{
-				Caption("Description (optional)"),
+				_descriptionCaption,
 				new Border { Style = Parts.Style("Field"), Content = _description },
 				_descriptionError
 			}
@@ -338,7 +407,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			}
 		};
 
-		var receiptSection = new VerticalStackLayout
+		var receiptSection = _receiptSection = new VerticalStackLayout
 		{
 			Spacing = 8,
 			Children =
@@ -366,13 +435,17 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		};
 
 		more.Clicked += async (_, _) => await OpenFullFormAsync();
+		_more = more;
 
 		_body.Children.Add(repeatScroll);
 		_body.Children.Add(accountSection);
 		_body.Children.Add(_payerSection);
 		_body.Children.Add(_spenderSection);
+		_body.Children.Add(_projectSection);
 		_body.Children.Add(_categorySection);
+		_body.Children.Add(_intentSection);
 		_body.Children.Add(_toSection);
+		_body.Children.Add(_lendSection);
 		_body.Children.Add(dateSection);
 		_body.Children.Add(descriptionSection);
 		_body.Children.Add(receiptSection);
@@ -454,6 +527,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		if (_query.TryGetValue("type", out var type) && Enum.TryParse<TransactionType>(type?.ToString(), true, out var kind) && Kinds.Contains(kind))
 			_kind = kind;
 
+		if (_query.TryGetValue("counterparty", out var who) && who?.ToString() is { Length: > 0 } name)
+			_payer = Counterparties.Clean(name);
+
 		int? startAccount = _query.TryGetValue("accountId", out var account) && int.TryParse(account?.ToString(), out var id) ? id : null;
 
 		// What is on the phone first, so the screen is ready at once; then the fresh lists.
@@ -481,6 +557,16 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			ShowPayers();
 		}
 
+		// Who still owes you, for the note when lending again.
+		_people = await _data.CachedAsync<PeopleResponse>(PeopleRoutes.CacheKey);
+		ShowLend();
+
+		if ((await _data.LoadAsync(PeopleRoutes.CacheKey, () => _api.GetAsync<PeopleResponse>("people"))).Value is { } people)
+		{
+			_people = people;
+			ShowLend();
+		}
+
 		if (await _data.CachedAsync<List<MemberResponse>>(HouseholdParts.CacheKey) is { } cachedMembers)
 		{
 			_members = cachedMembers;
@@ -491,6 +577,18 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		{
 			_members = members;
 			ShowSpenders();
+		}
+
+		if (await _data.CachedAsync<List<ProjectResponse>>(ProjectsRoutes.ActiveKey) is { } cachedProjects)
+		{
+			_projects = cachedProjects;
+			ShowProjects();
+		}
+
+		if ((await _data.LoadAsync(ProjectsRoutes.ActiveKey, () => _api.GetAsync<List<ProjectResponse>>("projects?active=true"))).Value is { } projects)
+		{
+			_projects = projects;
+			ShowProjects();
 		}
 	}
 
@@ -601,7 +699,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			button.Tinted(Button.TextColorProperty, on ? KindInk(Kinds[i]) : Muted);
 			button.FontFamily = on ? "MontserratBold" : "MontserratSemiBold";
 			button.Shadow = on ? new Shadow { Opacity = 0.08f, Radius = 3, Offset = new Point(0, 1) } : null!;
-			SemanticProperties.SetDescription(button, on ? $"{Kinds[i]}, selected" : Kinds[i].ToString());
+			SemanticProperties.SetDescription(button, on ? $"{KindText(Kinds[i])}, selected" : KindText(Kinds[i]));
 		}
 
 		_amountText.Tinted(Label.TextColorProperty, KindInk(kind));
@@ -610,14 +708,29 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		{
 			TransactionType.Income => "Paid into",
 			TransactionType.Transfer => "From account",
+			TransactionType.DebtOut => "Lent from",
+			TransactionType.DebtIn => "Paid into",
 			_ => "Paid from"
 		};
 
-		_save.Text = $"Save {kind.ToString().ToLowerInvariant()}";
+		_save.Text = $"Save {KindText(kind).ToLowerInvariant()}";
 
-		_categorySection.IsVisible = kind != TransactionType.Transfer;
+		_categorySection.IsVisible = kind is TransactionType.Expense or TransactionType.Income;
 		_payerSection.IsVisible = kind != TransactionType.Transfer;
-		_payerCaption.Text = kind == TransactionType.Income ? "Received from (optional)" : "Paid to (optional)";
+		_payerCaption.Text = kind switch
+		{
+			TransactionType.Income => "Received from (optional)",
+			TransactionType.DebtOut => "Lent to",
+			TransactionType.DebtIn => "Borrowed from",
+			_ => "Paid to (optional)"
+		};
+		_lendSection.IsVisible = Lending;
+		_receiptSection.IsVisible = !Lending;
+		_more.IsVisible = !Lending;
+		_descriptionCaption.Text = Lending ? "Note (optional)" : "Description (optional)";
+
+		if (!Lending)
+			_payerError.Show(null);
 		_spenderSection.IsVisible = kind == TransactionType.Expense;
 		_toSection.IsVisible = kind == TransactionType.Transfer;
 
@@ -633,11 +746,85 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		ShowAccounts();
 		ShowPayers();
 		ShowSpenders();
+		ShowProjects();
 		ShowCategories();
+		ShowIntents();
 		ShowRepeat();
+		ShowLend();
 		ShowAmounts();
 		ShowDescriptionHint();
 	}
+
+	/// <summary>
+	/// Lend and Borrow: the currency row (only with no account), the due
+	/// date chips, and the gentle note when lending again to someone who
+	/// still owes you (from the server's People list).
+	/// </summary>
+	private void ShowLend()
+	{
+		_lendCurrencyRow.Children.Clear();
+		_dueRow.Children.Clear();
+		_stillOwes.IsVisible = false;
+
+		if (!Lending)
+			return;
+
+		_lendCurrencySection.IsVisible = _noAccount;
+
+		if (_noAccount)
+		{
+			var currencies = Active().Select(a => a.Currency)
+				.Prepend(_session.Me?.ReportingCurrency ?? Currency.USD)
+				.Distinct()
+				.ToList();
+
+			_lendCurrency ??= currencies[0];
+
+			foreach (var c in currencies)
+			{
+				var it = c;
+				_lendCurrencyRow.Children.Add(Chip(c.ToString(), c == _lendCurrency, () =>
+				{
+					_lendCurrency = it;
+					ShowLend();
+					ShowAmounts();
+				}));
+			}
+		}
+
+		var today = DateOnly.FromDateTime(DateTime.Today);
+
+		foreach (var (label, due) in new (string, DateOnly?)[]
+		{
+			("No date", null), ("In a week", today.AddDays(7)), ("In 2 weeks", today.AddDays(14)), ("In a month", today.AddMonths(1)), ("In 3 months", today.AddMonths(3))
+		})
+		{
+			var (l, d) = (label, due);
+			_dueRow.Children.Add(Chip(label, _dueLabel == label, () =>
+			{
+				_due = d;
+				_dueLabel = l;
+				ShowLend();
+			}, description: due == null ? "No due date" : $"Due {due:d MMMM yyyy}"));
+		}
+
+		if (_kind == TransactionType.DebtOut && _payer != null &&
+			_people?.People.FirstOrDefault(p => SameName(p.Name, _payer)) is { } person)
+		{
+			var currency = LendCurrency();
+			var owed = person.Amounts.FirstOrDefault(a => a.Currency == currency && a.OwedToMe > 0);
+
+			if (owed != null)
+			{
+				_stillOwes.Text = Contracts.People.StillOwes(person.Name, Amounts.Format(owed.OwedToMe, owed.Currency));
+				_stillOwes.IsVisible = true;
+			}
+		}
+	}
+
+	/// <summary>The account's currency, else the one picked for a loan with no account.</summary>
+	private Currency? LendCurrency() =>
+		_noAccount ? _lendCurrency ?? _session.Me?.ReportingCurrency : Account(_accountId)?.Currency;
 
 	private void ShowAccounts()
 	{
@@ -648,11 +835,13 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		{
 			var account = a;
 
-			_accountRow.Children.Add(Chip(a.Name, a.Id == _accountId, () =>
+			_accountRow.Children.Add(Chip(a.Name, a.Id == _accountId && !(Lending && _noAccount), () =>
 			{
 				_accountId = account.Id;
+				_noAccount = false;
 				_accountError.Show(null);
 				ShowAccounts();
+				ShowLend();
 				ShowAmounts();
 			}, sub: a.Currency.ToString()));
 
@@ -667,6 +856,19 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 					ShowDescriptionHint();
 				}, sub: a.Currency.ToString()));
 			}
+		}
+
+		// A loan already in the records needs no account.
+		if (Lending)
+		{
+			_accountRow.Children.Add(Chip("None", _noAccount, () =>
+			{
+				_noAccount = true;
+				_accountError.Show(null);
+				ShowAccounts();
+				ShowLend();
+				ShowAmounts();
+			}, sub: "in my records", description: "No account: the money is already in my records"));
 		}
 	}
 
@@ -684,7 +886,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		var income = _kind == TransactionType.Income;
 		var ranked = _payers
-			.Where(p => p.IsActive)
+			.Where(p => p.IsActive && (!Lending || p.Kind == CounterpartyKind.Person))
+			.OrderByDescending(p => Lending ? p.DebtCount : 0)
 			.OrderByDescending(p => income ? p.IncomeCount : p.ExpenseCount)
 			.ThenByDescending(p => p.LastUsed)
 			.ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -705,7 +908,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			_payerRow.Children.Add(Chip(name, chosen, () =>
 			{
 				_payer = chosen ? null : it;
+				_payerError.Show(null);
 				ShowPayers();
+				ShowLend();
 			}, description: chosen ? $"{name}, chosen. Tap to clear." : name));
 		}
 
@@ -720,6 +925,29 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	/// someone else is picked; tap the chosen one again to leave it not
 	/// recorded. "New…" types a name, added when the entry is saved.
 	/// </summary>
+	private void ShowIntents()
+	{
+		_intentRow.Children.Clear();
+		_intentSection.IsVisible = _kind == TransactionType.Expense;
+
+		if (_kind != TransactionType.Expense)
+			return;
+
+		foreach (var intent in new[] { TransactionIntent.Planned, TransactionIntent.Unplanned, TransactionIntent.Impulse })
+		{
+			var chosen = _intent == intent;
+			var it = intent;
+			var name = Reviews.Text(intent);
+
+			_intentRow.Children.Add(Chip(name, chosen, () =>
+			{
+				_intent = chosen ? null : it;
+				_intentChosen = true;
+				ShowIntents();
+			}, description: chosen ? $"{name}, chosen. Tap to leave it untagged." : name));
+		}
+	}
+
 	private void ShowSpenders()
 	{
 		_spenderRow.Children.Clear();
@@ -751,6 +979,35 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_spenderRow.Children.Add(Chip("New…", false, () => _ = NewSpenderAsync(), Icons.Plus, description: "Add someone to the household"));
 	}
 
+	/// <summary>
+	/// Active projects as chips: any for spending, business ones for money
+	/// coming in (their sales). Tap the chosen one again to leave it out.
+	/// Hidden when none fit, and for transfers, which never take one.
+	/// </summary>
+	private void ShowProjects()
+	{
+		_projectRow.Children.Clear();
+
+		var fits = _projects.Where(p => Projects.Takes(p.Kind, _kind)).ToList();
+
+		if (_project != null && !fits.Any(p => p.Id == _project.Id))
+			_project = null;
+
+		_projectSection.IsVisible = fits.Count > 0;
+
+		foreach (var p in fits)
+		{
+			var chosen = _project?.Id == p.Id;
+			var it = p;
+
+			_projectRow.Children.Add(Chip(p.Name, chosen, () =>
+			{
+				_project = chosen ? null : it;
+				ShowProjects();
+			}, description: chosen ? $"Project {p.Name}, chosen. Tap to leave it out." : $"Project {p.Name}"));
+		}
+	}
+
 	private async Task NewSpenderAsync()
 	{
 		var typed = await DisplayPromptAsync("Spent by", "Someone in your household: a partner, a child…", "OK", "Cancel", maxLength: Household.MaxName);
@@ -768,7 +1025,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 	private async Task NewPayerAsync()
 	{
-		var title = _kind == TransactionType.Income ? "Received from" : "Paid to";
+		var title = KindPayerTitle();
 		var typed = await DisplayPromptAsync(title, "A shop, your employer, a relative…", "OK", "Cancel", maxLength: Counterparties.MaxName);
 		var name = Counterparties.Clean(typed);
 
@@ -777,8 +1034,18 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 		// A name already on the list is that one, whatever its spacing or case.
 		_payer = _payers.FirstOrDefault(p => SameName(p.Name, name))?.Name ?? name;
+		_payerError.Show(null);
 		ShowPayers();
+		ShowLend();
 	}
+
+	private string KindPayerTitle() => _kind switch
+	{
+		TransactionType.Income => "Received from",
+		TransactionType.DebtOut => "Lent to",
+		TransactionType.DebtIn => "Borrowed from",
+		_ => "Paid to"
+	};
 
 	/// <summary>
 	/// The "outside the usual arrangement" tap, for an expense to someone
@@ -809,12 +1076,14 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 
 	private async Task MorePayersAsync(List<string> names)
 	{
-		var pick = await DisplayActionSheetAsync(_kind == TransactionType.Income ? "Received from" : "Paid to", "Cancel", null, names.ToArray());
+		var pick = await DisplayActionSheetAsync(KindPayerTitle(), "Cancel", null, names.ToArray());
 
 		if (pick != null && names.Contains(pick))
 		{
 			_payer = pick;
+			_payerError.Show(null);
 			ShowPayers();
+			ShowLend();
 		}
 	}
 
@@ -823,7 +1092,7 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		_categoryGrid.Children.Clear();
 		_categoryGrid.RowDefinitions.Clear();
 
-		if (_kind == TransactionType.Transfer)
+		if (_kind is not (TransactionType.Expense or TransactionType.Income))
 			return;
 
 		var all = Choosable();
@@ -853,7 +1122,13 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			{
 				_categoryId = category.Id;
 				_categoryError.Show(null);
+
+				// The tag last used with this category, only if it had one.
+				if (!_intentChosen)
+					_intent = QuickAddMemory.IntentFor(_session.Me?.Id, category.Id);
+
 				ShowCategories();
+				ShowIntents();
 				ShowDescriptionHint();
 			}));
 		}
@@ -882,6 +1157,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	{
 		_repeatRow.Children.Clear();
 
+		if (Lending)
+			return;
+
 		var last = QuickAddMemory.Last(_session.Me?.Id);
 		var account = Account(last?.AccountId);
 
@@ -903,11 +1181,12 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	{
 		var from = Account(_accountId);
 		var to = Account(_toAccountId);
-		var symbol = from == null ? string.Empty : MyFinances.Services.Money.Symbol(from.Currency);
+		var currency = Lending ? LendCurrency() : from?.Currency;
+		var symbol = currency == null ? string.Empty : MyFinances.Services.Money.Symbol(currency.Value);
 
 		_amountText.Text = symbol + _amount.Display;
 		_amountText.Opacity = _amount.IsEmpty ? 0.45 : 1;
-		_currency.Content = from == null ? null : Parts.CurrencyTag(from.Currency);
+		_currency.Content = currency == null ? null : Parts.CurrencyTag(currency.Value);
 		SemanticProperties.SetDescription(_amountBox, _amount.IsEmpty ? "Amount, empty" : $"Amount: {_amountText.Text} {from?.Currency}");
 
 		var showReceived = _kind == TransactionType.Transfer && from != null && to != null && from.Currency != to.Currency;
@@ -944,7 +1223,8 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	private void ShowDescriptionHint()
 	{
 		var fallback = DefaultDescription();
-		_description.Placeholder = fallback == null ? "e.g. Lunch with the team" : $"“{fallback}” if left empty";
+		_description.Placeholder = Lending ? "e.g. For school fees, back at month end"
+			: fallback == null ? "e.g. Lunch with the team" : $"“{fallback}” if left empty";
 	}
 
 	private void ShowReceipt()
@@ -1030,6 +1310,10 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		// An expense repeats its spender (or its "not recorded"); anything else leaves the default.
 		_spender = last.Type == TransactionType.Expense ? last.Spender : null;
 		_spenderChosen = last.Type == TransactionType.Expense;
+		_intent = last.Type == TransactionType.Expense ? last.Intent : null;
+		_intentChosen = _intent != null;
+		// The same project, while it is still active.
+		_project = _projects.FirstOrDefault(p => p.Id == last.ProjectId);
 		_allCategories = false;
 
 		if (_categoryId != null && !Choosable().Any(c => c.Id == _categoryId))
@@ -1107,6 +1391,12 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 		if (_kind == TransactionType.Expense)
 			query["spender"] = _spender ?? string.Empty;
 
+		if (_kind == TransactionType.Expense && _intent is { } intent)
+			query["intent"] = intent.ToString();
+
+		if (_kind != TransactionType.Transfer && _project != null)
+			query["projectId"] = _project.Id;
+
 		query["date"] = _date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
 		_closing = true;
@@ -1124,7 +1414,136 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	}
 
 	private Label[] Errors() =>
-		[_amountError, _accountError, _categoryError, _toError, _receivedError, _dateError, _descriptionError];
+		[_amountError, _accountError, _payerError, _categoryError, _toError, _receivedError, _dateError, _descriptionError];
+
+	/// <summary>Lend or Borrow as the website takes it, or null with the problems shown.</summary>
+	private LendRequest? ReadLend()
+	{
+		var amount = _amount.Value;
+		var from = _noAccount ? null : Account(_accountId);
+
+		foreach (var error in Errors())
+			error.Show(null);
+
+		_amountError.Show(_amount.IsEmpty || amount <= 0 ? "Enter an amount above zero."
+			: amount > MaxAmount ? "That amount is too large." : null);
+		_accountError.Show(!_noAccount && from == null ? "Choose an account, or None." : null);
+		_payerError.Show(_payer == null ? (_kind == TransactionType.DebtOut ? "Say who you lent it to." : "Say who you borrowed it from.") : null);
+		_dateError.Show(from != null && _date < from.OpeningDate ? $"{from.Name} was opened on {from.OpeningDate:d MMM yyyy}; the date cannot be earlier." : null);
+
+		if (Errors().FirstOrDefault(e => e.IsVisible) is { } first)
+		{
+			if (first != _amountError)
+				_ = _scroll.ScrollToAsync(first, ScrollToPosition.Center, true);
+
+			return null;
+		}
+
+		var note = _description.Text?.Trim();
+
+		return new LendRequest
+		{
+			Direction = _kind == TransactionType.DebtOut ? DebtDirection.OwedToMe : DebtDirection.IOwe,
+			Name = _payer,
+			Amount = amount,
+			AccountId = from?.Id,
+			Currency = LendCurrency(),
+			Date = _date,
+			DueDate = _due,
+			Notes = string.IsNullOrEmpty(note) ? null : note
+		};
+	}
+
+	/// <summary>
+	/// Lend or Borrow: sent at once, or kept in the People queue until
+	/// there is a connection (the website takes the name, so someone new
+	/// can be named offline). A refusal stays here with its reason.
+	/// </summary>
+	private async Task SaveLendAsync()
+	{
+		if (ReadLend() is not { } request)
+			return;
+
+		var money = Amounts.Format(request.Amount, request.Currency ?? Currency.USD);
+		var summary = _kind == TransactionType.DebtOut ? $"Lend {money} to {request.Name}" : $"Borrow {money} from {request.Name}";
+
+		_saving = true;
+		_save.IsEnabled = false;
+
+		try
+		{
+			var result = await _changes.SendAsync<PeopleChangeResponse>(HttpMethod.Post, "people/lend", request, summary, PeopleRoutes.Group);
+
+			var message = result.Queued
+				? PlanParts.SavedOffline
+				: result.Value?.Note is { } note ? $"{result.Value.Message} {note}" : result.Value?.Message ?? "Saved";
+
+			Feedback.Done(message);
+
+			_closing = true;
+			await Shell.Current.GoToAsync("..");
+		}
+		catch (ApiException ex)
+		{
+			_notice.Show($"Not accepted: {ex.Message}", Icons.Warning);
+			await _scroll.ScrollToAsync(0, 0, true);
+		}
+		finally
+		{
+			_saving = false;
+
+			if (!_closing)
+				_save.IsEnabled = true;
+		}
+	}
+
+	/// <summary>
+	/// "Was this a gift or a loan?" after an expense, when the server says
+	/// to ask (the same person paid again and again, no loan open).
+	/// </summary>
+	private async Task<GiftOrLoanAsk?> AskAsync()
+	{
+		try
+		{
+			return await _api.GetAsync<GiftOrLoanAsk>($"people/ask?clientId={_clientId}");
+		}
+		catch (Exception)
+		{
+			return null;
+		}
+	}
+
+	private static async Task AnswerAsync(GiftOrLoanAsk ask)
+	{
+		const string gift = "A gift";
+		const string loan = "A loan";
+
+		if (Shell.Current?.CurrentPage is not { } page)
+			return;
+
+		var pick = await page.DisplayActionSheetAsync(ask.Text, "Cancel", null, gift, loan);
+
+		if (pick is not (gift or loan))
+			return;
+
+		var changes = IPlatformApplication.Current?.Services.GetService<Changes>();
+
+		if (changes == null)
+			return;
+
+		try
+		{
+			var result = await changes.SendAsync<PeopleChangeResponse>(HttpMethod.Post, "people/gift-or-loan",
+				new GiftOrLoanRequest { TransactionId = ask.TransactionId, Answer = pick == loan ? GiftOrLoanAnswer.Loan : GiftOrLoanAnswer.Gift },
+				$"{(pick == loan ? "Loan" : "Gift")} · {ask.Name}", PeopleRoutes.Group);
+
+			PlanParts.Saved(result.Queued, result.Value?.Message ?? "Saved");
+		}
+		catch (ApiException ex)
+		{
+			await page.DisplayAlertAsync("Not saved", ex.Message, "OK");
+		}
+	}
 
 	/// <summary>The entry as the website takes it, or null with the problems shown.</summary>
 	private TransactionRequest? Read()
@@ -1179,7 +1598,11 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 			CategoryId = category?.Id,
 			Counterparty = _kind == TransactionType.Transfer ? null : _payer,
 			Spender = _kind == TransactionType.Expense ? _spender : null,
-			OutsideArrangement = _outsideSection.IsVisible ? _outside.IsToggled : null
+			Intent = _kind == TransactionType.Expense ? _intent : null,
+			OutsideArrangement = _outsideSection.IsVisible ? _outside.IsToggled : null,
+			// The name goes too, in case the project's id changed while this waited offline.
+			ProjectId = _projectSection.IsVisible ? _project?.Id : null,
+			Project = _projectSection.IsVisible ? _project?.Name : null
 		};
 	}
 
@@ -1189,10 +1612,33 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 	/// again after a refusal changes the waiting entry instead of adding
 	/// one, and the website takes a repeated id as the same entry.
 	/// </summary>
+	/// <summary>
+	/// What the expense just saved did to the plan, as the website says
+	/// after saving: only when its line is now stretched or over, with
+	/// how much later the first goal comes. Nothing when it can't be had.
+	/// </summary>
+	private async Task<PlanEntryEffect?> EffectAsync()
+	{
+		try
+		{
+			return await _api.GetAsync<PlanEntryEffect>($"plans/effect?clientId={_clientId}");
+		}
+		catch (Exception)
+		{
+			return null;
+		}
+	}
+
 	private async Task SaveAsync()
 	{
 		if (_saving || _closing)
 			return;
+
+		if (Lending)
+		{
+			await SaveLendAsync();
+			return;
+		}
 
 		if (Read() is not { } request)
 			return;
@@ -1246,7 +1692,9 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 				request.ToAmount,
 				string.IsNullOrWhiteSpace(_description.Text) ? null : request.Description,
 				request.Counterparty,
-				request.Spender));
+				request.Spender,
+				request.ProjectId,
+				request.Intent));
 
 			// The entry went in; only its receipt was turned down.
 			if (refused.Count > 0)
@@ -1255,9 +1703,33 @@ public sealed class QuickAddPage : ContentPage, IQueryAttributable
 					$"The {_kind.ToString().ToLowerInvariant()} was saved, but not its receipt: {refused[0].Error}", "OK");
 			}
 
-			Feedback.Done(outcome is SyncOutcome.Offline or SyncOutcome.TryLater
+			var offline = outcome is SyncOutcome.Offline or SyncOutcome.TryLater;
+			var effect = !offline && _kind == TransactionType.Expense ? await EffectAsync() : null;
+			var effectText = effect is { Status: PlanLineStatus.Stretch or PlanLineStatus.Over, Text: { } text } ? text : null;
+			var message = offline
 				? "Saved on your phone — it goes when you're back online"
-				: $"{_kind} saved");
+				: effectText != null ? $"{_kind} saved. {effectText}" : $"{_kind} saved";
+
+			// Past the line's limit: offer to say what covered the extra.
+			if (effect?.Cover is { Extra: > 0 } offer)
+			{
+				Feedback.WithAction($"{message} Say what covers the extra {Amounts.Format(offer.Extra, offer.Currency)}?", "Cover it", async () =>
+				{
+					var changes = IPlatformApplication.Current?.Services.GetService<Changes>();
+
+					if (changes != null && Shell.Current?.CurrentPage is { } page)
+						await CoverParts.ChooseAsync(page, offer, changes);
+				});
+			}
+			else if (!offline && _kind == TransactionType.Expense && request.Counterparty != null && await AskAsync() is { } ask)
+			{
+				Feedback.WithAction($"{message}. {ask.Text}", "Answer", () => AnswerAsync(ask), seconds: 10);
+			}
+			else
+			{
+				// Undo for a few seconds: a waiting entry leaves the queue, a sent one is taken back.
+				Undo.Offer(message, null, _clientId, summary, isNew: true);
+			}
 
 			_closing = true;
 			await Shell.Current.GoToAsync("..");

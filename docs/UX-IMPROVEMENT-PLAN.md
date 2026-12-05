@@ -48,7 +48,7 @@ Status: in progress on branch `ui-revamp`. The web is being built first; the pho
 5. The phone app: tokens XAML, fonts, `Icon` component, then the docked-"+" tab bar spike (UX-1 phone, UX-2).
 6. Rebuild the other pages one at a time against the guide: Activity, forms and dialogs (UX-6), then tables with bulk actions and master and detail (UX-9).
 
-Differences from this plan that are deliberate for now: Plan opens on Month (the monthly plan) but Budgets remain as "Budget history", and People opens on Payers and payees because the people ledger does not exist yet; the avatar menu also holds Notifications and the shortcuts list.
+Differences from this plan that are deliberate for now: Plan opens on Month (the monthly plan) but Budgets remain as "Budget history", and People opens on the people ledger (feature Phase 5), with Payers and payees, Debts and loans and Household as its other tabs; the avatar menu also holds Notifications and the shortcuts list.
 Companion documents:
 - The single style reference: [`style-direction/MyFinances-Style-Direction.html`](style-direction/MyFinances-Style-Direction.html). One file with the rules, foundations, components, screens and flows, example screens (including sign in, account creation and optional two-step sign-in), the chart catalogue and report pages. Open it in a browser; the Dark button flips the theme and the Contents button hides the sidebar.
 - Features this UI carries: [`IMPROVEMENT-PLAN.md`](IMPROVEMENT-PLAN.md).
@@ -245,6 +245,7 @@ the More tab.
 | Budgets (list, detail, form) | Plan, Month (merged into the plan lines) |
 | Goals | Plan, Save |
 | Holdings | Plan, Invest |
+| Projects (list, detail, form) | Plan, Invest (a Projects card on Invest; phone More › Projects) |
 | Debts | People |
 | Bills | Profile menu, and the Home attention list |
 | Accounts | Profile menu |

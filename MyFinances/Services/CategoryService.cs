@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MyFinances.Data;
 using MyFinances.Entities;
 using MyFinances.ViewModels;
@@ -84,6 +84,8 @@ namespace MyFinances.Services
             else if (form.Group != null)
                 category.Group = form.Group;
 
+            var limitBefore = category.MonthlyLimit;
+
             // A habit is spending kept in view; income is never one.
             if (category.Kind == CategoryKind.Income)
             {
@@ -95,6 +97,10 @@ namespace MyFinances.Services
                 category.IsHabit = form.IsHabit;
                 category.MonthlyLimit = form.IsHabit && form.MonthlyLimit != null ? Money.Round(form.MonthlyLimit.Value) : null;
             }
+
+            // "Set on …" in the shared household view.
+            if (category.MonthlyLimit != limitBefore)
+                category.LimitSetAt = category.MonthlyLimit == null ? null : DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
 

@@ -12,10 +12,12 @@ namespace MyFinances.Controllers.Api
     public class PlansApiController : ApiControllerBase
     {
         private readonly PlanService _plans;
+        private readonly DrawdownService _drawdowns;
 
-        public PlansApiController(PlanService plans)
+        public PlansApiController(PlanService plans, DrawdownService drawdowns)
         {
             _plans = plans;
+            _drawdowns = drawdowns;
         }
 
         /// <summary>The version running this cycle (or the next one, if only that exists), every version and the cycle dates.</summary>
@@ -33,6 +35,64 @@ namespace MyFinances.Controllers.Api
         [HttpGet("month")]
         public Task<PlanMonthResponse> Month([FromQuery] DateOnly? date = null) =>
             _plans.MonthAsync(date ?? UserPreferences.Today, UserPreferences.Today);
+
+        /// <summary>
+        /// What a saved expense did to its line, for the note after saving
+        /// ("Groceries is $20.00 above plan. This delays Holiday by about 3
+        /// days."). Name the entry by its id or by the id the phone gave it.
+        /// When the entry took its line past its ceiling (or its plan),
+        /// Cover offers what can pay for the extra.
+        /// </summary>
+        [HttpGet("effect")]
+        public async Task<ActionResult<PlanEntryEffect>> Effect([FromQuery] int? transactionId = null, [FromQuery] Guid? clientId = null) =>
+            await _drawdowns.EffectAsync(transactionId, clientId, UserPreferences.Today) is { } effect ? effect : NotFound();
+
+        /// <summary>"Cover the extra from:" for an entry, with the covers it already has.</summary>
+        [HttpGet("cover")]
+        public async Task<ActionResult<CoverOffer>> Cover([FromQuery] int? transactionId = null, [FromQuery] Guid? clientId = null) =>
+            await _drawdowns.OfferAsync(transactionId, clientId, UserPreferences.Today) is { } offer ? offer : NotFound();
+
+        /// <summary>
+        /// Covers an entry's extra from another line (a move), the emergency
+        /// fund or a goal (a withdrawal), or the next cycle's plan; or leaves
+        /// it over, which records nothing. Never blocks the entry.
+        /// </summary>
+        [HttpPost("cover")]
+        public async Task<IActionResult> Cover(CoverRequest request)
+        {
+            var (result, id) = await _drawdowns.CoverAsync(request, UserPreferences.Today);
+
+            return await FromAsync(result, async () =>
+            {
+                var offer = await _drawdowns.OfferAsync(request.TransactionId, request.ClientId, UserPreferences.Today);
+                return Ok(new CoverDone(result.Message ?? "", offer?.Existing.FirstOrDefault(d => d.Id == id), offer));
+            });
+        }
+
+        /// <summary>Puts money drawn from a goal back ("Put 50 back"), which restores the goal.</summary>
+        [HttpPost("cover/{id:int}/repay")]
+        public async Task<IActionResult> Repay(int id)
+        {
+            var result = await _drawdowns.RepayAsync(id, UserPreferences.Today);
+            return From(result, () => Ok(new CoverDone(result.Message ?? "", null, null)));
+        }
+
+        /// <summary>Takes a cover back: the goal gets its money back, or the move or borrow is undone while the cycle runs.</summary>
+        [HttpDelete("cover/{id:int}")]
+        public async Task<IActionResult> Uncover(int id) =>
+            From(await _drawdowns.UndoAsync(id, UserPreferences.Today), NoContent);
+
+        /// <summary>Kinds of money coming in, with their plain words and how sure each is by default.</summary>
+        [HttpGet("income-kinds")]
+        public IReadOnlyList<IncomeKindInfo> IncomeKinds() => Contracts.IncomeKinds.All;
+
+        /// <summary>
+        /// Lines for a learner on an allowance (data and airtime, transport,
+        /// lunch and snacks, supplies, fun), each on a category found or
+        /// added. Only offered: the plan changes when it is saved.
+        /// </summary>
+        [HttpPost("templates/learner")]
+        public Task<PlanTemplateResponse> Learner() => _plans.LearnerTemplateAsync();
 
         /// <summary>
         /// Saves the plan from this cycle or the next (From). A version

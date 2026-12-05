@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The plan widget (PlanWidget.cs): 2 by 2 cells, resizable. It fetches
+  nothing: the app keeps the running cycle after each load and redraws it.
+  Android wakes it every 30 minutes (its shortest period) so the days
+  left stay right with the app closed.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/plan_widget_description"
+    android:initialLayout="@layout/plan_widget"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="90dp"
+    android:previewLayout="@layout/plan_widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

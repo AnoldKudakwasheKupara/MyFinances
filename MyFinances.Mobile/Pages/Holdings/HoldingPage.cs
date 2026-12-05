@@ -43,6 +43,7 @@ public sealed class HoldingPage : ContentPage, IQueryAttributable
 		_session = session;
 
 		Title = "Asset or liability";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 		Kit.AddInfo(this, "What this is worth now, how that has moved since it was first valued, and every value recorded. " +
 			"Record a new value whenever it changes; once sold or settled it is kept for history but left out of your net worth.");
 
@@ -180,6 +181,34 @@ public sealed class HoldingPage : ContentPage, IQueryAttributable
 				Amounts.Signed(change, h.Currency),
 				detail.ChangePercent is { } percent ? percent.ToString("+0.0;-0.0", System.Globalization.CultureInfo.InvariantCulture) + "%" : null,
 				change < 0 ? Palette.Expense : null));
+		}
+
+		// What it cost, and what it has gained or lost.
+		if (h.Cost is { Cost: { } cost } c)
+		{
+			var note = c.AmountPutIn is { } putIn && c.FromProjects != 0
+				? $"{Amounts.Format(putIn, h.Currency)} put in, plus {Amounts.Format(c.FromProjects, h.Currency)} spent on projects"
+				: c.FromProjects != 0 ? "Spent on the projects that build it" : "The amount you put in";
+
+			_body.Children.Add(HoldingsParts.Pair(
+				HoldingsParts.Stat("Cost put in", Amounts.Format(cost, h.Currency), note),
+				c.Gain is { } gain
+					? HoldingsParts.Stat("Gain or loss", HoldingsParts.Gain(gain, c.GainPercent, h.Currency), $"At the latest value, in {h.Currency}", gain < 0 ? Palette.Expense : Palette.Income)
+					: HoldingsParts.Stat("Gain or loss", "—", "Record a value to see it")));
+
+			if (c.Unconverted > 0)
+			{
+				_body.Children.Add(HoldingsParts.Alert(
+					$"{c.Unconverted} project {(c.Unconverted == 1 ? "entry has" : "entries have")} no exchange rate to {h.Currency} and {(c.Unconverted == 1 ? "is" : "are")} left out of the cost.",
+					action: () => Shell.Current.GoToAsync(HoldingsRoutes.ExchangeRates), actionText: "Record a rate"));
+			}
+		}
+
+		if (detail.Projects is { Count: > 0 } projects)
+		{
+			var rows = new VerticalStackLayout();
+			HoldingsParts.AddRows(rows, projects.Select(p => ProjectsRoutes.Row(p, () => Shell.Current.GoToAsync($"{ProjectsRoutes.Project}?id={p.Id}"))));
+			_body.Children.Add(HoldingsParts.Panel(ProjectsRoutes.Hammer, "Projects that build it", "Part of the cost", rows));
 		}
 
 		// What can be done with it.

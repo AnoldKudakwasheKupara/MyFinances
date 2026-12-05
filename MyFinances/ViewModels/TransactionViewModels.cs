@@ -49,6 +49,14 @@ namespace MyFinances.ViewModels
         [StringLength(100)]
         public string? SpenderName { get; set; }
 
+        /// <summary>The project it belongs to: spending, or a business project's sales. Empty: none.</summary>
+        [Display(Name = "Project")]
+        public int? ProjectId { get; set; }
+
+        /// <summary>Planned, unplanned or impulse; expenses only, optional. Empty: not tagged.</summary>
+        [Display(Name = "Was it planned?")]
+        public TransactionIntent? Intent { get; set; }
+
         /// <summary>For an expense to someone with a standing arrangement: a request outside it.</summary>
         [Display(Name = "Outside the usual arrangement")]
         public bool OutsideArrangement { get; set; }
@@ -58,6 +66,36 @@ namespace MyFinances.ViewModels
 
         [Display(Name = "Receipt")]
         public IFormFile? Receipt { get; set; }
+
+        /// <summary>Lend or Borrow (type DebtOut or DebtIn): when it should be paid back. Optional.</summary>
+        [Display(Name = "Due date")]
+        public DateOnly? DueDate { get; set; }
+
+        /// <summary>Lend or Borrow: the account the money moved through; empty when the ledger already has it.</summary>
+        [Display(Name = "Account")]
+        public int? LendAccountId { get; set; }
+
+        /// <summary>Lend or Borrow without an account: the currency.</summary>
+        [Display(Name = "Currency")]
+        public Currency? LendCurrency { get; set; }
+
+        /// <summary>People who still owe you, by name in capitals, for the gentle note before lending again.</summary>
+        public Dictionary<string, List<string>> StillOwes { get; set; } = new();
+
+        /// <summary>Lend (DebtOut) or Borrow (DebtIn): these become a debt, not a ledger entry of their own.</summary>
+        public bool IsLendOrBorrow => Type is TransactionType.DebtOut or TransactionType.DebtIn;
+
+        public MyFinances.Contracts.LendRequest ToLendRequest() => new()
+        {
+            Direction = Type == TransactionType.DebtOut ? DebtDirection.OwedToMe : DebtDirection.IOwe,
+            Name = Counterparty,
+            Amount = Amount,
+            AccountId = LendAccountId,
+            Currency = LendCurrency,
+            Date = Date,
+            DueDate = DueDate,
+            Notes = Notes
+        };
 
         public bool RemoveReceipt { get; set; }
 
@@ -74,6 +112,15 @@ namespace MyFinances.ViewModels
 
         /// <summary>The household, account holder first, for "Spent by".</summary>
         public List<MyFinances.Contracts.MemberResponse> Members { get; set; } = new();
+
+        /// <summary>Projects not done yet, and the entry's own, for the project picker.</summary>
+        public List<Project> Projects { get; set; } = new();
+
+        /// <summary>
+        /// The intent last chosen for each expense category, so a new entry
+        /// suggests it; a category never tagged has none.
+        /// </summary>
+        public Dictionary<int, TransactionIntent> IntentByCategory { get; set; } = new();
 
         /// <summary>Payees with a standing arrangement, by name in capitals: what is left inside it this period, for the "outside" tap.</summary>
         public Dictionary<string, ArrangementHint> Arrangements { get; set; } = new();
@@ -98,6 +145,10 @@ namespace MyFinances.ViewModels
             SpenderId = Type == TransactionType.Expense && string.IsNullOrWhiteSpace(SpenderName) ? SpenderId : null,
             Spender = Type == TransactionType.Expense ? SpenderName : null,
             OutsideArrangement = Type == TransactionType.Expense ? OutsideArrangement : null,
+            // The form always says: none picked takes it off its project.
+            ProjectId = Type is TransactionType.Income or TransactionType.Expense ? ProjectId ?? 0 : null,
+            // The form always shows the tag, so none picked takes it off.
+            Intent = Type == TransactionType.Expense ? Intent ?? TransactionIntent.None : null,
             Notes = Notes
         };
     }
@@ -124,6 +175,9 @@ namespace MyFinances.ViewModels
         public int Unconverted { get; init; }
 
         public bool HasAccounts { get; init; }
+
+        /// <summary>For the project filter.</summary>
+        public List<Project> Projects { get; init; } = new();
 
         /// <summary>Set when the list shows one payer or payee's entries only.</summary>
         public string? CounterpartyName { get; init; }

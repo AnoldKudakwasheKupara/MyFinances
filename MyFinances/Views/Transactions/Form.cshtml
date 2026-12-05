@@ -11,12 +11,19 @@
         (TransactionType.Income, "is-income", "arrow-down-left", "Income"),
         (TransactionType.Transfer, "is-transfer", "arrow-left-right", "Transfer")
     };
+
+    // Lend and Borrow make a debt to or from a person; they are offered for new entries only.
+    if (!editing)
+    {
+        types = types.Append((TransactionType.DebtOut, "is-expense", "person-down", "Lend"))
+                     .Append((TransactionType.DebtIn, "is-income", "people", "Borrow")).ToArray();
+    }
 }
 
 <div class="page-head">
     <div>
         <h1 class="page-heading">@ViewData["Title"]</h1>
-        <p class="page-lede">Money in, money out, or a move between your own accounts. Transfers are never counted as income or spending.</p>
+        <p class="page-lede">Money in, money out, a move between your own accounts, or money lent or borrowed. Transfers and loans are never counted as income or spending.</p>
     </div>
 </div>
 
@@ -60,13 +67,13 @@
                     <span asp-validation-for="Date" class="text-danger"></span>
                 </div>
 
-                <div class="col-12">
+                <div class="col-12" data-show-for="Expense,Income,Transfer">
                     <label asp-for="Description" class="form-label"></label>
                     <input asp-for="Description" class="form-control" placeholder="e.g. Groceries at OK Mart" autocomplete="off" />
                     <span asp-validation-for="Description" class="text-danger"></span>
                 </div>
 
-                <div class="col-md-6">
+                <div class="col-md-6" data-show-for="Expense,Income,Transfer">
                     <label asp-for="AccountId" class="form-label">
                         <span data-show-for="Expense">Paid from</span>
                         <span data-show-for="Income">Paid into</span>
@@ -91,6 +98,7 @@
                             <option value="@c.Id" selected="@(c.Id == Model.ExpenseCategoryId)">@c.Name</option>
                         }
                     </select>
+                    <div class="form-text">Add, rename or delete categories in <a asp-controller="Categories" asp-action="Index">Categories</a>. Only you see them.</div>
                 </div>
 
                 <div class="col-md-6" data-show-for="Income">
@@ -102,13 +110,16 @@
                             <option value="@c.Id" selected="@(c.Id == Model.IncomeCategoryId)">@c.Name</option>
                         }
                     </select>
+                    <div class="form-text">Add, rename or delete categories in <a asp-controller="Categories" asp-action="Index">Categories</a>. Only you see them.</div>
                 </div>
 
-                <div class="col-md-6" data-show-for="Expense,Income">
+                <div class="col-md-6" data-show-for="Expense,Income,DebtOut,DebtIn">
                     <label asp-for="Counterparty" class="form-label">
                         <span data-show-for="Expense">Paid to</span>
                         <span data-show-for="Income">Received from</span>
-                        <span class="text-muted fw-normal">(optional)</span>
+                        <span data-show-for="DebtOut">Lent to</span>
+                        <span data-show-for="DebtIn">Borrowed from</span>
+                        <span class="text-muted fw-normal" data-show-for="Expense,Income">(optional)</span>
                     </label>
                     <input asp-for="Counterparty" class="form-control" list="counterparty-names" autocomplete="off"
                            placeholder="e.g. a shop, your employer or a relative" />
@@ -120,6 +131,33 @@
                     </datalist>
                     <div class="form-text">Pick a name or type a new one; it is added to <a asp-controller="Counterparties" asp-action="Index">Payers &amp; payees</a>.</div>
                     <span asp-validation-for="Counterparty" class="text-danger"></span>
+                    <div class="form-text" data-show-for="DebtOut" data-still-owes="@System.Text.Json.JsonSerializer.Serialize(Model.StillOwes)" role="status"></div>
+                </div>
+
+                <div class="col-md-6" data-show-for="DebtOut,DebtIn">
+                    <label asp-for="LendAccountId" class="form-label">
+                        <span data-show-for="DebtOut">Lent from</span>
+                        <span data-show-for="DebtIn">Paid into</span>
+                    </label>
+                    <select asp-for="LendAccountId" class="form-select" data-lend-account>
+                        <option value="">None: it's already in my records</option>
+                        @foreach (var a in Model.Accounts.Where(a => !a.IsArchived))
+                        {
+                            <option value="@a.Id" data-currency="@a.Currency" selected="@(a.Id == Model.LendAccountId)">@a.Name (@a.Currency)</option>
+                        }
+                    </select>
+                    <div class="form-text">Pick the account only if this money is not recorded yet.</div>
+                </div>
+
+                <div class="col-md-6" data-show-for="DebtOut,DebtIn" data-lend-currency>
+                    <label asp-for="LendCurrency" class="form-label"></label>
+                    <select asp-for="LendCurrency" class="form-select" asp-items="Html.GetEnumSelectList<Currency>()"></select>
+                </div>
+
+                <div class="col-md-6" data-show-for="DebtOut,DebtIn">
+                    <label asp-for="DueDate" class="form-label">Due date <span class="text-muted fw-normal">(optional)</span></label>
+                    <input asp-for="DueDate" class="form-control" type="date" />
+                    <span asp-validation-for="DueDate" class="text-danger"></span>
                 </div>
 
                 @if (Model.Arrangements.Any())
@@ -160,6 +198,41 @@
                     <span asp-validation-for="SpenderName" class="text-danger"></span>
                 </div>
 
+                <div class="col-md-6" data-show-for="Expense">
+                    <span class="form-label d-block" id="intent-label">Was it planned? <span class="text-muted fw-normal">(optional)</span></span>
+                    <div class="mf-chips" role="radiogroup" aria-labelledby="intent-label" aria-describedby="intent-help"
+                         data-intent-chips data-intents="@System.Text.Json.JsonSerializer.Serialize(Model.IntentByCategory.ToDictionary(p => p.Key.ToString(), p => p.Value.ToString()))" data-editing="@(editing ? "true" : "false")">
+                        @foreach (var intent in new[] { TransactionIntent.Planned, TransactionIntent.Unplanned, TransactionIntent.Impulse })
+                        {
+                            <label class="mf-chip">
+                                <input type="radio" class="mf-sr-only" name="Intent" value="@intent" checked="@(Model.Intent == intent)" />
+                                @intent
+                            </label>
+                        }
+                        <label class="mf-chip">
+                            <input type="radio" class="mf-sr-only" name="Intent" value="" checked="@(Model.Intent == null)" />
+                            Skip
+                        </label>
+                    </div>
+                    <div id="intent-help" class="form-text">Used only in your reviews. The last choice for a category is suggested next time.</div>
+                </div>
+
+                @if (Model.Projects.Any())
+                {
+                    <div class="col-md-6" data-show-for="Expense,Income">
+                        <label asp-for="ProjectId" class="form-label">Project <span class="text-muted fw-normal">(optional)</span></label>
+                        <select asp-for="ProjectId" class="form-select" aria-describedby="project-help">
+                            <option value="">None</option>
+                            @foreach (var p in Model.Projects)
+                            {
+                                <option value="@p.Id" selected="@(p.Id == Model.ProjectId)">@p.Name@(p.Kind == ProjectKind.Business ? " (business)" : "")@(p.Status == ProjectStatus.Done ? " — done" : "")</option>
+                            }
+                        </select>
+                        <div id="project-help" class="form-text">Spending can go to any project; money coming in only to a business one, as its sales.</div>
+                        <span asp-validation-for="ProjectId" class="text-danger"></span>
+                    </div>
+                }
+
                 <div class="col-md-6" data-show-for="Transfer">
                     <label asp-for="ToAccountId" class="form-label"></label>
                     <select asp-for="ToAccountId" class="form-select" data-account-select>
@@ -188,7 +261,7 @@
                     <span asp-validation-for="Notes" class="text-danger"></span>
                 </div>
 
-                <div class="col-12">
+                <div class="col-12" data-show-for="Expense,Income,Transfer">
                     <label asp-for="Receipt" class="form-label"></label>
                     @if (Model.ExistingReceiptName != null)
                     {

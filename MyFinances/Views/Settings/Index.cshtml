@@ -8,6 +8,8 @@
     {
         (Url.Action("Index", "Categories")!, "tags", "Categories", "Income and expense categories"),
         (Url.Action("Index", "ExchangeRates")!, "currency-exchange", "Exchange rates", "The rates your totals convert with"),
+        (Url.Action("Index", "Start")!, "flag", "Starting position", "Balances, goals and debts from before your records"),
+        (Url.Action("Index", "Sharing")!, "house-heart", "Sharing", "Let a partner see the lines and goals you choose"),
         (Url.Page("/Account/Manage/Index", new { area = "Identity" })!, "person-circle", "Profile and security", "Email, password and two-factor sign-in"),
         (Url.Action("Export", "Settings")!, "download", "Download all my data", "Every record and receipt in one zip, as a backup")
     };
@@ -169,6 +171,25 @@
                     {
                         <div class="form-text">Email is not set up on this server yet, so reminders show in the app only.</div>
                     }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header"><span class="panel-title">Watch list and tips</span></div>
+                <div class="card-body">
+                    <p class="small mb-3">Home lists what needs attention, at most five items. <a asp-controller="Watch" asp-action="Index">Choose what it watches</a>: mute a rule or change when it speaks up.</p>
+                    <div class="form-check form-switch">
+                        <input asp-for="TipsEnabled" class="form-check-input" role="switch" />
+                        <label asp-for="TipsEnabled" class="form-check-label"></label>
+                    </div>
+                    <div class="form-text">@MyFinances.Contracts.Tips.Guidance Tips use your own numbers and never recommend a financial product.</div>
+                    <div class="form-check form-switch mt-3">
+                        <input asp-for="HideAmounts" class="form-check-input" role="switch" aria-describedby="hide-amounts-help" />
+                        <label asp-for="HideAmounts" class="form-check-label"></label>
+                    </div>
+                    <div class="form-text" id="hide-amounts-help">Amounts show as dots on every page, for when someone can see your screen. The eye in the top line does the same. Downloads and exports always carry the real figures. The phone has its own eye.</div>
                 </div>
             </div>
         </div>

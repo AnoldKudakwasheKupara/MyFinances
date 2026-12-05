@@ -37,6 +37,9 @@ public sealed class TransactionsPage : ContentPage, IQueryAttributable
 	private readonly Picker _category = new() { Title = "Category" };
 	private readonly Picker _member = new() { Title = "Spent by" };
 	private readonly VerticalStackLayout _memberField;
+	private readonly Picker _projectFilter = new() { Title = "Project" };
+	private readonly VerticalStackLayout _projectFilterField;
+	private List<ProjectResponse> _projects = [];
 	private readonly Picker _period = new() { Title = "Period" };
 	private readonly VerticalStackLayout _filters = new() { IsVisible = false };
 	private readonly Button _filterButton = new() { FontFamily = "FA", Text = Icons.Filter, WidthRequest = 52 };
@@ -80,14 +83,14 @@ public sealed class TransactionsPage : ContentPage, IQueryAttributable
 		_more.Style = Parts.Style("LightButton");
 		_more.Clicked += async (_, _) => await LoadPageAsync(_query.Page + 1);
 
-		foreach (var picker in new[] { _type, _account, _category, _member, _period })
+		foreach (var picker in new[] { _type, _account, _category, _member, _projectFilter, _period })
 			picker.SelectedIndexChanged += async (_, _) => { if (_ready) await ReloadAsync(); };
 
 		var clear = Parts.SmallButton("Clear filters", async () =>
 		{
 			_ready = false;
 			_search.Text = string.Empty;
-			_type.SelectedIndex = _account.SelectedIndex = _category.SelectedIndex = _member.SelectedIndex = _period.SelectedIndex = 0;
+			_type.SelectedIndex = _account.SelectedIndex = _category.SelectedIndex = _member.SelectedIndex = _projectFilter.SelectedIndex = _period.SelectedIndex = 0;
 			_ready = true;
 			await ReloadAsync();
 		});
@@ -97,6 +100,8 @@ public sealed class TransactionsPage : ContentPage, IQueryAttributable
 		_filters.Children.Add(Parts.Field("Category", _category));
 		_memberField = Parts.Field("Spent by", _member);
 		_filters.Children.Add(_memberField);
+		_projectFilterField = Parts.Field("Project", _projectFilter);
+		_filters.Children.Add(_projectFilterField);
 		_filters.Children.Add(Parts.Field("Period", _period));
 		_filters.Children.Add(clear);
 
@@ -200,6 +205,9 @@ public sealed class TransactionsPage : ContentPage, IQueryAttributable
 		if (query.TryGetValue("spenderId", out var spender) && int.TryParse(spender.ToString(), out var s))
 			_query.SpenderId = s;
 
+		if (query.TryGetValue("projectId", out var project) && int.TryParse(project.ToString(), out var pr))
+			_query.ProjectId = pr;
+
 		if (query.TryGetValue("type", out var type) && Enum.TryParse<TransactionType>(type.ToString(), out var t))
 			_query.Type = t;
 
@@ -230,6 +238,15 @@ public sealed class TransactionsPage : ContentPage, IQueryAttributable
 		_accounts = (await _data.LoadAsync("accounts", _api.AccountsAsync)).Value ?? _accounts;
 		_categories = (await _data.LoadAsync("categories", _api.CategoriesAsync)).Value ?? _categories;
 		_members = (await _data.LoadAsync(HouseholdParts.CacheKey, () => _api.GetAsync<List<MemberResponse>>("members"))).Value ?? _members;
+		_projects = (await _data.LoadAsync(ProjectsRoutes.ListKey, () => _api.GetAsync<List<ProjectResponse>>("projects"))).Value ?? _projects;
+
+		_projectFilter.Items.Clear();
+		_projectFilter.Items.Add("Any project");
+		foreach (var p in _projects)
+			_projectFilter.Items.Add(p.Name);
+
+		_projectFilterField.IsVisible = _projects.Count > 0 || _query.ProjectId != null;
+		_projectFilter.SelectedIndex = _query.ProjectId is { } pid ? _projects.FindIndex(p => p.Id == pid) + 1 : 0;
 
 		_account.Items.Clear();
 		_account.Items.Add("All accounts");
@@ -294,6 +311,7 @@ public sealed class TransactionsPage : ContentPage, IQueryAttributable
 			AccountId = _account.SelectedIndex > 0 ? _accounts[_account.SelectedIndex - 1].Id : null,
 			CategoryId = _category.SelectedIndex > 0 ? _categories[_category.SelectedIndex - 1].Id : null,
 			SpenderId = _member.SelectedIndex > 0 ? _members[_member.SelectedIndex - 1].Id : null,
+			ProjectId = _projectFilter.SelectedIndex > 0 ? _projects[_projectFilter.SelectedIndex - 1].Id : null,
 			From = from,
 			To = to
 		};
@@ -303,7 +321,7 @@ public sealed class TransactionsPage : ContentPage, IQueryAttributable
 
 	private bool Filtered =>
 		_query.Q != null || _query.Type != null || _query.AccountId != null ||
-		_query.CategoryId != null || _query.SpenderId != null || _query.From != null || _query.To != null;
+		_query.CategoryId != null || _query.SpenderId != null || _query.ProjectId != null || _query.From != null || _query.To != null;
 
 	/// <summary>"Expense · 01 Dec 2026 – 31 Dec 2026 · CABS current".</summary>
 	private void ShowSummary()
@@ -328,6 +346,9 @@ public sealed class TransactionsPage : ContentPage, IQueryAttributable
 
 		if (_query.SpenderId is { } m)
 			parts.Add("spent by " + (_members.FirstOrDefault(x => x.Id == m)?.Name ?? "one person"));
+
+		if (_query.ProjectId is { } pj)
+			parts.Add(_projects.FirstOrDefault(x => x.Id == pj)?.Name ?? "one project");
 
 		_summary.Text = string.Join(" · ", parts);
 		_summaryRow.IsVisible = parts.Count > 0;

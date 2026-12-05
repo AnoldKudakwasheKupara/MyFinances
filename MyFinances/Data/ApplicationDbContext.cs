@@ -41,13 +41,27 @@ namespace MyFinances.Data
         public DbSet<Arrangement> Arrangements => Set<Arrangement>();
         public DbSet<SavingsGoal> SavingsGoals => Set<SavingsGoal>();
         public DbSet<GoalContribution> GoalContributions => Set<GoalContribution>();
+        public DbSet<GoalTargetChange> GoalTargetChanges => Set<GoalTargetChange>();
+        public DbSet<IncomeAllocation> IncomeAllocations => Set<IncomeAllocation>();
+        public DbSet<Drawdown> Drawdowns => Set<Drawdown>();
         public DbSet<Debt> Debts => Set<Debt>();
         public DbSet<DebtPayment> DebtPayments => Set<DebtPayment>();
         public DbSet<Bill> Bills => Set<Bill>();
         public DbSet<BillPayment> BillPayments => Set<BillPayment>();
         public DbSet<Holding> Holdings => Set<Holding>();
         public DbSet<HoldingValuation> HoldingValuations => Set<HoldingValuation>();
+        public DbSet<Project> Projects => Set<Project>();
+        public DbSet<ProjectItem> ProjectItems => Set<ProjectItem>();
+        public DbSet<WatchSetting> WatchSettings => Set<WatchSetting>();
+        public DbSet<Review> Reviews => Set<Review>();
+        public DbSet<Tip> Tips => Set<Tip>();
+        public DbSet<RecurringEntry> RecurringEntries => Set<RecurringEntry>();
+        public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+        public DbSet<ImportRow> ImportRows => Set<ImportRow>();
+        public DbSet<MatchRule> MatchRules => Set<MatchRule>();
+        public DbSet<TransactionChange> TransactionChanges => Set<TransactionChange>();
         public DbSet<ApiRequest> ApiRequests => Set<ApiRequest>();
+        public DbSet<HouseholdShare> HouseholdShares => Set<HouseholdShare>();
 
         /// <summary>
         /// The keys that sign cookies and antiforgery tokens. Kept in the
@@ -140,6 +154,7 @@ namespace MyFinances.Data
                 e.Property(t => t.Description).HasMaxLength(200);
                 e.Property(t => t.Notes).HasMaxLength(1000);
                 e.Property(t => t.Type).HasConversion<string>().HasMaxLength(10);
+                e.Property(t => t.Intent).HasConversion<string>().HasMaxLength(10);
                 e.Property(t => t.TransferRate).HasPrecision(18, 8);
                 e.Property(t => t.ReportingRate).HasPrecision(18, 8);
                 e.Property(t => t.ReceiptPath).HasMaxLength(100);
@@ -176,6 +191,12 @@ namespace MyFinances.Data
                     .HasForeignKey(t => t.SpenderId)
                     .OnDelete(DeleteBehavior.SetNull);
 
+                // Deleting a project keeps its entries and their money; they lose only the tag.
+                e.HasOne(t => t.Project)
+                    .WithMany()
+                    .HasForeignKey(t => t.ProjectId)
+                    .OnDelete(DeleteBehavior.SetNull);
+
                 // Rows another module wrote go when that record goes. The
                 // owning service removes them itself; SQL Server allows
                 // only one cascade path to a table, so the database does
@@ -197,11 +218,20 @@ namespace MyFinances.Data
                     .HasForeignKey(t => t.GoalContributionId)
                     .OnDelete(DeleteBehavior.ClientCascade);
 
+                // A confirmed regular entry: deleting the template keeps the entries.
+                e.HasOne(t => t.RecurringEntry)
+                    .WithMany()
+                    .HasForeignKey(t => t.RecurringEntryId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                // One ledger row per occurrence, however many taps arrive.
+                e.HasIndex(t => new { t.RecurringEntryId, t.RecurringDate }).IsUnique();
+
                 e.HasIndex(t => new { t.UserId, t.Date });
                 e.HasIndex(t => new { t.UserId, t.AccountId });
                 e.HasIndex(t => new { t.UserId, t.CategoryId });
                 e.HasIndex(t => new { t.UserId, t.CounterpartyId });
                 e.HasIndex(t => new { t.UserId, t.SpenderId });
+                e.HasIndex(t => new { t.UserId, t.ProjectId });
                 e.HasIndex(t => new { t.UserId, t.ClientId }).IsUnique();
                 Owned(e, cascade: false);
             });
@@ -230,7 +260,8 @@ namespace MyFinances.Data
 
             builder.Entity<PlanIncome>(e =>
             {
-                e.Property(i => i.Frequency).HasConversion<string>().HasMaxLength(10);
+                e.Property(i => i.Frequency).HasConversion<string>().HasMaxLength(12);
+                e.Property(i => i.Kind).HasConversion<string>().HasMaxLength(12);
                 e.HasOne(i => i.Plan)
                     .WithMany(p => p.Incomes)
                     .HasForeignKey(i => i.PlanId)
@@ -250,6 +281,7 @@ namespace MyFinances.Data
                 e.Property(l => l.Group).HasConversion<string>().HasMaxLength(20);
                 e.Property(l => l.Mode).HasConversion<string>().HasMaxLength(20);
                 e.Property(l => l.Behaviour).HasConversion<string>().HasMaxLength(10);
+                e.Property(l => l.Visibility).HasConversion<string>().HasMaxLength(10);
                 e.HasOne(l => l.Plan)
                     .WithMany(p => p.Lines)
                     .HasForeignKey(l => l.PlanId)
@@ -317,6 +349,8 @@ namespace MyFinances.Data
                 e.Property(g => g.Description).HasMaxLength(500);
                 e.Property(g => g.Icon).HasMaxLength(40);
                 e.Property(g => g.Status).HasConversion<string>().HasMaxLength(10);
+                e.Property(g => g.Kind).HasConversion<string>().HasMaxLength(12);
+                e.Property(g => g.Visibility).HasConversion<string>().HasMaxLength(10);
                 e.HasOne(g => g.Account)
                     .WithMany()
                     .HasForeignKey(g => g.AccountId)
@@ -331,6 +365,66 @@ namespace MyFinances.Data
                     .WithMany(g => g.Contributions)
                     .HasForeignKey(c => c.GoalId)
                     .OnDelete(DeleteBehavior.Cascade);
+                // A confirmed payday transfer: undoing the payment takes the contribution with it.
+                e.HasOne(c => c.BillPayment)
+                    .WithMany()
+                    .HasForeignKey(c => c.BillPaymentId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                Owned(e);
+            });
+
+            builder.Entity<GoalTargetChange>(e =>
+            {
+                e.HasOne(c => c.Goal)
+                    .WithMany(g => g.TargetChanges)
+                    .HasForeignKey(c => c.GoalId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                Owned(e);
+            });
+
+            builder.Entity<IncomeAllocation>(e =>
+            {
+                // Removing the contribution (from the goal page) removes the allocation too.
+                e.HasOne(a => a.GoalContribution)
+                    .WithMany()
+                    .HasForeignKey(a => a.GoalContributionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasIndex(a => new { a.UserId, a.CycleStart });
+                Owned(e);
+            });
+
+            builder.Entity<Drawdown>(e =>
+            {
+                e.Property(d => d.Source).HasConversion<string>().HasMaxLength(10);
+                e.Property(d => d.LineKey).HasMaxLength(120);
+                e.Property(d => d.LineName).HasMaxLength(120);
+                e.Property(d => d.FromLine).HasMaxLength(120);
+                e.Property(d => d.Reason).HasMaxLength(200);
+                // Deleting the entry takes its covers with it (the ledger clears the goal withdrawal first).
+                e.HasOne(d => d.Transaction)
+                    .WithMany()
+                    .HasForeignKey(d => d.TransactionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(d => d.Goal)
+                    .WithMany()
+                    .HasForeignKey(d => d.GoalId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                // Removing the withdrawal from the goal's page removes the drawdown with it.
+                e.HasOne(d => d.GoalContribution)
+                    .WithMany()
+                    .HasForeignKey(d => d.GoalContributionId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                // Removing the put-back makes it a drawdown to repay again.
+                e.HasOne(d => d.RepaidContribution)
+                    .WithMany()
+                    .HasForeignKey(d => d.RepaidContributionId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                // Saving the plan again remakes its moves; the drawdown keeps the line's name.
+                e.HasOne(d => d.Adjustment)
+                    .WithMany()
+                    .HasForeignKey(d => d.AdjustmentId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(d => new { d.UserId, d.CycleStart });
                 Owned(e);
             });
 
@@ -379,6 +473,11 @@ namespace MyFinances.Data
                     .WithMany()
                     .HasForeignKey(b => b.AccountId)
                     .OnDelete(DeleteBehavior.NoAction);
+                // A payday saving transfer goes with its goal.
+                e.HasOne(b => b.Goal)
+                    .WithMany()
+                    .HasForeignKey(b => b.GoalId)
+                    .OnDelete(DeleteBehavior.Cascade);
                 e.HasIndex(b => new { b.UserId, b.NextDueDate });
                 Owned(e);
             });
@@ -413,12 +512,140 @@ namespace MyFinances.Data
                 Owned(e);
             });
 
+            builder.Entity<Project>(e =>
+            {
+                e.Property(p => p.Name).HasMaxLength(100);
+                e.Property(p => p.Notes).HasMaxLength(1000);
+                e.Property(p => p.Status).HasConversion<string>().HasMaxLength(10);
+                e.Property(p => p.Kind).HasConversion<string>().HasMaxLength(10);
+
+                // Deleting the asset keeps the project; it no longer adds to a cost.
+                e.HasOne(p => p.Holding)
+                    .WithMany()
+                    .HasForeignKey(p => p.HoldingId)
+                    .OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(p => new { p.UserId, p.Status });
+                Owned(e);
+            });
+
+            builder.Entity<ProjectItem>(e =>
+            {
+                e.Property(i => i.Description).HasMaxLength(200);
+                e.HasOne(i => i.Project)
+                    .WithMany(p => p.Items)
+                    .HasForeignKey(i => i.ProjectId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                Owned(e);
+            });
+
+            builder.Entity<WatchSetting>(e =>
+            {
+                e.Property(w => w.Rule).HasMaxLength(40);
+                e.HasIndex(w => new { w.UserId, w.Rule }).IsUnique();
+                Owned(e);
+            });
+
+            builder.Entity<Review>(e =>
+            {
+                e.Property(r => r.Decisions).HasMaxLength(2000);
+                e.HasIndex(r => new { r.UserId, r.CycleStart }).IsUnique();
+                Owned(e);
+            });
+
+            builder.Entity<Tip>(e =>
+            {
+                e.Property(t => t.Kind).HasMaxLength(40);
+                e.HasIndex(t => new { t.UserId, t.Kind }).IsUnique();
+                Owned(e);
+            });
+
+            builder.Entity<RecurringEntry>(e =>
+            {
+                e.Property(r => r.Name).HasMaxLength(100);
+                e.Property(r => r.Notes).HasMaxLength(500);
+                e.Property(r => r.Type).HasConversion<string>().HasMaxLength(10);
+                e.Property(r => r.Frequency).HasConversion<string>().HasMaxLength(12);
+                e.HasOne(r => r.Account).WithMany().HasForeignKey(r => r.AccountId).OnDelete(DeleteBehavior.NoAction);
+                e.HasOne(r => r.ToAccount).WithMany().HasForeignKey(r => r.ToAccountId).OnDelete(DeleteBehavior.NoAction);
+                e.HasOne(r => r.Category).WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(r => r.Party).WithMany().HasForeignKey(r => r.CounterpartyId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(r => r.Spender).WithMany().HasForeignKey(r => r.SpenderId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(r => r.Project).WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(r => new { r.UserId, r.NextDate });
+                Owned(e);
+            });
+
+            builder.Entity<ImportBatch>(e =>
+            {
+                e.Property(b => b.Source).HasMaxLength(200);
+                e.Property(b => b.Kind).HasConversion<string>().HasMaxLength(12);
+                e.Property(b => b.Mapping).HasMaxLength(1000);
+                e.Property(b => b.Headers).HasMaxLength(4000);
+                e.HasOne(b => b.Account).WithMany().HasForeignKey(b => b.AccountId).OnDelete(DeleteBehavior.SetNull);
+                e.HasMany(b => b.Rows).WithOne(r => r.Batch!).HasForeignKey(r => r.BatchId).OnDelete(DeleteBehavior.Cascade);
+                Owned(e);
+            });
+
+            builder.Entity<ImportRow>(e =>
+            {
+                e.Property(r => r.Raw).HasMaxLength(1000);
+                e.Property(r => r.Description).HasMaxLength(200);
+                e.Property(r => r.Problem).HasMaxLength(300);
+                e.Property(r => r.Payer).HasMaxLength(100);
+                e.Property(r => r.Type).HasConversion<string>().HasMaxLength(10);
+                e.Property(r => r.Status).HasConversion<string>().HasMaxLength(10);
+                e.HasOne(r => r.Account).WithMany().HasForeignKey(r => r.AccountId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(r => r.Category).WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(r => r.Party).WithMany().HasForeignKey(r => r.CounterpartyId).OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(r => new { r.BatchId, r.Line });
+                Owned(e, cascade: false);
+            });
+
+            builder.Entity<MatchRule>(e =>
+            {
+                e.Property(r => r.Contains).HasMaxLength(100);
+                e.HasOne(r => r.Party).WithMany().HasForeignKey(r => r.CounterpartyId).OnDelete(DeleteBehavior.Cascade);
+                e.HasOne(r => r.Category).WithMany().HasForeignKey(r => r.CategoryId).OnDelete(DeleteBehavior.Cascade);
+                e.HasIndex(r => new { r.UserId, r.Contains }).IsUnique();
+                Owned(e);
+            });
+
+            builder.Entity<TransactionChange>(e =>
+            {
+                e.Property(c => c.ChangedBy).HasMaxLength(20);
+                e.Property(c => c.Field).HasMaxLength(40);
+                e.Property(c => c.OldValue).HasMaxLength(1000);
+                e.Property(c => c.NewValue).HasMaxLength(1000);
+                e.Property(c => c.OldRaw).HasMaxLength(1000);
+                // The history goes with its entry.
+                e.HasOne<Transaction>().WithMany().HasForeignKey(c => c.TransactionId).OnDelete(DeleteBehavior.Cascade);
+                e.HasIndex(c => new { c.TransactionId, c.ChangedAt });
+                Owned(e, cascade: false);
+            });
+
             builder.Entity<ApiRequest>(e =>
             {
                 e.Property(r => r.Method).HasMaxLength(10);
                 e.Property(r => r.Path).HasMaxLength(300);
                 e.HasIndex(r => new { r.UserId, r.Key }).IsUnique();
                 e.HasIndex(r => r.CreatedAt);
+                Owned(e);
+            });
+
+            builder.Entity<HouseholdShare>(e =>
+            {
+                e.Property(s => s.InviteEmail).HasMaxLength(256);
+                e.Property(s => s.TokenHash).HasMaxLength(64);
+                e.Property(s => s.Status).HasConversion<string>().HasMaxLength(10);
+                // The partner's account: closing it ends the share (see
+                // UserSetupService.ClearLedgerAsync) and empties this link.
+                e.HasOne<ApplicationUser>().WithMany().HasForeignKey(s => s.PartnerUserId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(s => s.Member).WithMany().HasForeignKey(s => s.MemberId).OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(s => s.TokenHash).IsUnique().HasFilter("\"TokenHash\" IS NOT NULL");
+                e.HasIndex(s => new { s.PartnerUserId, s.Status });
+                e.HasIndex(s => new { s.UserId, s.Status });
+                // The owner's rows only, like every other table. The partner's
+                // side reads it through SharedHouseholdService alone.
                 Owned(e);
             });
 

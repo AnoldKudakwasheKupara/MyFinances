@@ -20,7 +20,10 @@ namespace MyFinances.Contracts
         bool EmailAvailable,
         bool ShowArchivedAccounts,
         int? DefaultAccountId,
-        IReadOnlyList<string> DateFormats);
+        IReadOnlyList<string> DateFormats,
+        DateOnly? LedgerStartDate = null,
+        bool TipsEnabled = true,
+        bool HideAmounts = false);
 
     public class SettingsRequest
     {
@@ -47,6 +50,18 @@ namespace MyFinances.Contracts
         public bool ShowArchivedAccounts { get; set; }
 
         public int? DefaultAccountId { get; set; }
+
+        /// <summary>Tips on Home; empty leaves it as it was (older apps send none).</summary>
+        public bool? TipsEnabled { get; set; }
+
+        /// <summary>Hide amounts on screen; empty leaves it as it was (older apps send none).</summary>
+        public bool? HideAmounts { get; set; }
+    }
+
+    /// <summary>The hide-amounts switch on its own, for the eye.</summary>
+    public class HideAmountsRequest
+    {
+        public bool Hidden { get; set; }
     }
 
     /// <summary>What saving said: on a new reporting currency, every amount is converted again.</summary>

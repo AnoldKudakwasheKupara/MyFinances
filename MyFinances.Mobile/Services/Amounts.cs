@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MyFinances.Entities;
 
 namespace MyFinances.Mobile.Services;
@@ -35,4 +36,19 @@ public static class Amounts
 	/// <summary>"$12.5k" for chart axes, or dots while hidden.</summary>
 	public static string Compact(decimal amount, Currency currency) =>
 		Hidden ? "•••" : MyFinances.Services.Money.Compact(amount, currency);
+
+	// A money figure as the server writes one into a sentence: "$1,250.00", "-R 40.00", "ZWG 300.00", "USD 12".
+	private static readonly Regex Figure = new(
+		@"[-−+]?(?:\$|R|£|€|(?:USD|ZWG|ZAR|GBP|EUR)\s?)\d[\d,]*(?:\.\d+)?k?|\d[\d,]*\.\d{2}\s?(?:USD|ZWG|ZAR|GBP|EUR)",
+		RegexOptions.Compiled);
+
+	/// <summary>
+	/// A sentence written on the server ("Left in groceries: $22.00"), with
+	/// its money figures turned to dots while amounts are hidden.
+	/// </summary>
+	public static string Text(string? text) =>
+		text == null ? string.Empty : Hidden ? Figure.Replace(text, Mask) : text;
+
+	/// <summary>The same, keeping an empty text empty.</summary>
+	public static string? TextOrNull(string? text) => text == null ? null : Text(text);
 }

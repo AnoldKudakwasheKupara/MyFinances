@@ -32,6 +32,9 @@ public sealed class HoldingFormPage : ContentPage, IQueryAttributable
 	private readonly DatePicker _valuedOn = new() { Format = "dd MMM yyyy" };
 	private readonly Switch _closed = new() { VerticalOptions = LayoutOptions.Center };
 	private readonly Editor _notes = new() { AutoSize = EditorAutoSizeOption.TextChanges, MinimumHeightRequest = 70 };
+	private readonly Entry _putIn = new() { Keyboard = Keyboard.Numeric, Placeholder = "Optional" };
+	private readonly Label _putInError = Parts.ErrorLabel();
+	private readonly VerticalStackLayout _putInField;
 	private readonly VerticalStackLayout _createOnly = new();
 	private readonly VerticalStackLayout _editOnly = new() { IsVisible = false };
 
@@ -82,6 +85,8 @@ public sealed class HoldingFormPage : ContentPage, IQueryAttributable
 		_createOnly.Children.Add(Parts.Field("Valued on", _valuedOn));
 
 		_editOnly.Children.Add(SwitchRow("Sold or settled", _closed, "Kept for history but left out of your net worth."));
+		_putInField = Parts.Field("Amount put in", _putIn,
+			"What you paid for it or put in, so it can show what it has gained or lost. Spending on a project that builds it is added on its own.", _putInError);
 
 		ShowKind();
 
@@ -108,6 +113,7 @@ public sealed class HoldingFormPage : ContentPage, IQueryAttributable
 								Parts.Field("Currency", _currency),
 								SwitchRow("Acquired on a known date", _acquiredKnown, null),
 								_acquiredOn,
+								_putInField,
 								_createOnly,
 								_editOnly,
 								Parts.Field("Notes", _notes)
@@ -186,6 +192,7 @@ public sealed class HoldingFormPage : ContentPage, IQueryAttributable
 			Title = asset ? "Add asset" : "Add liability";
 
 		_name.Placeholder = asset ? "e.g. House in Borrowdale" : "e.g. Edgars account";
+		_putInField.IsVisible = asset;
 		_valueLabel.Text = asset ? "What it is worth today" : "What is owed today";
 		_lede.Text = (asset
 			? "Something you own that is not an account: a house, a car, equipment, a share in a business."
@@ -221,6 +228,7 @@ public sealed class HoldingFormPage : ContentPage, IQueryAttributable
 		_acquiredOn.Date = (h.AcquiredOn ?? HoldingsParts.Today).ToDateTime(TimeOnly.MinValue);
 		_closed.IsToggled = h.IsClosed;
 		_notes.Text = h.Notes;
+		_putIn.Text = h.AmountPutIn is { } putIn ? Parts.AmountText(putIn) : null;
 		ShowKind();
 	}
 
@@ -239,7 +247,12 @@ public sealed class HoldingFormPage : ContentPage, IQueryAttributable
 				: null);
 		}
 
-		if (_nameError.IsVisible || _valueError.IsVisible)
+		var putIn = 0m;
+		_putInError.Show(Kind == HoldingKind.Asset && !string.IsNullOrWhiteSpace(_putIn.Text) && (!Parts.TryAmount(_putIn.Text, out putIn) || putIn < 0)
+			? "Enter an amount of zero or more."
+			: null);
+
+		if (_nameError.IsVisible || _valueError.IsVisible || _putInError.IsVisible)
 			return;
 
 		var request = new HoldingRequest
@@ -252,7 +265,9 @@ public sealed class HoldingFormPage : ContentPage, IQueryAttributable
 			Value = _id == null ? value : null,
 			ValuedOn = _id == null ? DateOnly.FromDateTime(_valuedOn.Date ?? DateTime.Today) : null,
 			IsClosed = _id != null && _closed.IsToggled,
-			Notes = string.IsNullOrWhiteSpace(_notes.Text) ? null : _notes.Text.Trim()
+			Notes = string.IsNullOrWhiteSpace(_notes.Text) ? null : _notes.Text.Trim(),
+			// Empty takes it away (0); a liability has none.
+			AmountPutIn = Kind == HoldingKind.Asset && !string.IsNullOrWhiteSpace(_putIn.Text) ? putIn : 0
 		};
 
 		_save.IsEnabled = false;

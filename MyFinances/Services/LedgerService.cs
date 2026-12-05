@@ -43,7 +43,34 @@ namespace MyFinances.Services
         /// </summary>
         public bool? OutsideArrangement { get; set; }
 
+        /// <summary>
+        /// The project it belongs to (expenses, and a business project's
+        /// income). Empty leaves an entry as it was; 0 takes it off.
+        /// </summary>
+        public int? ProjectId { get; set; }
+
+        /// <summary>Or by name, when the id is unknown: a project of that name, else none.</summary>
+        public string? Project { get; set; }
+
+        /// <summary>
+        /// Planned, unplanned or impulse (expenses typed in). Empty leaves
+        /// an entry as it was; None takes the tag off.
+        /// </summary>
+        public TransactionIntent? Intent { get; set; }
+
         public string? Notes { get; set; }
+
+        /// <summary>
+        /// Who is making the change, for the edit history: "import",
+        /// "undo" or "recurring"; empty for the website or the phone,
+        /// worked out from the request.
+        /// </summary>
+        public string? Source { get; set; }
+
+        /// <summary>A regular entry's occurrence this confirms (new entries only).</summary>
+        public int? RecurringEntryId { get; set; }
+
+        public DateOnly? RecurringDate { get; set; }
 
         /// <summary>Made by the Android app; see <see cref="Transaction.ClientId"/>.</summary>
         public Guid? ClientId { get; set; }
@@ -100,7 +127,12 @@ namespace MyFinances.Services
             if (await EarlierAsync(input.ClientId) is { } earlier)
                 return new LedgerResult(true, null, earlier) { Repeated = true };
 
-            var transaction = new Transaction { ClientId = input.ClientId };
+            var transaction = new Transaction
+            {
+                ClientId = input.ClientId,
+                RecurringEntryId = input.RecurringEntryId,
+                RecurringDate = input.RecurringEntryId == null ? null : input.RecurringDate
+            };
 
             var error = await ApplyAsync(transaction, input, allowSystemTypes: false, existing: null);
 
@@ -145,8 +177,15 @@ namespace MyFinances.Services
                 throw;
             }
 
+            _context.TransactionChanges.Add(TransactionHistory.Created(transaction, Source(input)));
+            await _context.SaveChangesAsync();
+
             return new LedgerResult(true, null, transaction);
         }
+
+        /// <summary>"website" or "phone" from the request, unless the input names another source.</summary>
+        private string Source(TransactionInput input) =>
+            input.Source ?? (_currentUser.ViaApi ? "phone" : "website");
 
         private async Task<Transaction?> EarlierAsync(Guid? clientId) =>
             clientId == null
@@ -166,6 +205,8 @@ namespace MyFinances.Services
 
             if (transaction.IsLinked)
                 return ServiceResult.Refused(LinkedMessage(transaction));
+
+            var before = TransactionHistory.Snapshot(transaction);
 
             var snapshot = new Transaction
             {
@@ -219,6 +260,22 @@ namespace MyFinances.Services
             if (oldReceipt != null && oldReceipt != transaction.ReceiptPath)
                 _receipts.Delete(userId, oldReceipt);
 
+            var changes = await TransactionHistory.DiffAsync(_context, transaction.Id, before, TransactionHistory.Snapshot(transaction), Source(input));
+
+            if (changes.Count > 0)
+            {
+                _context.TransactionChanges.AddRange(changes);
+
+                // An imported entry given a new payer or category: remember it for the next import.
+                if (input.Source != "undo" && changes.Any(c => c.Field is "CounterpartyId" or "CategoryId") &&
+                    await _context.ImportRows.AnyAsync(r => r.TransactionId == transaction.Id))
+                {
+                    await MatchRuleService.LearnAsync(_context, transaction.Description, transaction.CounterpartyId, transaction.CategoryId);
+                }
+
+                await _context.SaveChangesAsync();
+            }
+
             return ServiceResult.Ok("The transaction was updated.");
         }
 
@@ -233,6 +290,39 @@ namespace MyFinances.Services
                 return ServiceResult.Refused(LinkedMessage(transaction));
 
             var receipt = transaction.ReceiptPath;
+
+            // What covered this entry goes with it: a goal gets back what was taken from it.
+            var covers = await _context.Drawdowns
+                .Include(d => d.GoalContribution)
+                .Include(d => d.RepaidContribution)
+                .Where(d => d.TransactionId == id)
+                .ToListAsync();
+
+            foreach (var cover in covers)
+            {
+                if (cover.RepaidContribution != null)
+                    _context.GoalContributions.Remove(cover.RepaidContribution);
+
+                if (cover.GoalContribution != null)
+                    _context.GoalContributions.Remove(cover.GoalContribution);
+
+                _context.Drawdowns.Remove(cover);
+            }
+
+            // A confirmed regular entry: when this was its latest occurrence, it is pending again.
+            if (transaction.RecurringEntryId is { } recurringId && transaction.RecurringDate is { } occurrence &&
+                await _context.RecurringEntries.FirstOrDefaultAsync(r => r.Id == recurringId) is { } recurring &&
+                recurring.NextDate == Periods.Advance(occurrence, recurring.Frequency, Math.Max(1, recurring.Every)))
+            {
+                recurring.NextDate = occurrence;
+            }
+
+            // An imported row goes back to review.
+            foreach (var row in await _context.ImportRows.Where(r => r.TransactionId == id).ToListAsync())
+            {
+                row.TransactionId = null;
+                row.Status = ImportRowStatus.Waiting;
+            }
 
             _context.Transactions.Remove(transaction);
             await _context.SaveChangesAsync();
@@ -365,6 +455,9 @@ namespace MyFinances.Services
                 target.OutsideArrangement = null;
                 target.SpenderId = null;
                 target.Spender = null;
+                target.ProjectId = null;
+                target.Project = null;
+                target.Intent = null;
 
                 if (to.Currency == account.Currency)
                 {
@@ -450,6 +543,22 @@ namespace MyFinances.Services
                         target.OutsideArrangement = null;
                     }
 
+                    // Planned, unplanned or impulse: spending typed in only, and only as chosen.
+                    if (!allowSystemTypes && input.Type == TransactionType.Expense)
+                    {
+                        if (input.Intent is { } intent)
+                        {
+                            if (!Enum.IsDefined(intent))
+                                return "Pick planned, unplanned or impulse, or leave it empty.";
+
+                            target.Intent = intent == TransactionIntent.None ? null : intent;
+                        }
+                    }
+                    else
+                    {
+                        target.Intent = null;
+                    }
+
                     // Only spending has a spender, and only one a person typed in.
                     // None given is "not recorded": nobody is assumed.
                     if (!allowSystemTypes && input.Type == TransactionType.Expense)
@@ -472,12 +581,26 @@ namespace MyFinances.Services
                         target.Spender = null;
                         target.SpenderId = null;
                     }
+
+                    // Spending, or a business project's sales; only on entries typed in.
+                    if (allowSystemTypes)
+                    {
+                        target.Project = null;
+                        target.ProjectId = null;
+                    }
+                    else if (await ProjectAsync(target, input) is { } problem)
+                    {
+                        return problem;
+                    }
                 }
                 else
                 {
                     target.CategoryId = input.CategoryId;
                     target.Spender = null;
                     target.SpenderId = null;
+                    target.Project = null;
+                    target.ProjectId = null;
+                    target.Intent = null;
                 }
             }
 
@@ -485,6 +608,94 @@ namespace MyFinances.Services
 
             CurrencyService.Snapshot(target, settings.ReportingCurrency, await _currency.LoadAsync());
 
+            return null;
+        }
+
+        /// <summary>
+        /// The intent last chosen for each expense category (newest entry
+        /// first), for the web form's suggestion. Only what was chosen:
+        /// a category never tagged has none.
+        /// </summary>
+        public static async Task<Dictionary<int, TransactionIntent>> IntentsByCategoryAsync(ApplicationDbContext context)
+        {
+            var tagged = await context.Transactions.AsNoTracking()
+                .Where(t => t.Type == TransactionType.Expense && t.Intent != null && t.CategoryId != null)
+                .OrderByDescending(t => t.Date)
+                .ThenByDescending(t => t.Id)
+                .Select(t => new { CategoryId = t.CategoryId!.Value, Intent = t.Intent!.Value })
+                .Take(1000)
+                .ToListAsync();
+
+            var last = new Dictionary<int, TransactionIntent>();
+
+            foreach (var t in tagged)
+                last.TryAdd(t.CategoryId, t.Intent);
+
+            return last;
+        }
+
+        /// <summary>
+        /// Puts an income or expense on its project, keeps the one it had
+        /// when none is named, or takes it off (0). A name is used when the
+        /// id is unknown (an entry the phone kept while a project was
+        /// renamed or removed); a name that matches none leaves it off,
+        /// so an entry made offline is never lost over its tag.
+        /// </summary>
+        private async Task<string?> ProjectAsync(Transaction target, TransactionInput input)
+        {
+            Project? project = null;
+            var name = input.Project?.Trim();
+
+            if (input.ProjectId == 0)
+            {
+                target.Project = null;
+                target.ProjectId = null;
+                return null;
+            }
+
+            if (input.ProjectId != null)
+            {
+                project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == input.ProjectId);
+
+                if (project == null && string.IsNullOrEmpty(name))
+                    return "Pick one of your projects.";
+            }
+
+            if (project == null && !string.IsNullOrEmpty(name))
+            {
+                var key = name.ToLower();
+                project = await _context.Projects.FirstOrDefaultAsync(p => p.Name.ToLower() == key);
+
+                if (project == null)
+                {
+                    target.Project = null;
+                    target.ProjectId = null;
+                    return null;
+                }
+            }
+
+            if (project == null)
+            {
+                // Nothing named: an edit keeps its project, while it still fits the type.
+                if (target.ProjectId is { } kept)
+                {
+                    var kind = await _context.Projects.Where(p => p.Id == kept).Select(p => p.Kind).FirstOrDefaultAsync();
+
+                    if (!Contracts.Projects.Takes(kind ?? ProjectKind.Personal, input.Type))
+                    {
+                        target.Project = null;
+                        target.ProjectId = null;
+                    }
+                }
+
+                return null;
+            }
+
+            if (!Contracts.Projects.Takes(project.Kind ?? ProjectKind.Personal, input.Type))
+                return $"{project.Name} is a personal project, so it only takes spending. Make it a business project to record its sales, or leave the project out.";
+
+            target.Project = project;
+            target.ProjectId = project.Id;
             return null;
         }
 

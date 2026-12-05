@@ -49,7 +49,7 @@ public sealed class SettingsPage : ContentPage
 		_profile = Menu(Icons.User, "Profile", SettingsRoutes.Profile);
 		_money = Menu(Icons.Cash, "Money & dates", SettingsRoutes.Money);
 		_budgets = Menu(Icons.Budgets, "Budgets & bills", SettingsRoutes.Budgets);
-		_notifications = Menu(Icons.Bell, "Notifications", SettingsRoutes.Notifications);
+		_notifications = Menu(Icons.Bell, "Notifications & tips", SettingsRoutes.Notifications);
 		_security = Menu(Icons.Lock, "Security", SettingsRoutes.Security);
 		_appearance = Menu("", "Appearance", SettingsRoutes.Appearance);
 		_version = new SettingRow("App version", UpdateAsync, Icons.Phone, oneLine: true);
@@ -65,7 +65,8 @@ public sealed class SettingsPage : ContentPage
 			SettingsParts.Group("Organise",
 				Menu(Icons.Tags, "Categories", AppShell.Routes.Categories, "Income and expense categories"),
 				Menu(Icons.Exchange, "Exchange rates", AppShell.Routes.ExchangeRates, "Rates between your currencies"),
-				Menu(Icons.Bell, "Reminders", AppShell.Routes.Reminders, "Bills due, budgets over, debts late")),
+				Menu(Icons.Bell, "Reminders", AppShell.Routes.Reminders, "Bills due, budgets over, debts late"),
+				Menu(Icons.HouseUser, "Sharing", SharingRoutes.Sharing, "Let a partner see the plan lines you choose")),
 			SettingsParts.Group("Your data",
 				Menu(Icons.Download, "Your data", SettingsRoutes.Data, "Download a copy, or close your account")),
 			SettingsParts.Group("About", _version));
@@ -124,7 +125,7 @@ public sealed class SettingsPage : ContentPage
 		_profile.Detail = s?.FullName ?? _session.Me?.FullName ?? "Your name";
 		_security.Detail = (AppLock.IsOn ? "App lock on" : "App lock off") +
 			(Preferences.Get(SecuritySettingsPage.HideAmountsOnOpenKey, false) ? " · amounts hidden on open" : string.Empty);
-		_notifications.Detail = $"Phone {OnOff(_reminders.On)}" + (s == null ? string.Empty : $" · email digest {OnOff(s.EmailReminders && s.EmailAvailable)}");
+		_notifications.Detail = $"Phone {OnOff(_reminders.On)}" + (s == null ? string.Empty : $" · email digest {OnOff(s.EmailReminders && s.EmailAvailable)} · tips {OnOff(s.TipsEnabled)}");
 
 		if (s == null)
 		{

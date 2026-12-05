@@ -1,0 +1,284 @@
+@model PeopleIndexViewModel
+@using MyFinances.Contracts
+@using MyFinances.Services
+@inject UserPreferences Preferences
+@{
+    ViewData["Title"] = Model.Selected is { } chosen && Context.Request.Path.Value?.Contains("/Details", StringComparison.OrdinalIgnoreCase) == true
+        ? chosen.Person.Name : "People";
+    await Preferences.GetAsync();
+    var today = UserPreferences.Today;
+
+    string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? "?" : parts.Length == 1 ? parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant() : $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
+    }
+
+    string Signed(decimal net, Currency c) => net > 0 ? "+" + Money.Format(net, c) : net < 0 ? "−" + Money.Format(-net, c) : Money.Format(0, c);
+
+    string Words(PersonSummaryResponse p)
+    {
+        var word = People.Standing(p.Standing);
+        return char.ToUpperInvariant(word[0]) + word[1..];
+    }
+
+    string? DueBadge(PersonSummaryResponse p) =>
+        p.IsOverdue ? null
+        : p.NextDue is { } due && due.DayNumber - today.DayNumber is >= 0 and <= 30
+            ? (due == today ? "Due today" : $"Due in {due.DayNumber - today.DayNumber} days")
+            : null;
+
+    string Inv(decimal v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+}
+
+<div class="page-head">
+    <div>
+        <h1 class="page-heading">People</h1>
+        <p class="page-lede">Who owes you and whom you owe, person by person, with the net in each currency. Lending and borrowing are never counted as income or spending.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-light" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Lend</a>
+        <a class="btn btn-light" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtIn"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Borrow</a>
+    </div>
+</div>
+
+@if (!Model.List.People.Any())
+{
+    <div class="card">
+        <div class="empty-state">
+            <div class="empty-icon"><i class="bi bi-people" aria-hidden="true"></i></div>
+            <div class="empty-title">Nobody owes or is owed yet</div>
+            <p class="empty-text">Record money you lend or borrow, and see who owes whom, when it is due and what has been paid back.</p>
+            <a class="btn btn-primary" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut">Lend money</a>
+        </div>
+    </div>
+    return;
+}
+
+@{
+    var totals = Model.List.Totals;
+}
+<div class="stat-grid">
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Owed to you</span><span class="stat-icon tone-green"><i class="bi bi-arrow-down-left" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@foreach (var t in totals) { <span class="d-block">@Money.Format(t.OwedToMe, t.Currency)</span> }@if (!totals.Any()) { @("0") }</div>
+        <div class="stat-note">Outstanding on loans you made</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">You owe</span><span class="stat-icon tone-rose"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@foreach (var t in totals) { <span class="d-block">@Money.Format(t.IOwe, t.Currency)</span> }@if (!totals.Any()) { @("0") }</div>
+        <div class="stat-note">Outstanding on what you borrowed</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-top"><span class="stat-label">Net</span><span class="stat-icon tone-teal"><i class="bi bi-people" aria-hidden="true"></i></span></div>
+        <div class="stat-value num">@foreach (var t in totals) { <span class="d-block">@Signed(t.Net, t.Currency)</span> }@if (!totals.Any()) { @("0") }</div>
+        <div class="stat-note">@(totals.Count > 1 ? "Each currency on its own, never added together" : "Owed to you less what you owe")@(Model.List.Overdue > 0 ? $" · {Model.List.Overdue} overdue" : "")</div>
+    </div>
+</div>
+
+<div class="people-split">
+    <div class="card">
+        <div class="card-header">
+            <div class="segmented" role="group" aria-label="Show">
+                <a class="@(Model.Show == "all" ? "active" : "")" asp-action="Index" asp-route-show="all" aria-current="@(Model.Show == "all" ? "true" : null)">Everyone</a>
+                <a class="@(Model.Show == "owe" ? "active" : "")" asp-action="Index" asp-route-show="owe" aria-current="@(Model.Show == "owe" ? "true" : null)">I owe</a>
+                <a class="@(Model.Show == "owed" ? "active" : "")" asp-action="Index" asp-route-show="owed" aria-current="@(Model.Show == "owed" ? "true" : null)">Owed to me</a>
+            </div>
+        </div>
+        @if (!Model.Shown.Any())
+        {
+            <div class="empty-state is-compact"><div class="empty-title">Nobody here</div></div>
+        }
+        <nav aria-label="People">
+            @foreach (var p in Model.Shown)
+            {
+                var on = Model.Selected?.Person.CounterpartyId == p.CounterpartyId;
+                <a class="person-row @(on ? "is-on" : "")" asp-action="Details" asp-route-id="@p.CounterpartyId" asp-route-show="@(Model.Show == "all" ? null : Model.Show)" asp-fragment="person" aria-current="@(on ? "page" : null)">
+                    <span class="person-av" aria-hidden="true">@Initials(p.Name)</span>
+                    <span class="person-text">
+                        <b>@p.Name</b>
+                        <span>@Words(p)@(p.NextDue is { } d ? " · due " + Preferences.Date(d) : "")</span>
+                    </span>
+                    <span class="text-end">
+                        @foreach (var a in p.Amounts)
+                        {
+                            <span class="amount num d-block @(a.Net > 0 ? "is-in" : "")">@Signed(a.Net, a.Currency)</span>
+                        }
+                        @if (p.IsOverdue)
+                        {
+                            <span class="status-pill tone-rose">Overdue</span>
+                        }
+                        else if (p.Standing == PersonStanding.Settled)
+                        {
+                            <span class="status-pill tone-slate">Settled</span>
+                        }
+                        else if (DueBadge(p) is { } badge)
+                        {
+                            <span class="status-pill tone-amber">@badge</span>
+                        }
+                    </span>
+                </a>
+            }
+        </nav>
+    </div>
+
+    @if (Model.Selected is { } s)
+    {
+        var p = s.Person;
+        var open = s.Debts.Where(d => d.Status == DebtStatus.Active && d.Outstanding > 0).ToList();
+        // What a repayment can be against: each direction and currency with something open.
+        var repayable = open.GroupBy(d => (d.Direction, d.Currency)).Select(g => (g.Key.Direction, g.Key.Currency, Total: g.Sum(d => d.Outstanding))).ToList();
+        var firstRepay = repayable.FirstOrDefault();
+
+        <div class="card" id="person">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                    <div>
+                        <h2 class="page-heading" style="font-size:1.35rem">@p.Name</h2>
+                        <p class="text-muted small mb-0">
+                            @Words(p)
+                            @foreach (var a in p.Amounts)
+                            {
+                                <span> · @(a.OwedToMe > 0 ? "owes you " + Money.Format(a.OwedToMe, a.Currency) : "")@(a.OwedToMe > 0 && a.IOwe > 0 ? ", " : "")@(a.IOwe > 0 ? "you owe " + Money.Format(a.IOwe, a.Currency) : "")</span>
+                            }
+                            @if (p.NextDue is { } due)
+                            {
+                                <span> · due @Preferences.Date(due)</span>
+                            }
+                        </p>
+                    </div>
+                    @if (p.IsOverdue)
+                    {
+                        <span class="status-pill tone-rose">Overdue</span>
+                    }
+                    else if (DueBadge(p) is { } badge)
+                    {
+                        <span class="status-pill tone-amber">@badge</span>
+                    }
+                    else if (p.Standing == PersonStanding.Settled)
+                    {
+                        <span class="status-pill tone-slate">Settled</span>
+                    }
+                </div>
+
+                <div class="d-flex gap-2 flex-wrap my-3">
+                    @if (repayable.Any())
+                    {
+                        <a class="btn btn-primary btn-sm" href="#repay"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Record repayment</a>
+                    }
+                    @if (open.Any(d => d.Direction == DebtDirection.OwedToMe))
+                    {
+                        <a class="btn btn-light btn-sm" href="#remind"><i class="bi bi-bell" aria-hidden="true"></i> @(p.RemindOn == null ? "Set a reminder" : "Reminder " + Preferences.Date(p.RemindOn))</a>
+                    }
+                    @if (open.FirstOrDefault() is { } first)
+                    {
+                        <a class="btn btn-light btn-sm" asp-controller="Debts" asp-action="Edit" asp-route-id="@first.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit terms</a>
+                    }
+                    <a class="btn btn-light btn-sm" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut" asp-route-counterparty="@p.Name">Lend</a>
+                    <a class="btn btn-light btn-sm" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtIn" asp-route-counterparty="@p.Name">Borrow</a>
+                </div>
+
+                @if (p.ReminderDue)
+                {
+                    <div class="alert alert-warning" role="status"><i class="bi bi-bell" aria-hidden="true"></i> <span>Your reminder to ask @p.Name about the money is due.</span></div>
+                }
+
+                @if (s.Timeline.Any())
+                {
+                    <ol class="ledger" aria-label="History">
+                        @foreach (var e in s.Timeline)
+                        {
+                            var plain = e.Kind is PersonEventKind.Gave or PersonEventKind.Received;
+                            <li class="ledger-ev @(e.StillOwedBefore ? "is-over" : plain ? "is-plain" : "")">
+                                <b>@e.Title</b>
+                                <small>
+                                    @Preferences.Date(e.Date) · @e.Detail@(e.Notes != null ? " · " + e.Notes : "")
+                                    @if (e.DebtId != null && e.PaymentId == null)
+                                    {
+                                        <span> · <a asp-controller="Debts" asp-action="Details" asp-route-id="@e.DebtId">Terms and payments</a></span>
+                                    }
+                                </small>
+                                @if (e.Kind == PersonEventKind.Gave && e.TransactionId != null)
+                                {
+                                    <form asp-action="GiftOrLoan" method="post" class="d-inline">
+                                        <input type="hidden" name="TransactionId" value="@e.TransactionId" />
+                                        <input type="hidden" name="Answer" value="Loan" />
+                                        <input type="hidden" name="returnUrl" value="@Url.Action("Details", new { id = p.CounterpartyId })" />
+                                        <button class="btn btn-link btn-sm p-0" type="submit" data-confirm="Make this payment a loan to @p.Name? It stops counting as spending and they owe it to you.">It was a loan</button>
+                                    </form>
+                                }
+                            </li>
+                        }
+                    </ol>
+                }
+
+                @if (repayable.Any())
+                {
+                    <hr />
+                    <h3 class="panel-title mb-2" id="repay">Record repayment</h3>
+                    <form asp-action="Repay" asp-route-id="@p.CounterpartyId" method="post" class="row g-2">
+                        <div class="col-12">
+                            <label class="form-label" for="repay-which">Which way</label>
+                            <select class="form-select" id="repay-which" name="Which" data-repay-which>
+                                @foreach (var r in repayable)
+                                {
+                                    <option value="@r.Direction|@r.Currency" data-amount="@Inv(r.Total)">
+                                        @(r.Direction == DebtDirection.OwedToMe ? $"{p.Name} paid you back" : $"You paid {p.Name} back") (@Money.Format(r.Total, r.Currency) open)
+                                    </option>
+                                }
+                            </select>
+                            <input type="hidden" name="Direction" value="@firstRepay.Direction" data-repay-direction />
+                            <input type="hidden" name="Currency" value="@firstRepay.Currency" data-repay-currency />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="repay-amount">Amount</label>
+                            <input class="form-control num" id="repay-amount" name="Amount" type="number" step="0.01" min="0.01" value="@(TempData["RepayAmount"] as string ?? Inv(firstRepay.Total))" inputmode="decimal" required data-repay-amount />
+                            <div class="form-text">The full amount is filled in; change it for a part payment.</div>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label" for="repay-date">Date</label>
+                            <input class="form-control" id="repay-date" name="Date" type="date" value="@(TempData["RepayDate"] as string ?? today.ToString("yyyy-MM-dd"))" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="repay-account">Account</label>
+                            <select class="form-select" id="repay-account" name="AccountId">
+                                <option value="">None: it's already in my records</option>
+                                @foreach (var a in Model.Accounts)
+                                {
+                                    <option value="@a.Id" selected="@(TempData.Peek("RepayAccount") as string == a.Id.ToString())">@a.Name (@a.Currency)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="repay-note">Note (optional)</label>
+                            <input class="form-control" id="repay-note" name="Notes" maxlength="500" placeholder="e.g. First half, rest at month end" value="@(TempData["RepayNotes"] as string)" />
+                        </div>
+                        <div class="col-12"><button class="btn btn-primary" type="submit">Record repayment</button></div>
+                    </form>
+                }
+
+                @if (open.Any(d => d.Direction == DebtDirection.OwedToMe))
+                {
+                    <hr />
+                    <h3 class="panel-title mb-2" id="remind">Reminder to ask for repayment</h3>
+                    <form asp-action="Remind" asp-route-id="@p.CounterpartyId" method="post" class="d-flex gap-2 flex-wrap align-items-end">
+                        <div>
+                            <label class="form-label" for="remind-on">Remind me on</label>
+                            <input class="form-control" id="remind-on" name="on" type="date" min="@today.ToString("yyyy-MM-dd")" value="@((p.RemindOn ?? p.NextDue ?? today.AddDays(7)).ToString("yyyy-MM-dd"))" required />
+                        </div>
+                        <button class="btn btn-light" type="submit">Save reminder</button>
+                        @if (p.RemindOn != null)
+                        {
+                            <button class="btn btn-link" type="submit" name="clear" value="true" formnovalidate>Clear it</button>
+                        }
+                    </form>
+                    <p class="form-text mb-0">It shows under notifications on the website and on your phone, until it is cleared or they have paid.</p>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/people.js" asp-append-version="true"></script>
+}

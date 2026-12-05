@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using MyFinances.Contracts;
+using MyFinances.Mobile.Core;
 using MyFinances.Mobile.Controls;
 using MyFinances.Mobile.Services;
 using MyFinances.Mobile.ViewModels;
@@ -10,11 +12,13 @@ public partial class DashboardPage : ContentPage
 	private readonly DashboardViewModel _model;
 	private readonly FlowsChart _chart = new();
 	private readonly Updater _updater;
+	private readonly Changes _changes;
 	private bool _loaded;
 
-	public DashboardPage(DashboardViewModel model, Updater updater, SyncService sync)
+	public DashboardPage(DashboardViewModel model, Updater updater, SyncService sync, Changes changes)
 	{
 		InitializeComponent();
+		_changes = changes;
 
 		// The round "+" over everything: quick add.
 		Content = Kit.WithFab((View)Content, Kit.OpenQuickAdd, "Add a transaction");
@@ -112,5 +116,66 @@ public partial class DashboardPage : ContentPage
 		_chart.Points = _model.Data.Series;
 		_chart.Currency = _model.Data.Currency;
 		Chart.Invalidate();
+
+		DrawAttention(_model.Data.Tip, _model.Data.Watch);
+	}
+
+	// ---------- Tip and watch list ----------
+
+	/// <summary>At most one tip a week, then the watch list; both from the server.</summary>
+	private void DrawAttention(TipResponse? tip, WatchListResponse? watch)
+	{
+		AttentionSlot.Children.Clear();
+
+		// Regular entries waiting on their date: a badge that opens the pending list.
+		if (_model.Data is { PendingCount: > 0 } data)
+			AttentionSlot.Children.Add(RecurringParts.PendingCard(data.PendingCount));
+
+		if (tip != null)
+			AttentionSlot.Children.Add(WatchParts.TipCard(tip,
+				() => AnswerTipAsync(tip, "snooze", "Hidden for a month"),
+				() => AnswerTipAsync(tip, "mute", "You won't see tips like this again")));
+
+		if (watch != null)
+			AttentionSlot.Children.Add(WatchParts.ListCard(watch, MuteAsync));
+
+		AttentionSlot.IsVisible = AttentionSlot.Children.Count > 0;
+	}
+
+	private async Task AnswerTipAsync(TipResponse tip, string answer, string done)
+	{
+		try
+		{
+			var queued = await _changes.SendAsync(HttpMethod.Post, $"tips/{Uri.EscapeDataString(tip.Kind)}/{answer}", null,
+				$"Tip: {tip.Title}", ReviewRoutes.Group);
+
+			PlanParts.Saved(queued, done);
+			DrawAttention(null, _model.Data?.Watch);
+		}
+		catch (ApiException ex)
+		{
+			await DisplayAlertAsync("Not saved", ex.Message, "OK");
+		}
+	}
+
+	private async Task MuteAsync(WatchItemResponse item)
+	{
+		try
+		{
+			var result = await _changes.SendAsync<WatchListResponse>(HttpMethod.Post, $"watch/{Uri.EscapeDataString(item.Rule)}/mute", null,
+				$"Muting: {item.Title}", ReviewRoutes.Group);
+
+			PlanParts.Saved(result.Queued, "Muted. Switch it back on in Watch settings.");
+
+			var current = _model.Data?.Watch;
+			var shown = result.Value
+				?? (current == null ? null : current with { Items = current.Items.Where(i => i.Rule != item.Rule).ToList(), Muted = current.Muted + 1 });
+
+			DrawAttention(null, shown);
+		}
+		catch (ApiException ex)
+		{
+			await DisplayAlertAsync("Not muted", ex.Message, "OK");
+		}
 	}
 }

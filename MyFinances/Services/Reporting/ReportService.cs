@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using MyFinances.Data;
 using MyFinances.Entities;
 
@@ -24,12 +24,18 @@ namespace MyFinances.Services.Reporting
             new("spending-by-member", "Spending by member", "people", "What each person in the household spent, the account holder included, by group."),
             new("family-support-and-giving", "Family support and giving", "gift", "Per person and month: what went inside their standing arrangement, outside it, and in all."),
             new("habit-spending", "Habit spending", "cup-hot", "Each habit category month by month, against its limit."),
+            new("insights", "Spending insights", "lightning-charge", "Each group's share of spending over the last cycles, the biggest changes, and costs that come at the same time each year.", UsesRange: false),
+            new("intent", "Planned, unplanned and impulse", "signpost-split", "Spending each month by whether it was planned, unplanned or on impulse, as you tagged it."),
             new("account-balances", "Account balances", "bank", "What each account held on a day, in its own currency and yours.", UsesRange: false),
             new("cash-flow", "Monthly cash flow", "water", "Everything that moved in and out of your accounts, including debt principal."),
             new("plan-vs-actual", "Plan vs actual", "list-check", "Each line of your monthly plan against what was spent, cycle by cycle."),
             new("budget-performance", "Budget performance", "speedometer", "Each budget against what was actually spent, period by period."),
+            new("savings", "Saving rate", "percent", "What was saved each pay cycle, income received less spending, and the share of income it was."),
             new("savings-goals", "Savings goals", "piggy-bank", "Progress on every goal and what was put aside in the period."),
             new("debt-summary", "Debt summary", "cash-coin", "What is owed each way, repaid, and paid in interest."),
+            new("people", "People", "person", "Who owes whom on a day, per person and currency, from your debts and loans.", UsesRange: false),
+            new("projects", "Projects", "tools", "Spent on each project month by month against its budget, with a business project's sales."),
+            new("investments", "Investments", "bar-chart-line", "Money put into each asset over time, from the amount put in and its projects, against what it is worth."),
             new("net-worth", "Net worth", "graph-up-arrow", "Everything you own less everything you owe, and how it has moved.", UsesRange: false)
         ];
 
@@ -45,6 +51,9 @@ namespace MyFinances.Services.Reporting
         private readonly HabitService _habits;
         private readonly PlanService _plans;
         private readonly ArrangementService _arrangements;
+        private readonly PeopleService _people;
+        private readonly ProjectService _projects;
+        private readonly InsightsService _insights;
 
         public ReportService(
             ApplicationDbContext context,
@@ -58,8 +67,14 @@ namespace MyFinances.Services.Reporting
             UserPreferences preferences,
             HabitService habits,
             PlanService plans,
-            ArrangementService arrangements)
+            ArrangementService arrangements,
+            PeopleService people,
+            ProjectService projects,
+            InsightsService insights)
         {
+            _insights = insights;
+            _people = people;
+            _projects = projects;
             _plans = plans;
             _arrangements = arrangements;
             _habits = habits;
@@ -137,16 +152,58 @@ namespace MyFinances.Services.Reporting
                 case "spending-by-member": await ByMemberAsync(report); break;
                 case "family-support-and-giving": await GivingAsync(report); break;
                 case "habit-spending": await HabitsAsync(report); break;
+                case "intent": await IntentAsync(report); break;
+                case "insights": await InsightsAsync(report); break;
                 case "account-balances": await BalancesAsync(report); break;
                 case "cash-flow": await CashFlowAsync(report); break;
                 case "plan-vs-actual": await PlanVsActualAsync(report); break;
                 case "budget-performance": await BudgetsAsync(report); break;
+                case "savings": await SavingRateAsync(report); break;
                 case "savings-goals": await GoalsAsync(report); break;
                 case "debt-summary": await DebtsAsync(report); break;
+                case "people": await PeopleAsync(report); break;
+                case "projects": await ProjectsAsync(report); break;
+                case "investments": await InvestmentsAsync(report); break;
                 case "net-worth": await NetWorthAsync(report); break;
             }
 
             return report;
+        }
+
+        /// <summary>
+        /// The insights as a table: each group's share of spending per whole
+        /// cycle, with the drift, the biggest changes and the month-of-year
+        /// patterns as notes. The same figures as the Insights page.
+        /// </summary>
+        private async Task InsightsAsync(Report report)
+        {
+            var insights = await _insights.BuildAsync(report.Range.End);
+
+            report.Columns.Add(new("Group"));
+            report.Columns.AddRange(insights.Periods.Select(p => new ReportColumn(p.Label, true)));
+
+            foreach (var g in insights.Groups)
+                report.Add([g.Name, .. g.Shares.Select(s => ReportCell.Percent(s))]);
+
+            if (insights.Periods.Count > 0)
+                report.Totals = [$"Spent ({report.Currency})", .. insights.Periods.Select(p => ReportCell.Money(p.Spent, report.Currency))];
+
+            report.Notes.Add($"Shares of spending per {(insights.Basis.StartsWith("Pay") ? "pay cycle" : "calendar month")}, the running one left out.");
+            report.Notes.AddRange(insights.Drift);
+
+            if (insights.ChangesBetween != null && insights.Changes.Count > 0)
+            {
+                report.Notes.Add($"Biggest changes, {insights.ChangesBetween}:");
+                report.Notes.AddRange(insights.Changes.Select(c => c.Text));
+            }
+
+            report.Notes.AddRange(insights.Patterns.Select(p => p.Text));
+            report.Notes.Add(insights.PatternsNote);
+
+            if (insights.Periods.Count == 0)
+                report.Notes.Add("No whole cycle has spending yet. Insights show once there is one.");
+
+            NoteUnconverted(report, insights.Unconverted);
         }
 
         private static void NoteUnconverted(Report report, int count)
@@ -432,6 +489,66 @@ namespace MyFinances.Services.Reporting
                 "With no arrangement, all of it counts outside one.");
             report.Notes.Add("Amounts in another currency are counted against the arrangement at the rate of their own date.");
             NoteUnconverted(report, unconverted);
+        }
+
+        /// <summary>
+        /// Spending month by month by intent, as the person tagged it:
+        /// planned, unplanned, impulse, and what was not tagged, which is
+        /// never guessed. The total matches spending in the ledger.
+        /// </summary>
+        private async Task IntentAsync(Report report)
+        {
+            var flows = await _analytics.FlowsAsync(report.Range);
+            var c = report.Currency;
+
+            report.Columns.AddRange([new("Month"), new("Planned", true), new("Unplanned", true), new("Impulse", true), new("Not tagged", true), new("Total", true), new("Unplanned and impulse", true)]);
+
+            Contracts.IntentSplit Of(IEnumerable<Flow> rows) => Analytics.ByIntent(rows, c, "");
+            ReportCell Part(Contracts.IntentSplit s) => ReportCell.Percent(s.Total > 0 ? Math.Round((s.Unplanned + s.Impulse) / s.Total * 100, 1) : null);
+
+            foreach (var month in Analytics.MonthsBetween(report.Range))
+            {
+                var split = Of(flows.Rows.Where(f => month.Contains(f.Date)));
+
+                if (split.Total == 0)
+                    continue;
+
+                report.Add(
+                    month.Start.ToString("MMM yyyy"),
+                    ReportCell.Money(split.Planned, c),
+                    ReportCell.Money(split.Unplanned, c),
+                    ReportCell.Money(split.Impulse, c),
+                    ReportCell.Money(split.NotTagged, c),
+                    ReportCell.Money(split.Total, c),
+                    Part(split));
+            }
+
+            var all = Of(flows.Rows);
+
+            report.Totals =
+            [
+                "Total",
+                ReportCell.Money(all.Planned, c),
+                ReportCell.Money(all.Unplanned, c),
+                ReportCell.Money(all.Impulse, c),
+                ReportCell.Money(all.NotTagged, c),
+                ReportCell.Money(all.Total, c),
+                Part(all)
+            ];
+
+            if (all.Total > 0)
+            {
+                report.Chart = new ReportChart("share", Share(report,
+                [
+                    new CategoryTotal(null, "Planned", "check2", all.Planned, 0),
+                    new CategoryTotal(null, "Unplanned", "signpost-split", all.Unplanned, 0),
+                    new CategoryTotal(null, "Impulse", "lightning-charge", all.Impulse, 0),
+                    new CategoryTotal(null, "Not tagged", "tag", all.NotTagged, 0)
+                ]));
+            }
+
+            report.Notes.Add("The tag is optional, so an entry with none is \"not tagged\", never counted as planned or unplanned.");
+            NoteUnconverted(report, flows.Unconverted);
         }
 
         /// <summary>
@@ -742,6 +859,60 @@ namespace MyFinances.Services.Reporting
             report.Notes.Add($"Near limit from {settings.BudgetWarningPercent}%, over from {settings.BudgetLimitPercent}%. Amounts are in each budget's own currency.");
         }
 
+        /// <summary>
+        /// Saving per pay cycle, straight from the ledger: income received
+        /// less spending (transfers, debt principal and goal contributions
+        /// are neither), so each row adds up to the entries of its cycle.
+        /// </summary>
+        private async Task SavingRateAsync(Report report)
+        {
+            var today = UserPreferences.Today;
+            var cycles = await _plans.CyclesAsync(report.Range, today, 60);
+
+            report.Columns.AddRange([new("Cycle"), new("Income received", true), new("Spending", true), new("Saved", true), new("Saving rate", true)]);
+
+            foreach (var cycle in cycles)
+            {
+                var label = cycle.CycleStart.Year == cycle.CycleEnd.Year
+                    ? $"{cycle.CycleStart:d MMM} – {cycle.CycleEnd:d MMM yyyy}"
+                    : $"{cycle.CycleStart:d MMM yyyy} – {cycle.CycleEnd:d MMM yyyy}";
+                var c = cycle.Currency;
+                var row = SavingsService.Cycle(cycle);
+
+                report.Add(
+                    cycle.IsCurrent ? label + " (running)" : label,
+                    ReportCell.Money(row.Income, c),
+                    ReportCell.Money(row.Spent, c),
+                    ReportCell.Money(row.Saved, c),
+                    ReportCell.Percent(row.Rate));
+
+                if (cycle.MissingRates.Count > 0)
+                    report.Notes.Add($"{label}: {cycle.MissingRates.Count} amount(s) had no rate to {c} and are not counted.");
+            }
+
+            var currencies = cycles.Select(x => x.Currency).Distinct().ToList();
+
+            if (cycles.Count > 0 && currencies.Count == 1)
+            {
+                var c = currencies[0];
+                var income = cycles.Sum(x => x.Income.Received);
+                var spent = cycles.Sum(x => x.Spent);
+
+                report.Totals = ["Total", ReportCell.Money(income, c), ReportCell.Money(spent, c), ReportCell.Money(income - spent, c), ReportCell.Percent(GoalMath.Rate(income - spent, income))];
+                report.Chart = new ReportChart("line", new
+                {
+                    label = "Saved",
+                    labels = cycles.Select(x => x.CycleStart.ToString("d MMM yyyy")).ToList(),
+                    values = cycles.Select(x => x.Saving.SoFar).ToList(),
+                    currency = c.ToString()
+                });
+            }
+
+            report.Notes.Add("Whole pay cycles are shown, from payday to the day before the next, so they can start before or end after the dates chosen. " +
+                "Saved is income received less spending in the cycle, from your entries; transfers, goal contributions and debt principal are neither. " +
+                "The saving rate is saved ÷ income received.");
+        }
+
         private async Task GoalsAsync(Report report)
         {
             var goals = await _goals.ListAsync();
@@ -803,6 +974,238 @@ namespace MyFinances.Services.Reporting
             }
 
             report.Notes.Add("Repaid and interest are totals to date; paid in period covers the dates chosen. Each debt is in its own currency.");
+        }
+
+        /// <summary>
+        /// Who owes whom on the day chosen: one row per person and
+        /// currency, from the debts module, so on today's date it matches
+        /// People and Debts and loans to the cent. Currencies are totalled
+        /// apart, never added together.
+        /// </summary>
+        private async Task PeopleAsync(Report report)
+        {
+            var rows = await _people.AsOfAsync(report.Range.End);
+
+            report.Columns.AddRange([new("Person"), new("Currency"), new("Owes you", true), new("You owe", true), new("Net", true), new("Standing")]);
+
+            foreach (var (name, currency, owedToMe, iOwe) in rows)
+            {
+                var net = owedToMe - iOwe;
+
+                report.Add(
+                    name,
+                    currency.ToString(),
+                    ReportCell.Money(owedToMe, currency),
+                    ReportCell.Money(iOwe, currency),
+                    ReportCell.Money(net, currency),
+                    net > 0 ? "Owes you" : net < 0 ? "You owe" : "Even");
+            }
+
+            var totals = rows.GroupBy(r => r.Currency).OrderBy(g => g.Key).ToList();
+
+            if (totals.Count == 1)
+            {
+                var c = totals[0].Key;
+                var owed = totals[0].Sum(r => r.OwedToMe);
+                var owe = totals[0].Sum(r => r.IOwe);
+                report.Totals = ["Total", c.ToString(), ReportCell.Money(owed, c), ReportCell.Money(owe, c), ReportCell.Money(owed - owe, c), ""];
+            }
+            else
+            {
+                foreach (var g in totals)
+                {
+                    var owed = g.Sum(r => r.OwedToMe);
+                    var owe = g.Sum(r => r.IOwe);
+                    report.Notes.Add($"In {g.Key}: owed to you {Money.Format(owed, g.Key)}, you owe {Money.Format(owe, g.Key)}, net {Money.Format(owed - owe, g.Key)}.");
+                }
+            }
+
+            if (rows.Count == 0)
+                report.Notes.Add("Nobody owed you, and you owed nobody, on this day.");
+
+            report.Notes.Add("Each debt counts from its start date, less principal repaid by this day. Debts written off are left out. Each currency is totalled on its own.");
+        }
+
+        /// <summary>
+        /// Each project month by month: spending tagged to it in the month,
+        /// a business project's sales, everything spent to the end of the
+        /// month, and the budget left. Straight from the ledger, in each
+        /// project's own currency, so a project's months add up to its
+        /// tagged spending. Months with nothing tagged are left out.
+        /// </summary>
+        private async Task ProjectsAsync(Report report)
+        {
+            var projects = await _context.Projects.AsNoTracking().OrderBy(p => p.Name).ToListAsync();
+            var entries = await _context.Transactions.AsNoTracking()
+                .Where(t => t.ProjectId != null && t.Date <= report.Range.End
+                    && (t.Type == TransactionType.Expense || t.Type == TransactionType.Income))
+                .ToListAsync();
+            var rates = await _currency.LoadAsync();
+
+            report.Columns.AddRange([new("Project"), new("Month"), new("Spent", true), new("Sales in", true), new("Spent to date", true), new("Budget", true), new("Left", true)]);
+
+            var spentIn = new Dictionary<Currency, decimal>();
+            var salesIn = new Dictionary<Currency, decimal>();
+
+            foreach (var p in projects)
+            {
+                var c = p.Currency;
+                var unconverted = 0;
+                var mine = new List<(Transaction Entry, decimal Amount)>();
+
+                foreach (var t in entries.Where(e => e.ProjectId == p.Id))
+                {
+                    if (ProjectService.In(t, c, rates) is { } amount)
+                        mine.Add((t, amount));
+                    else if (t.Date >= report.Range.Start)
+                        unconverted++;
+                }
+
+                var toDate = mine.Where(x => x.Entry.Type == TransactionType.Expense && x.Entry.Date < report.Range.Start).Sum(x => x.Amount);
+
+                foreach (var month in mine.Where(x => x.Entry.Date >= report.Range.Start).GroupBy(x => Periods.MonthStart(x.Entry.Date)).OrderBy(g => g.Key))
+                {
+                    var spent = month.Where(x => x.Entry.Type == TransactionType.Expense).Sum(x => x.Amount);
+                    var sales = month.Where(x => x.Entry.Type == TransactionType.Income).Sum(x => x.Amount);
+                    toDate += spent;
+
+                    spentIn[c] = spentIn.GetValueOrDefault(c) + spent;
+
+                    if (p.IsBusiness)
+                        salesIn[c] = salesIn.GetValueOrDefault(c) + sales;
+
+                    report.Add(
+                        p.Name,
+                        month.Key.ToString("MMM yyyy"),
+                        ReportCell.Money(spent, c),
+                        p.IsBusiness ? ReportCell.Money(sales, c) : "—",
+                        ReportCell.Money(toDate, c),
+                        p.Budget > 0 ? ReportCell.Money(p.Budget, c) : "—",
+                        p.Budget > 0 ? ReportCell.Money(p.Budget - toDate, c) : "—");
+                }
+
+                if (unconverted > 0)
+                    report.Notes.Add($"{p.Name}: {unconverted} entr{(unconverted == 1 ? "y has" : "ies have")} no rate to {c} and {(unconverted == 1 ? "is" : "are")} not counted.");
+            }
+
+            if (spentIn.Count == 1)
+            {
+                var c = spentIn.Keys.Single();
+                report.Totals = ["Total", "", ReportCell.Money(spentIn[c], c), salesIn.Count > 0 ? ReportCell.Money(salesIn.GetValueOrDefault(c), c) : "—", "", "", ""];
+            }
+            else
+            {
+                foreach (var (c, spent) in spentIn.OrderBy(x => x.Key))
+                    report.Notes.Add($"In {c}: spent {Money.Format(spent, c)}{(salesIn.TryGetValue(c, out var sales) ? $", sales in {Money.Format(sales, c)}" : "")}.");
+            }
+
+            if (report.Rows.Count == 0)
+                report.Notes.Add(projects.Count == 0 ? "No projects yet. Add one under Plan, Invest." : "Nothing was tagged to a project in this period.");
+
+            report.Notes.Add("Spent is the spending tagged to each project, in the project's own currency; an entry in another currency counts at its stored conversion or the rate on its date. " +
+                "Sales in is a business project's income. What an owner takes out is a transfer, so it is in neither. Left is the budget less everything spent to the end of that month.");
+        }
+
+        /// <summary>
+        /// Each asset with money put in, month by month: what went in (the
+        /// amount put in, counted from the day it was acquired, and the
+        /// spending of the projects that build it), the total to the end of
+        /// the month, the value then, and the gain or loss. On the last day
+        /// the total equals the asset's cost on the Invest view.
+        /// </summary>
+        private async Task InvestmentsAsync(Report report)
+        {
+            var holdings = await _context.Holdings.AsNoTracking()
+                .Include(h => h.Valuations)
+                .Where(h => h.Kind == HoldingKind.Asset)
+                .OrderBy(h => h.Name)
+                .ToListAsync();
+            var spending = await _context.Transactions.AsNoTracking()
+                .Where(t => t.Type == TransactionType.Expense && t.Project != null && t.Project.HoldingId != null && t.Date <= report.Range.End)
+                .Select(t => new { HoldingId = t.Project!.HoldingId!.Value, Entry = t })
+                .ToListAsync();
+            var rates = await _currency.LoadAsync();
+
+            report.Columns.AddRange([new("Asset"), new("Month"), new("Put in", true), new("From projects", true), new("Invested to date", true), new("Value", true), new("Gain or loss", true)]);
+
+            var months = new List<DateOnly>();
+
+            for (var m = Periods.MonthStart(report.Range.Start); m <= report.Range.End; m = m.AddMonths(1))
+                months.Add(m);
+
+            var chart = new Dictionary<Currency, decimal[]>();
+
+            foreach (var h in holdings)
+            {
+                var c = h.Currency;
+                var since = ProjectService.PutInOn(h.AcquiredOn, h.Valuations.Min(v => (DateOnly?)v.Date), h.CreatedAt);
+                var unconverted = 0;
+                var projects = new List<(DateOnly Date, decimal Amount)>();
+
+                foreach (var t in spending.Where(s => s.HoldingId == h.Id).Select(s => s.Entry))
+                {
+                    if (ProjectService.In(t, c, rates) is { } amount)
+                        projects.Add((t.Date, amount));
+                    else
+                        unconverted++;
+                }
+
+                if (h.AmountPutIn == null && projects.Count == 0)
+                    continue;
+
+                for (var i = 0; i < months.Count; i++)
+                {
+                    var start = months[i] < report.Range.Start ? report.Range.Start : months[i];
+                    var end = months[i].AddMonths(1).AddDays(-1);
+
+                    if (end > report.Range.End)
+                        end = report.Range.End;
+
+                    var putIn = h.AmountPutIn != null && since >= start && since <= end ? h.AmountPutIn.Value : 0;
+                    var fromProjects = projects.Where(x => x.Date >= start && x.Date <= end).Sum(x => x.Amount);
+                    var toDate = (h.AmountPutIn != null && since <= end ? h.AmountPutIn.Value : 0) + projects.Where(x => x.Date <= end).Sum(x => x.Amount);
+                    var value = h.Valuations.Where(v => v.Date <= end).OrderByDescending(v => v.Date).ThenByDescending(v => v.Id).Select(v => (decimal?)v.Value).FirstOrDefault();
+
+                    // Nothing in yet and nothing to value: the asset had not started.
+                    if (toDate == 0 && value == null)
+                        continue;
+
+                    report.Add(
+                        h.Name,
+                        months[i].ToString("MMM yyyy"),
+                        ReportCell.Money(putIn + fromProjects, c),
+                        ReportCell.Money(fromProjects, c),
+                        ReportCell.Money(toDate, c),
+                        value == null ? "—" : ReportCell.Money(value.Value, c),
+                        value == null || toDate == 0 ? "—" : ReportCell.Money(value.Value - toDate, c));
+
+                    if (!chart.TryGetValue(c, out var line))
+                        chart[c] = line = new decimal[months.Count];
+
+                    line[i] += toDate;
+                }
+
+                if (unconverted > 0)
+                    report.Notes.Add($"{h.Name}: {unconverted} project entr{(unconverted == 1 ? "y has" : "ies have")} no rate to {c} and {(unconverted == 1 ? "is" : "are")} left out.");
+            }
+
+            if (chart.Count == 1 && chart.Keys.Single() == report.Currency && report.Rows.Count > 0)
+            {
+                var (c, values) = chart.Single();
+                report.Chart = new ReportChart("line", new
+                {
+                    label = "Invested to date",
+                    labels = months.Select(m => m.ToString("MMM yyyy")).ToList(),
+                    values = values.ToList(),
+                    currency = c.ToString()
+                });
+            }
+
+            if (report.Rows.Count == 0)
+                report.Notes.Add("No asset has an amount put in or a project building it yet.");
+
+            report.Notes.Add("Put in is the amount put in, counted in the month the asset was acquired (or first valued), plus the spending of the projects that build it. " +
+                "Each asset is in its own currency. Value is the latest valuation on or before the month end; gain or loss is the value less what was invested to date.");
         }
 
         private async Task NetWorthAsync(Report report)

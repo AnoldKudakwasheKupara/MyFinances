@@ -5,9 +5,14 @@ namespace MyFinances.Contracts
     // ---------- The monthly plan ----------
 
     /// <summary>
-    /// Money a plan expects in. Monthly is the expected amount as a
-    /// monthly figure in its own currency (weekly counts 52 ÷ 12 weeks).
-    /// Key names it for the percent lines that are a share of it.
+    /// Money a plan expects in. Monthly is the amount the plan works with
+    /// as a monthly figure in its own currency (weekly counts 52 ÷ 12
+    /// weeks, every two weeks 26 ÷ 12, whenever nothing): the lowest usual
+    /// amount when one is set and the money can be counted on, else the
+    /// expected amount. Key names it for the percent lines that are a
+    /// share of it. Frequency is the nearest one older apps know; HowOften
+    /// is the real one. Counted is true when it sets the plan (can be
+    /// counted on), false when it shows as extra.
     /// </summary>
     public record PlanIncomeResponse(
         int Id,
@@ -18,7 +23,11 @@ namespace MyFinances.Contracts
         Currency Currency,
         Frequency Frequency,
         bool IsGuaranteed,
-        decimal Monthly);
+        decimal Monthly,
+        IncomeKind Kind = IncomeKind.Other,
+        IncomeFrequency HowOften = IncomeFrequency.Monthly,
+        decimal? LowestUsualAmount = null,
+        bool Counted = false);
 
     /// <summary>
     /// A planned line. Amount is what the line plans for one cycle, in
@@ -105,9 +114,26 @@ namespace MyFinances.Contracts
 
         public Currency Currency { get; set; } = Currency.USD;
 
+        /// <summary>For older apps: used when HowOften is empty.</summary>
         public Frequency Frequency { get; set; } = Frequency.Monthly;
 
         public bool IsGuaranteed { get; set; } = true;
+
+        /// <summary>
+        /// Where it comes from. Empty (an older app) keeps what the plan
+        /// had for this payer, along with its lowest usual amount.
+        /// </summary>
+        public IncomeKind? Kind { get; set; }
+
+        /// <summary>How often it comes; empty keeps the plan's own when Frequency still matches it.</summary>
+        public IncomeFrequency? HowOften { get; set; }
+
+        /// <summary>
+        /// The lowest usual amount (a business owner's lean month). When
+        /// set and the money can be counted on, the plan counts this, not
+        /// the expected amount. Empty or 0 for none.
+        /// </summary>
+        public decimal? LowestUsualAmount { get; set; }
     }
 
     /// <summary>
@@ -222,10 +248,52 @@ namespace MyFinances.Contracts
     /// <summary>
     /// What a line beyond its plan costs: the amount by which it lowers
     /// this cycle's projected saving. IsEstimate when it comes from the
-    /// pace so far rather than from what was spent. (Goal days come later,
-    /// as a field of their own.)
+    /// pace so far rather than from what was spent. Days is the same
+    /// amount in days of planned saving (amount ÷ monthly planned saving
+    /// × 30.4, at least 1), which is how much later the first goal (Goal)
+    /// is reached; null when there is no planned saving to measure by.
     /// </summary>
-    public record PlanSavingCost(decimal Amount, bool IsEstimate, string Text);
+    public record PlanSavingCost(decimal Amount, bool IsEstimate, string Text, int? Days = null, string? Goal = null);
+
+    /// <summary>
+    /// A sinking fund's share of this cycle's planned saving: what to set
+    /// aside so it is ready by its due date. PastDue when the date has
+    /// gone with money still to find: the whole remainder is asked for.
+    /// </summary>
+    public record PlanSetAsideItem(int GoalId, string Name, string Icon, decimal Amount, DateOnly? DueDate, bool PastDue, Currency Currency);
+
+    /// <summary>
+    /// "Set aside this cycle": the sinking funds against the planned
+    /// saving. They are saving, not spending, so they are not plan lines;
+    /// LeftForGoals is the planned saving after them, which goes to the
+    /// goals in order (FirstGoal first). Amounts are in the plan currency;
+    /// a fund with no rate to it is named in MissingRates and left out.
+    /// </summary>
+    public record PlanMonthSetAside(
+        IReadOnlyList<PlanSetAsideItem> Items,
+        decimal Total,
+        decimal? PlannedSaving,
+        decimal? LeftForGoals,
+        string? FirstGoal,
+        string Text,
+        IReadOnlyList<string> MissingRates);
+
+    /// <summary>
+    /// What a new expense did to the plan, for the note after saving: the
+    /// line it counts on, that line's status, how far above plan it now
+    /// is, and that in days of planned saving (how much later the first
+    /// goal comes). Text is null when there is nothing to say.
+    /// </summary>
+    public record PlanEntryEffect(
+        int TransactionId,
+        int? LineId,
+        string? Line,
+        PlanLineStatus? Status,
+        decimal Over,
+        int? Days,
+        string? Goal,
+        string? Text,
+        CoverOffer? Cover = null);
 
     /// <summary>
     /// A sub-line this cycle: its share of the parent (0 when it has none
@@ -347,7 +415,10 @@ namespace MyFinances.Contracts
         decimal Moved = 0,
         string? MovedNote = null,
         PlanSavingCost? Cost = null,
-        IReadOnlyList<PlanMonthSubLine>? SubLines = null);
+        IReadOnlyList<PlanMonthSubLine>? SubLines = null,
+        decimal Borrowed = 0,
+        decimal Covered = 0,
+        string? CoverNote = null);
 
     /// <summary>An entry left out because it has no rate to the plan currency for its date. Listed, never guessed.</summary>
     public record PlanMissingRate(int TransactionId, DateOnly Date, TransactionType Type, string Description, decimal Amount, Currency Currency);
@@ -386,7 +457,12 @@ namespace MyFinances.Contracts
         IReadOnlyList<PlanMissingRate> MissingRates,
         IReadOnlyList<PlanMonthMove>? Moves = null,
         IReadOnlyList<PlanMoveSuggestion>? Suggestions = null,
-        IReadOnlyList<PlanMonthArrangement>? Arrangements = null);
+        IReadOnlyList<PlanMonthArrangement>? Arrangements = null,
+        PlanMonthSetAside? SetAside = null,
+        decimal Drawn = 0,
+        string? VerdictText = null,
+        IReadOnlyList<DrawdownResponse>? Covers = null,
+        UnrecordedDays? Unrecorded = null);
 
     /// <summary>The cycle in short, for the dashboard: left to spend and the verdict, with its first reason.</summary>
     public record PlanCycleSummary(
@@ -460,6 +536,17 @@ namespace MyFinances.Contracts
             Frequency.Weekly => amount * 52 / 12,
             Frequency.Quarterly => amount / 3,
             Frequency.Yearly => amount / 12,
+            _ => amount
+        });
+
+        /// <summary>An amount expected each month, from money that comes this often; nothing for money that comes whenever.</summary>
+        public static decimal Monthly(decimal amount, IncomeFrequency frequency) => Services.Money.Round(frequency switch
+        {
+            IncomeFrequency.Weekly => amount * 52 / 12,
+            IncomeFrequency.Fortnightly => amount * 26 / 12,
+            IncomeFrequency.Quarterly => amount / 3,
+            IncomeFrequency.Yearly => amount / 12,
+            IncomeFrequency.Irregular => 0,
             _ => amount
         });
 

@@ -31,6 +31,7 @@ public sealed class AccountPage : ContentPage, IQueryAttributable
 		_sync = sync;
 
 		Title = "Account";
+		Kit.RedrawOnAmounts(this, LoadAsync);
 
 		_refresher = new RefreshView
 		{

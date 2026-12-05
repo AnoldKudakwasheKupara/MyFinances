@@ -54,7 +54,9 @@ namespace MyFinances.Controllers
                 BillReminderDays = settings.BillReminderDays,
                 EmailReminders = settings.EmailReminders,
                 ShowArchivedAccounts = settings.ShowArchivedAccounts,
-                DefaultAccountId = settings.DefaultAccountId
+                DefaultAccountId = settings.DefaultAccountId,
+                TipsEnabled = settings.TipsEnabled,
+                HideAmounts = settings.HideAmounts
             };
 
             return View(await FillAsync(model));
@@ -93,6 +95,8 @@ namespace MyFinances.Controllers
             settings.EmailReminders = model.EmailReminders && _email.IsEnabled;
             settings.ShowArchivedAccounts = model.ShowArchivedAccounts;
             settings.DefaultAccountId = model.DefaultAccountId;
+            settings.TipsEnabled = model.TipsEnabled;
+            settings.HideAmounts = model.HideAmounts;
 
             await _context.SaveChangesAsync();
 
@@ -135,6 +139,19 @@ namespace MyFinances.Controllers
             return NoContent();
         }
 
+        /// <summary>The eye in the top line: hides or shows amounts on every screen, then back to the page.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> HideAmounts(bool hidden, string? returnUrl = null)
+        {
+            var settings = await LoadAsync();
+            settings.HideAmounts = hidden;
+            await _context.SaveChangesAsync();
+
+            return Url.IsLocalUrl(returnUrl) ? Redirect(returnUrl!) : RedirectToAction("Index", "Home");
+        }
+
+        [ShowAmounts]
         public async Task<IActionResult> Export([FromServices] DataExportService export)
         {
             var zip = await export.ZipAsync();

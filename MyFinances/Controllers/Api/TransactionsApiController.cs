@@ -44,6 +44,7 @@ namespace MyFinances.Controllers.Api
                 CategoryId = query.CategoryId,
                 CounterpartyId = query.CounterpartyId,
                 SpenderId = query.SpenderId,
+                ProjectId = query.ProjectId,
                 Type = query.Type,
                 Sort = query.Sort,
                 Asc = query.Asc,
@@ -99,6 +100,26 @@ namespace MyFinances.Controllers.Api
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete(int id) =>
             From(await _ledger.DeleteAsync(id), NoContent);
+
+        // ---------- History and undo ----------
+
+        /// <summary>Who changed what and when, newest first, and whether the last save can still be undone.</summary>
+        [HttpGet("{id:int}/history")]
+        public async Task<ActionResult<TransactionHistoryResponse>> History(int id, [FromServices] HistoryService history) =>
+            await history.GetAsync(id) is { } h ? h : NotFound();
+
+        /// <summary>
+        /// Takes back the last save for a short time: a new entry is
+        /// removed, an edit is put back. Rows from bills, debts and goals
+        /// are undone there.
+        /// </summary>
+        [HttpPost("{id:int}/undo")]
+        public async Task<IActionResult> Undo(int id, [FromServices] HistoryService history)
+        {
+            var (result, deleted) = await history.UndoAsync(id);
+
+            return From(result, () => Ok(new UndoResponse(result.Message!, deleted, id)));
+        }
 
         // ---------- Receipts ----------
 
@@ -163,6 +184,7 @@ namespace MyFinances.Controllers.Api
                 .Include(t => t.Category)
                 .Include(t => t.Party)
                 .Include(t => t.Spender)
+                .Include(t => t.Project)
                 .FirstOrDefaultAsync(t => t.Id == id);
 
         /// <summary>The website's form, so the same field rules are checked.</summary>
@@ -194,6 +216,9 @@ namespace MyFinances.Controllers.Api
             SpenderId = r.Type == TransactionType.Expense ? r.SpenderId : null,
             Spender = r.Type == TransactionType.Expense ? r.Spender : null,
             OutsideArrangement = r.Type == TransactionType.Expense ? r.OutsideArrangement : null,
+            ProjectId = r.Type == TransactionType.Transfer ? null : r.ProjectId,
+            Project = r.Type == TransactionType.Transfer ? null : r.Project,
+            Intent = r.Type == TransactionType.Expense ? r.Intent : null,
             Notes = r.Notes
         };
 
@@ -210,6 +235,7 @@ namespace MyFinances.Controllers.Api
             CategoryId = t.CategoryId,
             CounterpartyId = t.CounterpartyId,
             SpenderId = t.SpenderId,
+            ProjectId = t.ProjectId,
             Notes = t.Notes
         };
 

@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace MyFinances.Entities
 {
@@ -79,6 +79,22 @@ namespace MyFinances.Entities
         Achieved,
         Paused,
         Cancelled
+    }
+
+    /// <summary>
+    /// What a goal is for. An emergency fund sits first by default and
+    /// its target follows months of essential spending; a sinking fund
+    /// has a due date and a monthly set-aside worked out from it.
+    /// </summary>
+    public enum GoalKind
+    {
+        Standard,
+
+        [Display(Name = "Emergency fund")]
+        Emergency,
+
+        [Display(Name = "Sinking fund")]
+        SinkingFund
     }
 
     public enum DebtDirection
@@ -325,6 +341,77 @@ namespace MyFinances.Entities
         CaseByCase
     }
 
+    /// <summary>
+    /// Where money coming in comes from. It sets the words the plan uses
+    /// and how sure the money is by default; the figures follow "how sure"
+    /// and how often, never the kind on its own.
+    /// </summary>
+    public enum IncomeKind
+    {
+        Job,
+
+        [Display(Name = "Own business")]
+        Business,
+
+        [Display(Name = "Side work or gigs")]
+        Casual,
+
+        [Display(Name = "Pocket money or allowance")]
+        Allowance,
+
+        [Display(Name = "Help from family or friends")]
+        Support,
+
+        [Display(Name = "Grant, bursary, pension or benefit")]
+        Benefit,
+
+        [Display(Name = "Rent, interest or investments")]
+        Investment,
+
+        Other
+    }
+
+    /// <summary>
+    /// How often money comes in. The plan is monthly: weekly counts as
+    /// 52 ÷ 12 weeks a month and every two weeks as 26 ÷ 12. Money that
+    /// comes whenever (Irregular) has no expected amount and is never
+    /// counted on; it shows as extra when it arrives.
+    /// </summary>
+    public enum IncomeFrequency
+    {
+        Weekly,
+
+        [Display(Name = "Every two weeks")]
+        Fortnightly,
+
+        Monthly,
+
+        [Display(Name = "Every three months")]
+        Quarterly,
+
+        Yearly,
+
+        [Display(Name = "Whenever it comes")]
+        Irregular
+    }
+
+    /// <summary>
+    /// What covered spending beyond a line's limit: another line with room
+    /// (a move), a savings goal such as the emergency fund (a withdrawal
+    /// from it), or the next cycle's plan (borrowed from that cycle's line).
+    /// </summary>
+    public enum DrawdownSource
+    {
+        [Display(Name = "Another line")]
+        Line,
+
+        [Display(Name = "A savings goal")]
+        Goal,
+
+        [Display(Name = "Next cycle's plan")]
+        NextCycle
+    }
+
     /// <summary>When a change to the plan starts. Cycles already gone never change.</summary>
     public enum PlanStart
     {
@@ -333,5 +420,96 @@ namespace MyFinances.Entities
 
         [Display(Name = "From the next cycle")]
         NextCycle
+    }
+
+    /// <summary>Where a project stands. Only active ones are offered in quick add.</summary>
+    public enum ProjectStatus
+    {
+        Planning,
+
+        Active,
+
+        Paused,
+
+        Done
+    }
+
+    /// <summary>
+    /// A personal project only spends. A business project also takes
+    /// sales in, so it shows a result; what the owner takes out is a
+    /// transfer and counts as neither.
+    /// </summary>
+    public enum ProjectKind
+    {
+        Personal,
+
+        Business
+    }
+
+    /// <summary>
+    /// Whether spending was planned, unplanned or on impulse: an optional
+    /// tag the person chooses, used only in reviews and the intent report.
+    /// Stored only as chosen; nothing is assumed. In a request, None takes
+    /// the tag off and an empty value leaves the entry as it was.
+    /// </summary>
+    public enum TransactionIntent
+    {
+        None = 0,
+
+        Planned = 1,
+
+        Unplanned = 2,
+
+        Impulse = 3
+    }
+    /// <summary>
+    /// What an import holds: entries (a statement or a transactions sheet),
+    /// or balances (one row per account, offered as the starting position).
+    /// </summary>
+    public enum ImportKind
+    {
+        Transactions = 0,
+
+        Balances = 1,
+
+        Pasted = 2
+    }
+
+    /// <summary>Where an imported row stands in review. Nothing is posted until the person says so.</summary>
+    public enum ImportRowStatus
+    {
+        Waiting = 0,
+
+        Posted = 1,
+
+        Skipped = 2
+    }
+
+    /// <summary>
+    /// Whether a plan line or a goal shows in the shared household view.
+    /// Private until the owner shares it: nothing is shared by default.
+    /// </summary>
+    public enum ShareVisibility
+    {
+        Private = 0,
+
+        Shared = 1
+    }
+
+    /// <summary>
+    /// Where a household share stands. Invited until the partner accepts
+    /// the link; Active while they can see the shared view; Revoked when
+    /// the owner stops it; Left when the partner leaves or closes their
+    /// account. Only Active gives access.
+    /// </summary>
+    public enum ShareStatus
+    {
+        Invited = 0,
+
+        Active = 1,
+
+        Revoked = 2,
+
+        Left = 3
     }
 }

@@ -20,11 +20,13 @@ namespace MyFinances.Services
     {
         private readonly ApplicationDbContext _context;
         private readonly LedgerService _ledger;
+        private readonly GoalService _goals;
 
-        public BillService(ApplicationDbContext context, LedgerService ledger)
+        public BillService(ApplicationDbContext context, LedgerService ledger, GoalService goals)
         {
             _context = context;
             _ledger = ledger;
+            _goals = goals;
         }
 
         public static BillState StateOf(Bill bill, DateOnly today)
@@ -48,6 +50,7 @@ namespace MyFinances.Services
                 .AsNoTracking()
                 .Include(b => b.Category)
                 .Include(b => b.Account)
+                .Include(b => b.Goal)
                 .OrderByDescending(b => b.IsActive)
                 .ThenBy(b => b.NextDueDate)
                 .ToListAsync();
@@ -57,9 +60,11 @@ namespace MyFinances.Services
 
         public async Task<ServiceResult> SaveAsync(int? id, BillFormViewModel form)
         {
-            var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == form.CategoryId);
+            // A payday saving transfer is not an expense, so it has no category.
+            var forGoal = id != null && await _context.Bills.AnyAsync(b => b.Id == id && b.GoalId != null);
+            var category = forGoal ? null : await _context.Categories.FirstOrDefaultAsync(c => c.Id == form.CategoryId);
 
-            if (category == null || category.Kind != CategoryKind.Expense)
+            if (!forGoal && (category == null || category.Kind != CategoryKind.Expense))
                 return ServiceResult.Refused("Pick an expense category for the bill.");
 
             if (form.AccountId != null)
@@ -94,7 +99,7 @@ namespace MyFinances.Services
             bill.Type = form.Type;
             bill.Amount = Money.Round(form.Amount);
             bill.Currency = form.Currency;
-            bill.CategoryId = category.Id;
+            bill.CategoryId = category?.Id;
             bill.AccountId = form.AccountId;
             bill.Frequency = form.Frequency;
             bill.NextDueDate = form.NextDueDate;
@@ -135,7 +140,32 @@ namespace MyFinances.Services
                 Notes = string.IsNullOrWhiteSpace(form.Notes) ? null : form.Notes.Trim()
             };
 
-            if (form.RecordExpense)
+            SavingsGoal? goal = null;
+
+            if (bill.GoalId is { } goalId)
+            {
+                // A payday saving transfer: the money goes towards the goal,
+                // moved into its account when it has one, never as an expense.
+                goal = await _context.SavingsGoals.FirstOrDefaultAsync(g => g.Id == goalId);
+
+                if (goal == null)
+                    return ServiceResult.Missing();
+
+                var from = form.AccountId ?? bill.AccountId;
+                var (contribution, error) = await _goals.PrepareAsync(goal, new ContributionFormViewModel
+                {
+                    Date = form.PaidDate,
+                    Amount = payment.Amount,
+                    OtherAccountId = goal.AccountId != null && from != goal.AccountId ? from : null,
+                    Notes = $"Payday transfer, due {dueDate:d MMM yyyy}"
+                });
+
+                if (contribution == null)
+                    return ServiceResult.Refused(error!);
+
+                contribution.BillPayment = payment;
+            }
+            else if (form.RecordExpense)
             {
                 var accountId = form.AccountId ?? bill.AccountId;
 
@@ -177,6 +207,14 @@ namespace MyFinances.Services
                 return ServiceResult.Refused($"The {dueDate:d MMM yyyy} payment has already been recorded.");
             }
 
+            if (goal != null)
+            {
+                return ServiceResult.Ok(
+                    $"{Money.Format(payment.Amount, bill.Currency)} put towards {goal.Name}" +
+                    (goal.Status == GoalStatus.Achieved ? ". Goal reached!" : ".") +
+                    $" Next payday transfer {bill.NextDueDate:d MMM yyyy}.");
+            }
+
             return ServiceResult.Ok(
                 $"{bill.Name} for {dueDate:d MMM yyyy} is paid" +
                 (form.RecordExpense ? " and the expense recorded." : ".") +
@@ -205,6 +243,23 @@ namespace MyFinances.Services
                 return ServiceResult.Refused("There is no payment to undo.");
 
             _context.Transactions.RemoveRange(latest.Transactions);
+
+            // A payday transfer's contribution, and the transfer it recorded, go too.
+            var contributions = await _context.GoalContributions
+                .Include(c => c.Transactions)
+                .Include(c => c.Goal)
+                .Where(c => c.BillPaymentId == latest.Id)
+                .ToListAsync();
+
+            foreach (var c in contributions)
+            {
+                _context.Transactions.RemoveRange(c.Transactions);
+                _context.GoalContributions.Remove(c);
+
+                if (c.Goal is { Status: GoalStatus.Achieved } g && await _goals.SavedAsync(g.Id) - c.Amount < g.TargetAmount)
+                    g.Status = GoalStatus.Active;
+            }
+
             _context.BillPayments.Remove(latest);
             bill.NextDueDate = latest.DueDate;
 
@@ -238,12 +293,18 @@ namespace MyFinances.Services
             if (bill == null)
                 return ServiceResult.Missing();
 
-            if (bill.Payments.Any(p => p.Transactions.Any()))
+            var moved = await _context.GoalContributions.AnyAsync(c => c.BillPayment!.BillId == id && c.Transactions.Any());
+
+            if (bill.Payments.Any(p => p.Transactions.Any()) || moved)
             {
                 return ServiceResult.Refused(
                     "Payments of this bill are in your ledger. Pause the bill instead to keep that history, " +
                     "or undo its payments first.");
             }
+
+            // Money a payday transfer put towards its goal stays with the goal.
+            foreach (var c in await _context.GoalContributions.Where(c => c.BillPayment!.BillId == id).ToListAsync())
+                c.BillPaymentId = null;
 
             _context.Bills.Remove(bill);
             await _context.SaveChangesAsync();

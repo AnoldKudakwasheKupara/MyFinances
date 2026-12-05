@@ -13,14 +13,16 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 	private readonly DataStore _data;
 	private readonly Session _session;
 	private readonly SyncService _sync;
+	private readonly Changes _changes;
 
 	private readonly Notice _notice = new();
 	private readonly VerticalStackLayout _body = new() { Spacing = 16 };
 
 	private int _id;
 
-	public TransactionPage(ApiClient api, DataStore data, Session session, SyncService sync)
+	public TransactionPage(ApiClient api, DataStore data, Session session, SyncService sync, Changes changes)
 	{
+		_changes = changes;
 		_api = api;
 		_data = data;
 		_session = session;
@@ -45,7 +47,11 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 	protected override async void OnAppearing()
 	{
 		base.OnAppearing();
+		await LoadAsync();
+	}
 
+	private async Task LoadAsync()
+	{
 		TransactionResponse? t = null;
 
 		try
@@ -140,6 +146,9 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 		if (t.Type == TransactionType.Expense)
 			Line("Spent by", t.SpenderName ?? MyFinances.Contracts.Household.NotRecorded);
 
+		if (t.ProjectName != null)
+			Line("Project", t.ProjectName);
+
 		if (t.ReportingCurrency != null && t.ReportingCurrency != t.Currency)
 		{
 			Line($"In {t.ReportingCurrency}", t.ReportingAmount == null
@@ -151,6 +160,9 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 
 		_body.Children.Add(new Border { Style = Parts.Style("Card"), Content = details });
 
+		if (t.Type == TransactionType.Expense && await CoverAsync(t) is { } cover)
+			_body.Children.Add(cover);
+
 		if (t.HasReceipt)
 			_body.Children.Add(await ReceiptAsync(t));
 
@@ -159,6 +171,10 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 			var linked = new Notice();
 			linked.Show("This entry was made by a bill, debt or savings goal, so it is changed from there.", Icons.Warning);
 			_body.Children.Add(linked);
+
+			if (await HistoryAsync(t) is { } linkedHistory)
+				_body.Children.Add(linkedHistory);
+
 			return;
 		}
 
@@ -179,6 +195,154 @@ public sealed class TransactionPage : ContentPage, IQueryAttributable
 			ColumnSpacing = 10,
 			Children = { delete, edit.Column(1) }
 		});
+
+		if (await HistoryAsync(t) is { } history)
+			_body.Children.Add(history);
+	}
+
+	/// <summary>
+	/// "Edit history": how the entry was recorded, then each change (the
+	/// field, before and after, how and when), newest first, with Undo
+	/// while the last save can still be taken back. Needs a connection.
+	/// </summary>
+	private async Task<View?> HistoryAsync(TransactionResponse t)
+	{
+		TransactionHistoryResponse h;
+
+		try
+		{
+			h = await _api.HistoryAsync(t.Id);
+		}
+		catch (Exception)
+		{
+			return null;
+		}
+
+		var format = _session.Me?.DateFormat;
+		string When(DateTime utc)
+		{
+			var local = utc.ToLocalTime();
+			return $"{Display.Date(DateOnly.FromDateTime(local), format)}, {local:HH:mm}";
+		}
+
+		var list = new VerticalStackLayout { Spacing = 0 };
+
+		void Row(string title, string sub)
+		{
+			if (list.Children.Count > 0)
+				list.Children.Add(new BoxView { Style = Parts.Style("Rule"), Margin = new Thickness(0, 8) });
+
+			list.Children.Add(new VerticalStackLayout
+			{
+				Spacing = 2,
+				Children =
+				{
+					new Label { Text = title, Style = Parts.Style("RowTitle") },
+					new Label { Text = sub, Style = Parts.Style("Muted") }
+				}
+			});
+		}
+
+		foreach (var c in h.Changes)
+		{
+			var masked = c.Field is "Amount" or "ToAmount" && Amounts.Hidden;
+			var before = masked ? Amounts.Mask : c.OldValue ?? "empty";
+			var after = masked ? Amounts.Mask : c.NewValue ?? "empty";
+			Row($"{c.Label}: {before} → {after}", $"{When(c.ChangedAt)} · {Capture.ByText(c.ChangedBy)}");
+		}
+
+		Row("Recorded", $"{When(h.CreatedAt)} · {Capture.ByText(h.CreatedBy)}");
+
+		var panel = new VerticalStackLayout
+		{
+			Spacing = 10,
+			Children =
+			{
+				new Label { Text = "Edit history", Style = Parts.Style("PanelTitle") },
+				list
+			}
+		};
+
+		if (h.CanUndo && !t.IsLinked)
+		{
+			if (h.UndoText != null)
+				panel.Children.Add(new Label { Text = h.UndoText, Style = Parts.Style("Muted") });
+
+			panel.Children.Add(Parts.SmallButton("Undo the last save", async () =>
+			{
+				try
+				{
+					var done = await _api.UndoAsync(t.Id);
+					Feedback.Done(done.Message);
+					_sync.Kick();
+
+					if (done.Deleted)
+						await Shell.Current.GoToAsync("..");
+					else
+						await LoadAsync();
+				}
+				catch (OfflineException)
+				{
+					_notice.Show("Undo needs a connection.");
+				}
+				catch (ApiException ex)
+				{
+					_notice.Show(ex.Message, Icons.Warning);
+				}
+			}).Let(b => b.HorizontalOptions = LayoutOptions.Start));
+		}
+
+		return new Border { Style = Parts.Style("Card"), Content = panel };
+	}
+
+	/// <summary>
+	/// When the entry took its line past its limit: "Cover the extra from:"
+	/// and what already covers it, with put back and undo. Needs a connection.
+	/// </summary>
+	private async Task<View?> CoverAsync(TransactionResponse t)
+	{
+		CoverOffer? offer;
+
+		try
+		{
+			offer = await _api.GetAsync<CoverOffer>($"plans/cover?transactionId={t.Id}");
+		}
+		catch (Exception)
+		{
+			return null;
+		}
+
+		if (offer == null || (offer.Extra <= 0 && offer.Existing.Count == 0))
+			return null;
+
+		var stack = new VerticalStackLayout { Spacing = 12 };
+
+		if (offer.Extra > 0)
+		{
+			stack.Children.Add(new Border
+			{
+				Style = Parts.Style("Card"),
+				Content = new VerticalStackLayout
+				{
+					Spacing = 8,
+					Children =
+					{
+						new Label { Text = $"{offer.Line} is past its limit", Style = Parts.Style("RowTitle") },
+						new Label { Text = $"{offer.Text.TrimEnd(':')} another line, a savings goal or next month's plan, or leave it over. Nothing is blocked either way.", Style = Parts.Style("Secondary") },
+						Parts.SmallButton("Choose", async () =>
+						{
+							if (await CoverParts.ChooseAsync(this, offer, _changes, _notice))
+								await LoadAsync();
+						}).Let(b => b.HorizontalOptions = LayoutOptions.Start)
+					}
+				}
+			});
+		}
+
+		if (CoverParts.Panel(this, offer.Existing, _changes, _notice, LoadAsync, "What covered this", showEntry: false) is { } panel)
+			stack.Children.Add(panel);
+
+		return stack;
 	}
 
 	/// <summary>A photo shows here; a PDF opens in the phone's own viewer.</summary>
