@@ -162,7 +162,7 @@ public sealed class TransactionFormPage : ContentPage, IQueryAttributable
 		var cancel = new Button { Text = "Cancel", Style = Parts.Style("LightButton") };
 		cancel.Clicked += async (_, _) => await Shell.Current.GoToAsync("..");
 
-		_categoryField = Parts.Field("Category", _category, error: _categoryError);
+		_categoryField = Parts.Field("Category", _category, hint: "Add, rename or delete categories in More, Categories. Only you see them.", error: _categoryError);
 
 		// Typed, or picked from the list; a new name is added when the entry is saved.
 		var pickPayer = new Button

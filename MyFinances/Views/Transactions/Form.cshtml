@@ -98,6 +98,7 @@
                             <option value="@c.Id" selected="@(c.Id == Model.ExpenseCategoryId)">@c.Name</option>
                         }
                     </select>
+                    <div class="form-text">Add, rename or delete categories in <a asp-controller="Categories" asp-action="Index">Categories</a>. Only you see them.</div>
                 </div>
 
                 <div class="col-md-6" data-show-for="Income">
@@ -109,6 +110,7 @@
                             <option value="@c.Id" selected="@(c.Id == Model.IncomeCategoryId)">@c.Name</option>
                         }
                     </select>
+                    <div class="form-text">Add, rename or delete categories in <a asp-controller="Categories" asp-action="Index">Categories</a>. Only you see them.</div>
                 </div>
 
                 <div class="col-md-6" data-show-for="Expense,Income,DebtOut,DebtIn">
