@@ -259,7 +259,7 @@ namespace MyFinances.Tests
                 Assert.Contains(words, result.Message);
             }
 
-            await Refused(new PlanRequest { Lines = [new PlanLineRequest { Value = 1 }] }, "category, a group or someone");
+            await Refused(new PlanRequest { Lines = [new PlanLineRequest { Value = 1 }] }, "needs a name");
             await Refused(new PlanRequest { Lines = [new PlanLineRequest { CategoryId = salary, Value = 1 }] }, "expense categories");
             await Refused(new PlanRequest { Lines = [new PlanLineRequest { CategoryId = food, Group = CategoryGroup.Needs, Value = 1 }] }, "not both");
             await Refused(new PlanRequest { Lines = [new PlanLineRequest { CategoryId = food, Value = 1 }, new PlanLineRequest { CategoryId = food, Value = 2 }] }, "twice");
@@ -270,6 +270,23 @@ namespace MyFinances.Tests
             await Refused(new PlanRequest { Incomes = [new PlanIncomeRequest { ExpectedAmount = 10 }] }, "who each income");
 
             Assert.False(await me.Db.Plans.AnyAsync());
+        }
+
+        [Fact]
+        public async Task A_line_needs_no_category_group_or_person_only_a_name()
+        {
+            await using var me = await Person.SignUpAsync(database);
+            var today = new DateOnly(2026, 3, 20);
+
+            var (result, _) = await me.Plans.SaveAsync(
+                new PlanRequest { Lines = [new PlanLineRequest { Name = "Rent", Value = 500 }] }, today);
+
+            Assert.True(result.Succeeded, result.Message);
+            var line = await me.Db.PlanLines.SingleAsync();
+            Assert.Equal("Rent", line.Name);
+            Assert.Null(line.CategoryId);
+            Assert.Null(line.Group);
+            Assert.Null(line.MemberId);
         }
 
         // ---------- Helpers ----------

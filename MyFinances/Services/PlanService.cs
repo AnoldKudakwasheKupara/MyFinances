@@ -376,11 +376,13 @@ namespace MyFinances.Services
                     if (namesPayee)
                         return (ServiceResult.Refused("Only a sub-line is for a payee. Put it under a line, such as Giving."), null);
 
-                    if (r.CategoryId == null && r.Group == null && r.MemberId == null && !hasSubs)
-                        return (ServiceResult.Refused("Each line needs a category, a group or someone in the household."), null);
-
+                    // A category, group or household member is optional: it is only what
+                    // spending is counted against. A line with none of them is a planned
+                    // amount of its own and is told apart by its name.
                     if (r.CategoryId == null && r.Group == null && r.MemberId == null && label == null)
-                        return (ServiceResult.Refused("A line with only sub-lines needs a name, such as Giving."), null);
+                        return (ServiceResult.Refused(hasSubs
+                            ? "A line with only sub-lines needs a name, such as Giving."
+                            : "A line with no category, group or person needs a name, such as Rent."), null);
 
                     if (r.CategoryId != null && r.Group != null)
                         return (ServiceResult.Refused("A line is for a category or a whole group, not both."), null);
