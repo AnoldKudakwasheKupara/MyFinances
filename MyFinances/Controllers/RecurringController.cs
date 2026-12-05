@@ -38,13 +38,7 @@ namespace MyFinances.Controllers
             var settings = await _preferences.GetAsync();
             var account = settings.DefaultAccountId ?? await _context.Accounts.Where(a => !a.IsArchived).OrderBy(a => a.Id).Select(a => (int?)a.Id).FirstOrDefaultAsync();
 
-            if (account == null)
-            {
-                TempData["FlashError"] = "Add an account first, so the money has somewhere to come from or go to.";
-                return RedirectToAction("Create", "Accounts");
-            }
-
-            return await FormAsync(new RecurringEntryRequest { Type = type, AccountId = account.Value, NextDate = UserPreferences.Today }, null);
+            return await FormAsync(new RecurringEntryRequest { Type = type, AccountId = account ?? 0, NextDate = UserPreferences.Today }, null);
         }
 
         [HttpPost]
@@ -103,7 +97,7 @@ namespace MyFinances.Controllers
         private async Task<IActionResult> FormAsync(RecurringEntryRequest form, int? id)
         {
             ViewData["Id"] = id;
-            ViewData["Accounts"] = await _context.Accounts.AsNoTracking().Where(a => !a.IsArchived || a.Id == form.AccountId || a.Id == form.ToAccountId).OrderBy(a => a.Name).ToListAsync();
+            ViewData["Accounts"] = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking().Where(a => !a.IsArchived || a.Id == form.AccountId || a.Id == form.ToAccountId).OrderBy(a => a.Name).ToListAsync();
             ViewData["Categories"] = await _context.Categories.AsNoTracking().Where(c => c.IsActive || c.Id == form.CategoryId).OrderBy(c => c.Name).ToListAsync();
             ViewData["Members"] = await _household.ListAsync();
             ViewData["Projects"] = await _context.Projects.AsNoTracking().Where(p => p.Status != ProjectStatus.Done || p.Id == form.ProjectId).OrderBy(p => p.Name).ToListAsync();
@@ -121,7 +115,7 @@ namespace MyFinances.Controllers
                 return NotFound();
 
             ViewData["ReturnUrl"] = returnUrl;
-            ViewData["Accounts"] = await _context.Accounts.AsNoTracking().Where(a => !a.IsArchived && a.Currency == entry.Currency).OrderBy(a => a.Name).ToListAsync();
+            ViewData["Accounts"] = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking().Where(a => !a.IsArchived && a.Currency == entry.Currency).OrderBy(a => a.Name).ToListAsync();
 
             return View(entry);
         }

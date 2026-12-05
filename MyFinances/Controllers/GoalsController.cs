@@ -32,7 +32,7 @@ namespace MyFinances.Controllers
         public async Task<IActionResult> Index() => View(new SavingsViewModel
         {
             Summary = await _savings.SummaryAsync(UserPreferences.Today),
-            Accounts = await _context.Accounts.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync()
+            Accounts = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync()
         });
 
         public async Task<IActionResult> Details(int id)
@@ -339,7 +339,7 @@ namespace MyFinances.Controllers
 
         private async Task<GoalFormViewModel> FillAsync(GoalFormViewModel form)
         {
-            form.Accounts = await _context.Accounts.AsNoTracking()
+            form.Accounts = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking()
                 .Where(a => !a.IsArchived || a.Id == form.AccountId)
                 .OrderBy(a => a.Name)
                 .ToListAsync();
@@ -376,13 +376,13 @@ namespace MyFinances.Controllers
                     NextDueDate = bill?.NextDueDate ?? today,
                     Frequency = bill?.Frequency ?? Frequency.Monthly
                 },
-                FromAccounts = await _context.Accounts.AsNoTracking()
+                FromAccounts = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking()
                     .Where(a => !a.IsArchived && a.Currency == progress.Goal.Currency && a.Id != progress.Goal.AccountId)
                     .OrderBy(a => a.Name)
                     .ToListAsync(),
                 Contributions = await ContributionsAsync(progress.Goal.Id),
                 Form = form ?? new ContributionFormViewModel(),
-                Accounts = await _context.Accounts.AsNoTracking()
+                Accounts = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking()
                     .Where(a => !a.IsArchived && a.Currency == progress.Goal.Currency && a.Id != progress.Goal.AccountId)
                     .OrderBy(a => a.Name)
                     .ToListAsync()

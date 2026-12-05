@@ -199,7 +199,7 @@ namespace MyFinances.Controllers
         }
 
         private Task<List<Entities.Account>> AccountsAsync() =>
-            _context.Accounts.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync();
+            _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync();
     }
 
     /// <summary>Activity › Rules: "when the description contains X, set the payer and category".</summary>

@@ -323,3 +323,13 @@
 .mf-table tr.day td { background: var(--surface-2); padding: 6px 12px; font: 800 11px var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .mf-table .table-sort { color: inherit; text-decoration: none; }
 .mf-table .table-sort.is-sorted { color: var(--brand-ink); }
+
+/* FormSteps (guide: Forms). Progress as dots, copied from the onboarding "Finish setting up" card,
+   with the step's name above. steps.js adds the bar and the Back and Next buttons. */
+.mf-steps { margin-bottom: 18px; }
+.mf-steps__label { font: 800 12px var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mf-steps__dots { display: flex; gap: 6px; padding: 8px 0 4px; }
+.mf-steps__dots i { flex: 1; height: 6px; border-radius: var(--r-pill); background: var(--surface-2); transition: background var(--t-fill, .2s); }
+.mf-steps__dots i.d { background: var(--brand); }
+[data-step][hidden] { display: none !important; }
+.form-actions button[hidden] { display: none !important; }

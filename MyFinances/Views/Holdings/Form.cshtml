@@ -21,9 +21,9 @@
 
 <div class="card form-card">
     <div class="card-body">
-        <form method="post">
+        <form method="post" data-steps>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-            <div class="row g-3">
+            <div data-step data-step-title="What it is"><div class="row g-3">
                 <div class="col-md-4">
                     <label asp-for="Kind" class="form-label"></label>
                     <select asp-for="Kind" class="form-select" asp-items="EnumText.Options<HoldingKind>(Model.Kind)"></select>
@@ -41,6 +41,8 @@
                     <label asp-for="Currency" class="form-label"></label>
                     <select asp-for="Currency" class="form-select" asp-items="EnumText.Options<Currency>(Model.Currency)"></select>
                 </div>
+            </div></div>
+            <div data-step data-step-title="The value"><div class="row g-3">
                 <div class="col-md-4">
                     <label asp-for="AcquiredOn" class="form-label"></label>
                     <input asp-for="AcquiredOn" class="form-control" type="date" />
@@ -51,6 +53,8 @@
                     <div id="amount-put-in-help" class="form-text">For an asset: what you paid for it or put in, so it can show what it has gained or lost. Spending on a project that builds it is added on its own.</div>
                     <span asp-validation-for="AmountPutIn" class="text-danger"></span>
                 </div>
+            </div></div>
+            <div data-step data-step-title="Notes"><div class="row g-3">
                 @if (!editing)
                 {
                     <div class="col-md-6">
@@ -77,6 +81,7 @@
                     <label asp-for="Notes" class="form-label"></label>
                     <textarea asp-for="Notes" class="form-control" rows="2"></textarea>
                 </div>
+            </div>
             </div>
             <div class="form-actions">
                 <a class="btn btn-light" href="@(editing ? Url.Action("Details", new { id = Model.Id }) : Url.Action("Index"))">Cancel</a>

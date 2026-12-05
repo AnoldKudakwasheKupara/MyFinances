@@ -173,7 +173,7 @@ namespace MyFinances.Controllers
 
         private async Task<SettingsViewModel> FillAsync(SettingsViewModel model)
         {
-            model.Accounts = await _context.Accounts
+            model.Accounts = await _context.Accounts.Where(a => !a.IsAutomatic)
                 .AsNoTracking()
                 .Where(a => !a.IsArchived)
                 .OrderBy(a => a.Name)

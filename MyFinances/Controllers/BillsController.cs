@@ -172,7 +172,7 @@ namespace MyFinances.Controllers
         private async Task<BillFormViewModel> FillAsync(BillFormViewModel form)
         {
             form.Categories = await _categories.ActiveAsync(CategoryKind.Expense, form.CategoryId);
-            form.Accounts = await _context.Accounts.AsNoTracking()
+            form.Accounts = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking()
                 .Where(a => !a.IsArchived || a.Id == form.AccountId)
                 .OrderBy(a => a.Name)
                 .ToListAsync();
@@ -193,7 +193,7 @@ namespace MyFinances.Controllers
                     .OrderByDescending(p => p.DueDate)
                     .ToListAsync(),
                 Form = form ?? new BillPaymentFormViewModel { Amount = bill.Amount, AccountId = bill.AccountId },
-                Accounts = await _context.Accounts.AsNoTracking()
+                Accounts = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking()
                     .Where(a => !a.IsArchived && a.Currency == bill.Currency)
                     .OrderBy(a => a.Name)
                     .ToListAsync()

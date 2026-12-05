@@ -35,7 +35,7 @@ namespace MyFinances.Controllers
                 List = list,
                 Show = view,
                 Selected = id == null ? null : await _people.LedgerAsync(id.Value),
-                Accounts = await _context.Accounts.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync()
+                Accounts = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync()
             });
         }
 

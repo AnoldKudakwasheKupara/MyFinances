@@ -194,7 +194,7 @@ namespace MyFinances.Controllers
 
         private async Task<DebtFormViewModel> FillAsync(DebtFormViewModel form)
         {
-            form.Accounts = await _context.Accounts.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync();
+            form.Accounts = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync();
             return form;
         }
 
@@ -216,7 +216,7 @@ namespace MyFinances.Controllers
                     .Where(t => t.DebtId == debt.Id)
                     .ToListAsync(),
                 Form = form ?? new DebtPaymentFormViewModel { Principal = Math.Min(debt.RepaymentAmount ?? 0, standing.Outstanding) },
-                Accounts = await _context.Accounts.AsNoTracking()
+                Accounts = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking()
                     .Where(a => !a.IsArchived && a.Currency == debt.Currency)
                     .OrderBy(a => a.Name)
                     .ToListAsync()

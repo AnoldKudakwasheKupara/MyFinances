@@ -349,36 +349,6 @@ namespace MyFinances.Services
         }
 
         /// <summary>
-        /// The account entries fall into when none was chosen: made once, in the
-        /// reporting currency, opening at nothing from long ago so no date is
-        /// refused. It is hidden from every account list and from net worth.
-        /// </summary>
-        private async Task<Account> AutomaticAccountAsync()
-        {
-            var account = await _context.Accounts.FirstOrDefaultAsync(a => a.IsAutomatic);
-
-            if (account != null)
-                return account;
-
-            var settings = await _context.UserSettings.FirstOrDefaultAsync();
-
-            account = new Account
-            {
-                Name = "Cash",
-                Type = AccountType.Cash,
-                Currency = settings?.ReportingCurrency ?? Currency.USD,
-                OpeningBalance = 0,
-                OpeningDate = new DateOnly(1970, 1, 1),
-                IsAutomatic = true
-            };
-
-            _context.Accounts.Add(account);
-            await _context.SaveChangesAsync();
-
-            return account;
-        }
-
-        /// <summary>
         /// Checks the request and copies it onto the row. Returns why it
         /// was refused, or null when the row is ready to save.
         /// <paramref name="existing"/> carries the row's earlier account
@@ -409,7 +379,7 @@ namespace MyFinances.Services
                 return "A transfer needs two accounts. Pick the one the money comes from.";
 
             var account = input.AccountId <= 0
-                ? await AutomaticAccountAsync()
+                ? await AutomaticAccount.GetAsync(_context)
                 : await _context.Accounts.FirstOrDefaultAsync(a => a.Id == input.AccountId);
 
             if (account == null)

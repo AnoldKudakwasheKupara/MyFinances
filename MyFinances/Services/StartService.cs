@@ -46,7 +46,7 @@ namespace MyFinances.Services
             var on = asOf ?? settings.LedgerStartDate ?? today;
             var movement = await _balances.MovementsAsync(on);
 
-            var accounts = (await _context.Accounts.AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync())
+            var accounts = (await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking().Where(a => !a.IsArchived).OrderBy(a => a.Name).ToListAsync())
                 .Select(a => new StartAccount(a.Id, a.Name, a.Type, a.Currency, a.OpeningBalance, a.OpeningDate,
                     a.OpeningBalance + movement.GetValueOrDefault(a.Id), a.IsArchived))
                 .ToList();

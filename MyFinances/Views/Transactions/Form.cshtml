@@ -80,7 +80,7 @@
                         <span data-show-for="Transfer">From account</span>
                     </label>
                     <select asp-for="AccountId" class="form-select" data-account-select>
-                        <option value="">No account</option>
+                        <option value="0">No account</option>
                         @foreach (var a in Model.Accounts)
                         {
                             <option value="@a.Id" data-currency="@a.Currency" selected="@(a.Id == Model.AccountId)">@a.Name (@a.Currency)@(a.IsArchived ? " — archived" : "")</option>

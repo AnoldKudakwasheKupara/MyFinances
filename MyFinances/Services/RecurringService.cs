@@ -118,7 +118,13 @@ namespace MyFinances.Services
             if (request.EndDate != null && request.EndDate < request.NextDate)
                 return (ServiceResult.Refused("The end date cannot be before the next date."), null);
 
-            var account = await _context.Accounts.FirstOrDefaultAsync(a => a.Id == request.AccountId);
+            // An account is optional; only a transfer needs two.
+            if (request.AccountId <= 0 && request.Type == TransactionType.Transfer)
+                return (ServiceResult.Refused("A transfer needs two accounts. Pick the one the money comes from."), null);
+
+            var account = request.AccountId <= 0
+                ? await AutomaticAccount.GetAsync(_context)
+                : await _context.Accounts.FirstOrDefaultAsync(a => a.Id == request.AccountId);
 
             if (account == null)
                 return (ServiceResult.Refused("Pick one of your accounts."), null);

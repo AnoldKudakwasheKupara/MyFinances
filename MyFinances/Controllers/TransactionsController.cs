@@ -65,7 +65,7 @@ namespace MyFinances.Controllers
             {
                 Filter = filter,
                 Results = await _search.PageAsync(filter),
-                Accounts = await _context.Accounts.AsNoTracking().OrderBy(a => a.IsArchived).ThenBy(a => a.Name).ToListAsync(),
+                Accounts = await _context.Accounts.Where(a => !a.IsAutomatic).AsNoTracking().OrderBy(a => a.IsArchived).ThenBy(a => a.Name).ToListAsync(),
                 Categories = await _context.Categories.AsNoTracking().OrderBy(c => c.Kind).ThenBy(c => c.Name).ToListAsync(),
                 ReportingCurrency = settings.ReportingCurrency,
                 TotalIn = totals.In,
@@ -400,7 +400,7 @@ namespace MyFinances.Controllers
 
             form.ReportingCurrency = (await _preferences.GetAsync()).ReportingCurrency;
 
-            form.Accounts = await _context.Accounts
+            form.Accounts = await _context.Accounts.Where(a => !a.IsAutomatic)
                 .AsNoTracking()
                 .Where(a => !a.IsAutomatic)
                 .Where(a => !a.IsArchived || keep.Contains(a.Id))
