@@ -208,6 +208,28 @@ namespace MyFinances.ViewModels
             : status == PlanLineStatus.Stretch || projected is PlanLineStatus.Over or PlanLineStatus.Stretch ? "exclamation-triangle"
             : "check-circle";
 
+        /// <summary>The guide's badge for a verdict (.mf-badge--ok, --stretch, --over).</summary>
+        public static string Badge(PlanVerdict verdict) => verdict switch
+        {
+            PlanVerdict.OnTrack => "mf-badge--ok",
+            PlanVerdict.AtRisk => "mf-badge--stretch",
+            _ => "mf-badge--over"
+        };
+
+        /// <summary>The guide's badge for a line: over, stretching or heading that way, or on track.</summary>
+        public static string Badge(PlanLineStatus status, PlanLineStatus? projected) =>
+            status == PlanLineStatus.Over ? "mf-badge--over"
+            : status == PlanLineStatus.Stretch || projected is PlanLineStatus.Over or PlanLineStatus.Stretch ? "mf-badge--stretch"
+            : "mf-badge--ok";
+
+        /// <summary>The tone class a plan bar takes (.mf-plan--over or --stretch), empty when fine.</summary>
+        public static string Bar(PlanLineStatus status) => status switch
+        {
+            PlanLineStatus.Over => "mf-plan--over",
+            PlanLineStatus.Stretch => "mf-plan--stretch",
+            _ => ""
+        };
+
         public static string Meter(PlanLineStatus status) => status switch
         {
             PlanLineStatus.Over => "is-over",

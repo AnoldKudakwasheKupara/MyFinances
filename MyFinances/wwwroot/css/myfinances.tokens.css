@@ -277,3 +277,32 @@
 .mf-effect__row small { display: block; color: var(--muted); font-size: 12px; }
 .mf-effect__key { color: var(--muted); font-weight: 700; }
 .mf-effect__change { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--brand-ink); }
+
+/* Web table, split layout and title line (guide: Tables and lists, and example W3, Plan Month).
+   .mf-table is the sticky-header table with right-aligned figures; put .r on a number cell.
+   .mf-split puts the table beside a side column (saving, suggestion) and stacks under 900px,
+   where .mf-table--stack turns each row into a labelled block (give each td a data-label). */
+.mf-topline { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+.mf-topline__spacer { flex: 1; }
+.mf-card--flush { padding: 0; overflow: hidden; }
+.mf-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.mf-table th { text-align: left; font: 800 11px var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
+.mf-table td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.mf-table .r { text-align: right; font-variant-numeric: tabular-nums; }
+.mf-table small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.mf-table tfoot td { font-weight: 800; border-bottom: 0; background: var(--surface-2); }
+.mf-table tr.is-selected td { background: var(--brand-soft); }
+.mf-table__name { font-weight: 700; color: var(--ink); text-decoration: none; }
+.mf-split { display: grid; grid-template-columns: 1.7fr 1fr; gap: 16px; align-items: start; }
+.mf-card--soft { background: var(--brand-soft); border-color: transparent; }
+@media (max-width: 900px) { .mf-split { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .mf-table--stack thead { display: none; }
+  .mf-table--stack tr { display: block; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .mf-table--stack td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 0; }
+  .mf-table--stack td::before { content: attr(data-label); color: var(--muted); font-weight: 700; }
+  .mf-table--stack td.mf-table__main { display: block; }
+  .mf-table--stack td.mf-table__main::before { content: none; }
+}
+
+.mf-plan--bare { padding: 6px 0 0; border: 0; }
