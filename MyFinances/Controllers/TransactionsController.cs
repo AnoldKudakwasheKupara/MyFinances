@@ -104,12 +104,6 @@ namespace MyFinances.Controllers
 
             await FillAsync(form);
 
-            if (!form.Accounts.Any())
-            {
-                TempData["FlashError"] = "Add an account first, so the money has somewhere to come from or go to.";
-                return RedirectToAction("Create", "Accounts");
-            }
-
             return View("Form", form);
         }
 
@@ -269,6 +263,7 @@ namespace MyFinances.Controllers
 
             form.Accounts = await _context.Accounts
                 .AsNoTracking()
+                .Where(a => !a.IsAutomatic)
                 .Where(a => !a.IsArchived || keep.Contains(a.Id))
                 .OrderBy(a => a.Name)
                 .ToListAsync();

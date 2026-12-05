@@ -14,7 +14,11 @@ namespace MyFinances.ViewModels
 
         public Currency Currency { get; init; }
 
+        /// <summary>Real accounts only: the automatic one is not counted.</summary>
         public bool HasAccounts { get; init; }
+
+        /// <summary>Accounts are optional, so the dashboard shows once there is an account or an entry.</summary>
+        public bool HasStarted => HasAccounts || HasTransactions;
 
         public bool HasTransactions { get; init; }
 

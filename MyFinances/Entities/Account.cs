@@ -36,6 +36,13 @@ namespace MyFinances.Entities
 
         public bool IsArchived { get; set; }
 
+        /// <summary>
+        /// Made quietly when an entry is saved with no account, so the
+        /// ledger always has somewhere to put it. Never shown in the account
+        /// lists, net worth or balance report, and never asked for.
+        /// </summary>
+        public bool IsAutomatic { get; set; }
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime UpdatedAt { get; set; }

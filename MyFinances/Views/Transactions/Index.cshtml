@@ -162,12 +162,6 @@
                 <p class="empty-text">Try a wider date range or fewer filters.</p>
                 <a class="btn btn-light" asp-action="Index">Clear filters</a>
             }
-            else if (!Model.HasAccounts)
-            {
-                <div class="empty-title">Add an account first</div>
-                <p class="empty-text">Transactions are recorded against an account, so start with where your money is.</p>
-                <a class="btn btn-primary" asp-controller="Accounts" asp-action="Create">Add account</a>
-            }
             else
             {
                 <div class="empty-title">No transactions yet</div>

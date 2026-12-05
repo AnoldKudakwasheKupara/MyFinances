@@ -75,11 +75,12 @@ namespace MyFinances.Services
                 Range = range,
                 Grain = grain,
                 Currency = currency,
-                HasAccounts = await _context.Accounts.AnyAsync(),
+                HasAccounts = await _context.Accounts.AnyAsync(a => !a.IsAutomatic),
                 HasTransactions = await _context.Transactions.AnyAsync()
             };
 
-            if (!model.HasAccounts)
+            // Accounts are optional: the dashboard is there once there is either one.
+            if (!model.HasStarted)
                 return model;
 
             var rates = await _currency.LoadAsync();

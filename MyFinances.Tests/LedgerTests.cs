@@ -71,6 +71,36 @@ namespace MyFinances.Tests
         }
 
         [Fact]
+        public async Task An_entry_needs_no_account_and_the_quiet_one_it_uses_stays_out_of_sight()
+        {
+            await using var me = await Person.SignUpAsync(database);
+            var salary = await me.CategoryAsync("Salary");
+
+            var income = (string description) => me.Ledger.CreateAsync(new TransactionInput
+            {
+                Type = TransactionType.Income, Amount = 50, AccountId = 0, CategoryId = salary,
+                Date = new DateOnly(2026, 3, 5), Description = description
+            });
+
+            Assert.True((await income("First")).Succeeded);
+            Assert.True((await income("Second")).Succeeded);
+
+            // Both went to one automatic account, which no list or balance shows.
+            Assert.Equal(2, await me.Db.Transactions.CountAsync());
+            Assert.Equal(1, await me.Db.Accounts.CountAsync(a => a.IsAutomatic));
+            Assert.Empty(await me.Balances.BalancesAsync());
+
+            // A transfer still needs real accounts.
+            var transfer = await me.Ledger.CreateAsync(new TransactionInput
+            {
+                Type = TransactionType.Transfer, Amount = 10, AccountId = 0,
+                Date = new DateOnly(2026, 3, 5), Description = "Move"
+            });
+
+            Assert.False(transfer.Succeeded);
+        }
+
+        [Fact]
         public async Task A_transfer_to_the_same_account_is_refused()
         {
             await using var me = await Person.SignUpAsync(database);

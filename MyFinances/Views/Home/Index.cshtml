@@ -94,12 +94,12 @@
         <span class="dash-eyebrow"><i class="bi bi-calendar-day" aria-hidden="true"></i> @MyFinances.Services.Clock.Today.ToString("dddd, d MMMM yyyy")</span>
         <h1>@greeting@if (!string.IsNullOrEmpty(name)) {<text>, <span class="dash-name">@name</span></text>}</h1>
         <p class="dash-lede">Here's where your money stands.</p>
-        @if (Model.HasAccounts)
+        @if (Model.HasStarted)
         {
             <div class="dash-meta">@Preferences.Date(Model.Range.Start) – @Preferences.Date(Model.Range.End)</div>
         }
     </div>
-    @if (Model.HasAccounts)
+    @if (Model.HasStarted)
     {
         <div class="dash-actions">
             <form method="get" class="period-picker" aria-label="Reporting period">
@@ -118,25 +118,21 @@
     }
 </div>
 
-@if (!Model.HasAccounts || !Model.HasTransactions)
+@if (!Model.HasTransactions)
 {
     <div class="card mb-4">
         <div class="empty-state">
             <div class="empty-icon"><i class="bi bi-rocket-takeoff" aria-hidden="true"></i></div>
             <div class="empty-title">Let's get your finances in one place</div>
             <p class="empty-text">
-                Two steps and your dashboard comes alive: add the accounts you keep money in,
-                with what they hold today, then record what comes in and goes out.
+                Record what comes in and goes out and your dashboard comes alive.
+                Accounts are there if you want balances, and you can add them any time.
             </p>
             <div class="d-flex gap-2 justify-content-center flex-wrap">
+                <a class="btn btn-primary" asp-controller="Transactions" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Record a transaction</a>
                 @if (!Model.HasAccounts)
                 {
-                    <a class="btn btn-primary" asp-controller="Accounts" asp-action="Create"><i class="bi bi-1-circle" aria-hidden="true"></i> Add your first account</a>
-                }
-                else
-                {
-                    <a class="btn btn-light" asp-controller="Accounts" asp-action="Index"><i class="bi bi-check2-circle" aria-hidden="true"></i> Accounts added</a>
-                    <a class="btn btn-primary" asp-controller="Transactions" asp-action="Create"><i class="bi bi-2-circle" aria-hidden="true"></i> Record a transaction</a>
+                    <a class="btn btn-light" asp-controller="Accounts" asp-action="Create">Add an account</a>
                 }
             </div>
         </div>
@@ -144,7 +140,7 @@
 
 }
 
-@if (Model.HasAccounts)
+@if (Model.HasStarted)
 {
 
 @if (Model.Month != null)

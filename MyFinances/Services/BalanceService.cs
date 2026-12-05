@@ -69,6 +69,7 @@ namespace MyFinances.Services
         {
             var accounts = await _context.Accounts
                 .AsNoTracking()
+                .Where(a => !a.IsAutomatic)
                 .Where(a => includeArchived || !a.IsArchived)
                 .OrderBy(a => a.IsArchived)
                 .ThenBy(a => a.Name)
