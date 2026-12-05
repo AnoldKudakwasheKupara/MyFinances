@@ -43,7 +43,7 @@
     <div class="row g-3">
 
         <div class="col-lg-6">
-            <div class="card h-100">
+            <div class="mf-card" style="height:100%">
                 <div class="card-header"><span class="panel-title">You and your money</span></div>
                 <div class="card-body">
 
@@ -89,7 +89,7 @@
         </div>
 
         <div class="col-lg-6">
-            <div class="card h-100">
+            <div class="mf-card" style="height:100%">
                 <div class="card-header"><span class="panel-title">Display</span></div>
                 <div class="card-body">
 
@@ -133,8 +133,12 @@
             </div>
         </div>
 
+        <div class="col-12">
+            <details class="mf-more" @(ViewData.ModelState.IsValid ? null : "open")>
+                <summary>More settings <small>budgets, reminders, tips, hide amounts</small></summary>
+                <div class="mf-more__body"><div class="row g-3" style="padding-top:8px">
         <div class="col-lg-6">
-            <div class="card h-100">
+            <div class="mf-card" style="height:100%">
                 <div class="card-header"><span class="panel-title">Budgets</span></div>
                 <div class="card-body">
                     <div class="row g-2">
@@ -155,7 +159,7 @@
         </div>
 
         <div class="col-lg-6">
-            <div class="card h-100">
+            <div class="mf-card" style="height:100%">
                 <div class="card-header"><span class="panel-title">Reminders</span></div>
                 <div class="card-body">
                     <div class="mb-3">
@@ -176,7 +180,7 @@
         </div>
 
         <div class="col-lg-6">
-            <div class="card h-100">
+            <div class="mf-card" style="height:100%">
                 <div class="card-header"><span class="panel-title">Watch list and tips</span></div>
                 <div class="card-body">
                     <p class="small mb-3">Home lists what needs attention, at most five items. <a asp-controller="Watch" asp-action="Index">Choose what it watches</a>: mute a rule or change when it speaks up.</p>
@@ -194,10 +198,14 @@
             </div>
         </div>
 
+                </div></div>
+            </details>
+        </div>
+
     </div>
 
     <div class="form-actions">
-        <button type="submit" class="btn btn-primary">Save settings</button>
+        <button type="submit" class="mf-btn mf-btn--primary">Save settings</button>
     </div>
 
 </form>
