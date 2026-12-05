@@ -1,3 +1,4 @@
 ﻿@{
-    Layout = "_Layout";
+    // The New entry dialog fetches the form on its own, without the page frame.
+    Layout = Context.Request.Headers.ContainsKey("X-Dialog") ? null : "_Layout";
 }

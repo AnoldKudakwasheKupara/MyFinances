@@ -82,7 +82,11 @@
 
             if (add) {
                 event.preventDefault();
-                window.location.assign(add.getAttribute("href"));
+                if (window.mfOpenEntry) {
+                    window.mfOpenEntry(add.getAttribute("href"));
+                } else {
+                    window.location.assign(add.getAttribute("href"));
+                }
             }
         } else if (key === "/") {
             var search = document.getElementById("topbar-q");
