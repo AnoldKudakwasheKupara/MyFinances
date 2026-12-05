@@ -400,6 +400,13 @@ namespace MyFinances.Controllers
 
             form.ReportingCurrency = (await _preferences.GetAsync()).ReportingCurrency;
 
+            var since = UserPreferences.Today.AddDays(-90);
+            form.CategoryUse = await _context.Transactions
+                .Where(t => t.CategoryId != null && t.Date >= since)
+                .GroupBy(t => t.CategoryId!.Value)
+                .Select(g => new { g.Key, N = g.Count() })
+                .ToDictionaryAsync(x => x.Key, x => x.N);
+
             form.Accounts = await _context.Accounts.Where(a => !a.IsAutomatic)
                 .AsNoTracking()
                 .Where(a => !a.IsAutomatic)

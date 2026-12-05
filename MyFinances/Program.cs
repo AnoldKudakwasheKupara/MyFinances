@@ -245,7 +245,18 @@ builder.Services.Configure<GzipCompressionProviderOptions>(options =>
 
 builder.Services.AddRateLimiter(SignInLimits.Configure);
 
-builder.Services.AddControllersWithViews(options => options.Filters.Add<HideAmountsFilter>())
+builder.Services.AddControllersWithViews(options =>
+    {
+        options.Filters.Add<HideAmountsFilter>();
+
+        // Plain wording for the framework's own refusals, on every form.
+        var messages = options.ModelBindingMessageProvider;
+        messages.SetAttemptedValueIsInvalidAccessor((value, field) => string.IsNullOrWhiteSpace(value)
+            ? $"Enter {field.ToLowerInvariant()}."
+            : $"\"{value}\" does not work for {field.ToLowerInvariant()}.");
+        messages.SetValueMustNotBeNullAccessor(field => $"Enter {field.ToLowerInvariant()}.");
+        messages.SetMissingBindRequiredValueAccessor(field => $"Enter {field.ToLowerInvariant()}.");
+    })
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

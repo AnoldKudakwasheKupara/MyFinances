@@ -28,6 +28,9 @@ namespace MyFinances.ViewModels
         /// <summary>Shown beside the amount while no account is chosen (accounts are optional).</summary>
         public Currency ReportingCurrency { get; set; }
 
+        /// <summary>Entries per category over the last 90 days, so the most used categories become the first tiles.</summary>
+        public Dictionary<int, int> CategoryUse { get; set; } = new();
+
         [Display(Name = "Amount received")]
         [Range(0.01, 9_999_999_999_999, ErrorMessage = "Enter the amount that arrived.")]
         public decimal? ToAmount { get; set; }

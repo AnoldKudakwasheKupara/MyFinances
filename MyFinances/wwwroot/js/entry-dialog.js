@@ -49,7 +49,8 @@
         form.setAttribute("action", "/Transactions/Create");
 
         var s = document.createElement("script");
-        s.src = "/js/transaction-form.js";
+        // A fresh copy each time, so a changed script is never served from the browser cache.
+        s.src = "/js/transaction-form.js?v=" + Date.now();
         body.appendChild(s);
 
         var bad = form.querySelector(".input-validation-error");
