@@ -5,6 +5,10 @@
     await Preferences.GetAsync();
     var sortable = ViewData["Filter"] as TransactionFilter;
 
+    // Grouped by day only when the list is in date order; any other sort reads as one run.
+    var byDay = sortable == null || sortable.Sort == "date";
+    DateOnly? lastDay = null;
+
     string SortLink(string key, string text)
     {
         if (sortable == null)
@@ -19,16 +23,15 @@
     }
 }
 
-<div class="table-responsive">
-    <table class="table table-hover table-stack">
+<div style="overflow-x:auto">
+    <table class="mf-table mf-table--stack">
         <thead>
             <tr>
                 <th>@Html.Raw(SortLink("date", "Date"))</th>
                 <th>@Html.Raw(SortLink("description", "Description"))</th>
                 <th>Category</th>
                 <th>Account</th>
-                <th>Type</th>
-                <th class="text-end">@Html.Raw(SortLink("amount", "Amount"))</th>
+                <th class="r">@Html.Raw(SortLink("amount", "Amount"))</th>
             </tr>
         </thead>
         <tbody>
@@ -38,18 +41,28 @@
                 var signed = t.Type == TransactionType.Transfer
                     ? Money.Format(effect, currency)
                     : Money.Signed(effect, currency);
+                var kind = Display.AmountClass(t, effect);
+
+                if (byDay && lastDay != t.Date)
+                {
+                    lastDay = t.Date;
+                    <tr class="day"><td colspan="5">@Preferences.Date(t.Date)</td></tr>
+                }
 
                 <tr>
-                    <td data-label="Date" class="text-nowrap">@Preferences.Date(t.Date)</td>
-                    <td data-label="Description">
-                        <a class="row-title" asp-controller="Transactions" asp-action="Details" asp-route-id="@t.Id">@t.Description</a>
+                    <td data-label="Date" style="white-space:nowrap">@(byDay ? "" : Preferences.Date(t.Date))</td>
+                    <td class="mf-table__main" data-label="Description">
+                        <a class="mf-table__name" asp-controller="Transactions" asp-action="Details" asp-route-id="@t.Id">@t.Description</a>
                         @if (t.ReceiptPath != null)
                         {
-                            <i class="bi bi-paperclip text-muted" title="Has a receipt" aria-label="Has a receipt"></i>
+                            <i class="bi bi-paperclip" aria-label="Has a receipt" title="Has a receipt" style="color:var(--muted)"></i>
                         }
-                        @if (t.Party != null || t.Spender != null)
-                        {
+                        @{
                             var who = new List<string>();
+                            if (t.Type is TransactionType.Transfer or TransactionType.DebtIn or TransactionType.DebtOut)
+                            {
+                                who.Add(t.Type.Text());
+                            }
                             if (t.Party != null)
                             {
                                 who.Add((t.Type is TransactionType.Income or TransactionType.DebtIn ? "from " : "to ") + t.Party.Name);
@@ -58,42 +71,43 @@
                             {
                                 who.Add("spent by " + t.Spender.Name);
                             }
-                            <span class="row-sub">@string.Join(" · ", who)</span>
+                        }
+                        @if (who.Count > 0)
+                        {
+                            <small>@string.Join(" · ", who)</small>
                         }
                     </td>
                     <td data-label="Category">
                         @if (t.Category != null)
                         {
-                            <span class="d-inline-flex align-items-center gap-2"><i class="bi bi-@t.Category.Icon text-muted" aria-hidden="true"></i>@t.Category.Name</span>
+                            <span style="display:inline-flex; align-items:center; gap:8px"><i class="bi bi-@t.Category.Icon" aria-hidden="true" style="color:var(--muted)"></i>@t.Category.Name</span>
                         }
                         else if (t.Type == TransactionType.Transfer)
                         {
-                            <span class="text-muted">Between accounts</span>
+                            <span style="color:var(--muted)">Between accounts</span>
                         }
                         else
                         {
-                            <span class="text-muted">—</span>
+                            <span style="color:var(--muted)">—</span>
                         }
                     </td>
                     <td data-label="Account">
-                        @t.Account?.Name
+                        @* Accounts are optional: the quiet automatic one is never named. *@
+                        @(t.Account is { IsAutomatic: false } ? t.Account.Name : "")
                         @if (t.Type == TransactionType.Transfer)
                         {
-                            <span class="row-sub">to @t.ToAccount?.Name</span>
+                            <small>to @t.ToAccount?.Name</small>
                         }
                     </td>
-                    <td data-label="Type"><span class="status-pill @Display.TypeTone(t.Type)">@t.Type.Text()</span></td>
-                    <td data-label="Amount" class="text-end">
-                        <span class="amount num @Display.AmountClass(t, effect)">@signed</span>
+                    <td class="r" data-label="Amount">
+                        <span class="mf-amt @(kind == "in" ? "mf-amt--in" : kind == "out" ? "mf-amt--out" : "") num">@signed</span>
                         @if (t.Type == TransactionType.Transfer && t.ToAccount != null && t.ToAccount.Currency != t.Currency)
                         {
-                            <span class="amount-sub">received @Money.Format(t.ToAmount ?? 0, t.ToAccount.Currency)</span>
+                            <small>received @Money.Format(t.ToAmount ?? 0, t.ToAccount.Currency)</small>
                         }
                         else if (t.ReportingCurrency != null && t.ReportingCurrency != t.Currency)
                         {
-                            <span class="amount-sub">
-                                @(t.ReportingAmount == null ? "no rate yet" : "≈ " + Money.Format(t.ReportingAmount.Value, t.ReportingCurrency.Value))
-                            </span>
+                            <small>@(t.ReportingAmount == null ? "no rate yet" : "≈ " + Money.Format(t.ReportingAmount.Value, t.ReportingCurrency.Value))</small>
                         }
                     </td>
                 </tr>

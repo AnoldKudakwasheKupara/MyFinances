@@ -23,14 +23,14 @@
 <div class="page-head">
     <div>
         <h1 class="page-heading">@ViewData["Title"]</h1>
-        <p class="page-lede">Money in, money out, a move between your own accounts, or money lent or borrowed. Transfers and loans are never counted as income or spending.</p>
+        <p class="page-lede">Out, In, Move, Lend or Borrow. Moves and loans are never counted as income or spending.</p>
     </div>
 </div>
 
-<div class="card form-card">
-    <div class="card-body">
+<div class="mf-card form-card">
+    <div>
 
-        <form method="post" enctype="multipart/form-data" id="transaction-form">
+        <form method="post" enctype="multipart/form-data" id="transaction-form" data-default-currency="@Model.ReportingCurrency">
 
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
@@ -160,16 +160,27 @@
                     <span asp-validation-for="DueDate" class="text-danger"></span>
                 </div>
 
-                @if (Model.Arrangements.Any())
-                {
-                    <div class="col-12" data-show-for="Expense">
-                        <div class="form-check" data-arrangement data-arrangements="@System.Text.Json.JsonSerializer.Serialize(Model.Arrangements)" data-editing="@(editing ? "true" : "false")" hidden>
-                            <input asp-for="OutsideArrangement" class="form-check-input" />
-                            <label asp-for="OutsideArrangement" class="form-check-label"></label>
-                            <div class="form-text" data-arrangement-note></div>
-                        </div>
+                <div class="col-md-6" data-show-for="Transfer">
+                    <label asp-for="ToAccountId" class="form-label"></label>
+                    <select asp-for="ToAccountId" class="form-select" data-account-select>
+                        <option value="">Choose an account</option>
+                        @foreach (var a in Model.Accounts)
+                        {
+                            <option value="@a.Id" data-currency="@a.Currency" selected="@(a.Id == Model.ToAccountId)">@a.Name (@a.Currency)@(a.IsArchived ? " — archived" : "")</option>
+                        }
+                    </select>
+                    <span asp-validation-for="ToAccountId" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6" data-show-for="Transfer" data-cross-currency hidden>
+                    <label asp-for="ToAmount" class="form-label"></label>
+                    <div class="input-group">
+                        <span class="input-group-text" data-currency-of="ToAccountId">—</span>
+                        <input asp-for="ToAmount" class="form-control num" type="number" step="0.01" min="0.01" inputmode="decimal" />
                     </div>
-                }
+                    <div class="form-text" data-rate-hint>The two accounts use different currencies, so enter what arrived. The rate is recorded with the transfer.</div>
+                    <span asp-validation-for="ToAmount" class="text-danger"></span>
+                </div>
 
                 <div class="col-md-6" data-show-for="Expense">
                     @{ var typedSpender = !string.IsNullOrWhiteSpace(Model.SpenderName); }
@@ -197,6 +208,21 @@
                     <span asp-validation-for="SpenderId" class="text-danger"></span>
                     <span asp-validation-for="SpenderName" class="text-danger"></span>
                 </div>
+
+                <div class="col-12">
+                    <details class="mf-more" @(editing || !ViewData.ModelState.IsValid || !string.IsNullOrWhiteSpace(Model.Notes) || Model.Intent != null || Model.ProjectId != null || Model.OutsideArrangement || Model.ExistingReceiptName != null ? "open" : null)>
+                        <summary>More details <small>planned or not, project, note, receipt</small></summary>
+                        <div class="mf-more__body"><div class="row g-3">
+                @if (Model.Arrangements.Any())
+                {
+                    <div class="col-12" data-show-for="Expense">
+                        <div class="form-check" data-arrangement data-arrangements="@System.Text.Json.JsonSerializer.Serialize(Model.Arrangements)" data-editing="@(editing ? "true" : "false")" hidden>
+                            <input asp-for="OutsideArrangement" class="form-check-input" />
+                            <label asp-for="OutsideArrangement" class="form-check-label"></label>
+                            <div class="form-text" data-arrangement-note></div>
+                        </div>
+                    </div>
+                }
 
                 <div class="col-md-6" data-show-for="Expense">
                     <span class="form-label d-block" id="intent-label">Was it planned? <span class="text-muted fw-normal">(optional)</span></span>
@@ -233,28 +259,6 @@
                     </div>
                 }
 
-                <div class="col-md-6" data-show-for="Transfer">
-                    <label asp-for="ToAccountId" class="form-label"></label>
-                    <select asp-for="ToAccountId" class="form-select" data-account-select>
-                        <option value="">Choose an account</option>
-                        @foreach (var a in Model.Accounts)
-                        {
-                            <option value="@a.Id" data-currency="@a.Currency" selected="@(a.Id == Model.ToAccountId)">@a.Name (@a.Currency)@(a.IsArchived ? " — archived" : "")</option>
-                        }
-                    </select>
-                    <span asp-validation-for="ToAccountId" class="text-danger"></span>
-                </div>
-
-                <div class="col-md-6" data-show-for="Transfer" data-cross-currency hidden>
-                    <label asp-for="ToAmount" class="form-label"></label>
-                    <div class="input-group">
-                        <span class="input-group-text" data-currency-of="ToAccountId">—</span>
-                        <input asp-for="ToAmount" class="form-control num" type="number" step="0.01" min="0.01" inputmode="decimal" />
-                    </div>
-                    <div class="form-text" data-rate-hint>The two accounts use different currencies, so enter what arrived. The rate is recorded with the transfer.</div>
-                    <span asp-validation-for="ToAmount" class="text-danger"></span>
-                </div>
-
                 <div class="col-12">
                     <label asp-for="Notes" class="form-label"></label>
                     <textarea asp-for="Notes" class="form-control" rows="2" placeholder="Optional"></textarea>
@@ -277,15 +281,19 @@
                     <div class="form-text">Optional. PDF, JPG, PNG or WebP, up to 5 MB.@(Model.ExistingReceiptName != null ? " A new file replaces the current one." : "")</div>
                 </div>
 
+                        </div></div>
+                    </details>
+                </div>
+
             </div>
 
             <div class="form-actions">
-                <a class="btn btn-light" href="@(editing ? Url.Action("Details", new { id = Model.Id }) : Url.Action("Index"))">Cancel</a>
+                <a class="mf-btn mf-btn--ghost" href="@(editing ? Url.Action("Details", new { id = Model.Id }) : Url.Action("Index"))">Cancel</a>
                 @if (!editing)
                 {
-                    <button type="submit" class="btn btn-light" name="next" value="another">Save and add another</button>
+                    <button type="submit" class="mf-btn mf-btn--outline" name="next" value="another">Save and add another</button>
                 }
-                <button type="submit" class="btn btn-primary">@(editing ? "Save changes" : "Save")</button>
+                <button type="submit" class="mf-btn mf-btn--primary">@(editing ? "Save changes" : "Save")</button>
             </div>
 
         </form>

@@ -39,7 +39,8 @@
 
         form.querySelectorAll("[data-currency-of]").forEach(function (badge) {
             var select = form.querySelector("#" + badge.dataset.currencyOf);
-            badge.textContent = currencyOf(select) || "—";
+            // With no account chosen, an entry is in the reporting currency.
+            badge.textContent = currencyOf(select) || (badge.dataset.currencyOf === "AccountId" && form.dataset.defaultCurrency) || "—";
         });
 
         var crosses = type === "Transfer" &&

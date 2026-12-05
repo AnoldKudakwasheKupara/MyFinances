@@ -398,6 +398,8 @@ namespace MyFinances.Controllers
         {
             var keep = new[] { existing?.AccountId ?? 0, existing?.ToAccountId ?? 0 };
 
+            form.ReportingCurrency = (await _preferences.GetAsync()).ReportingCurrency;
+
             form.Accounts = await _context.Accounts
                 .AsNoTracking()
                 .Where(a => !a.IsAutomatic)

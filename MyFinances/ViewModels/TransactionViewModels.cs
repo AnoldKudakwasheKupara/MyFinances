@@ -25,6 +25,9 @@ namespace MyFinances.ViewModels
         [Display(Name = "To account")]
         public int? ToAccountId { get; set; }
 
+        /// <summary>Shown beside the amount while no account is chosen (accounts are optional).</summary>
+        public Currency ReportingCurrency { get; set; }
+
         [Display(Name = "Amount received")]
         [Range(0.01, 9_999_999_999_999, ErrorMessage = "Enter the amount that arrived.")]
         public decimal? ToAmount { get; set; }

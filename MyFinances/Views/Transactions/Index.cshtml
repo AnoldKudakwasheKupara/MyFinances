@@ -29,13 +29,23 @@
 
 <partial name="_PendingTray" />
 
-<div class="card mb-3">
-    <div class="card-body">
-        <form method="get" class="filter-bar" role="search" aria-label="Filter transactions">
-            <div style="grid-column: span 2">
-                <label class="form-label" for="q">Search</label>
-                <input class="form-control" id="q" name="q" value="@f.Q" placeholder="Description, notes, category or name" />
+<div class="mf-card" style="margin-bottom:16px">
+    <div>
+        <form method="get" role="search" aria-label="Filter transactions">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end">
+                <div style="flex:1; min-width:220px">
+                    <label class="mf-field__label" for="q">Search</label>
+                    <input class="form-control" id="q" name="q" value="@f.Q" placeholder="Description, notes, category or name" />
+                </div>
+                <button class="mf-btn mf-btn--primary" type="submit"><i class="bi bi-search" aria-hidden="true"></i> Search</button>
+                @if (f.IsFiltered)
+                {
+                    <a class="mf-btn mf-btn--ghost" asp-action="Index">Clear</a>
+                }
             </div>
+            <details class="mf-more" style="margin-top:12px" @(f.From != null || f.To != null || f.AccountId != null || f.CategoryId != null || f.Type != null || f.SpenderId != null || f.ProjectId != null ? "open" : null)>
+                <summary>More filters <small>dates, account, category, type</small></summary>
+                <div class="mf-more__body"><div class="filter-bar" style="padding-top:8px">
             <div>
                 <label class="form-label" for="from">From</label>
                 <input class="form-control" id="from" name="from" type="date" value="@f.From?.ToString("yyyy-MM-dd")" />
@@ -115,12 +125,10 @@
                 <input type="hidden" name="asc" value="true" />
             }
             <div class="filter-actions">
-                <button class="btn btn-primary" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Filter</button>
-                @if (f.IsFiltered)
-                {
-                    <a class="btn btn-light" asp-action="Index">Clear</a>
-                }
+                <button class="mf-btn mf-btn--outline" type="submit"><i class="bi bi-funnel" aria-hidden="true"></i> Apply filters</button>
             </div>
+                </div></div>
+            </details>
         </form>
         @if (Model.CounterpartyName != null)
         {
