@@ -90,8 +90,8 @@
             </div>
 
             <div class="form-actions">
-                <a class="btn btn-light" href="@(editing ? Url.Action("Details", new { id = Model.Id }) : Url.Action("Index"))">Cancel</a>
-                <button class="btn btn-primary" type="submit">@(editing ? "Save changes" : "Add bill")</button>
+                <a class="mf-btn mf-btn--outline" href="@(editing ? Url.Action("Details", new { id = Model.Id }) : Url.Action("Index"))">Cancel</a>
+                <button class="mf-btn mf-btn--primary" type="submit">@(editing ? "Save changes" : "Add bill")</button>
             </div>
         </form>
     </div>

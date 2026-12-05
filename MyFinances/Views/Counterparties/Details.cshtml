@@ -14,12 +14,12 @@
             @c.Kind.Text()@(c.Relationship != null ? " · " + c.Relationship : "")
             @if (!c.IsActive)
             {
-                <span class="status-pill tone-slate ms-1">Hidden from the pickers</span>
+                <span class="mf-badge mf-badge--info ms-1">Hidden from the pickers</span>
             }
         </p>
     </div>
     <div class="page-actions">
-        <a class="btn btn-light" asp-controller="Transactions" asp-action="Index" asp-route-counterpartyId="@c.Id"><i class="bi bi-list-ul" aria-hidden="true"></i> All their entries</a>
+        <a class="mf-btn mf-btn--outline" asp-controller="Transactions" asp-action="Index" asp-route-counterpartyId="@c.Id"><i class="bi bi-list-ul" aria-hidden="true"></i> All their entries</a>
     </div>
 </div>
 
@@ -154,13 +154,13 @@
                         </div>
                     </div>
                     <div class="form-actions">
-                        <button class="btn btn-primary" type="submit">@(Model.Arrangement == null ? "Add arrangement" : "Save arrangement")</button>
+                        <button class="mf-btn mf-btn--primary" type="submit">@(Model.Arrangement == null ? "Add arrangement" : "Save arrangement")</button>
                     </div>
                 </form>
                 @if (Model.Arrangement != null)
                 {
                     <form asp-action="RemoveArrangement" asp-route-id="@c.Id" method="post" data-confirm="Remove the arrangement with @c.Name? Past payments stay as they are." class="mt-2">
-                        <button class="btn btn-sm btn-light" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Remove arrangement</button>
+                        <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Remove arrangement</button>
                     </form>
                 }
             </div>
@@ -177,7 +177,7 @@
                         <label asp-for="Form.IsActive" class="form-check-label"></label>
                     </div>
                     <div class="form-actions">
-                        <button class="btn btn-primary" type="submit">Save</button>
+                        <button class="mf-btn mf-btn--primary" type="submit">Save</button>
                     </div>
                 </form>
             </div>
@@ -198,7 +198,7 @@
                             }
                         </select>
                         <div class="form-text mb-2">Every entry and debt moves across; no amounts change.</div>
-                        <button class="btn btn-light" type="submit">Merge</button>
+                        <button class="mf-btn mf-btn--outline" type="submit">Merge</button>
                     </form>
                 </div>
             </div>
@@ -207,7 +207,7 @@
         @if (c.UseCount == 0)
         {
             <form asp-action="Delete" asp-route-id="@c.Id" method="post" data-confirm="Delete @c.Name?">
-                <button class="btn btn-light text-danger" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+                <button class="mf-btn mf-btn--outline text-danger" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
             </form>
         }
     </div>

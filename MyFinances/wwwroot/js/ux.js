@@ -143,7 +143,7 @@
                                 cell.setAttribute("data-label", label);
                             }
 
-                            if (/^actions?$/i.test(label) || cell.querySelector(".btn, .btn-group")) {
+                            if (/^actions?$/i.test(label) || cell.querySelector(".btn, .btn-group, .mf-btn")) {
                                 cell.classList.add("stack-actions");
                             }
                         }

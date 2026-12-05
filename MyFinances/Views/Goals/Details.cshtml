@@ -20,7 +20,7 @@
                 <span class="status-pill @(g.Status == GoalStatus.Achieved ? "tone-green" : g.Status == GoalStatus.Active ? "tone-teal" : "tone-slate")">@g.Status</span>
                 @if (g.Kind != GoalKind.Standard)
                 {
-                    <span class="status-pill tone-blue">@Savings.Text(g.Kind)</span>
+                    <span class="mf-badge mf-badge--info">@Savings.Text(g.Kind)</span>
                 }
                 @if (g.Account != null)
                 {
@@ -34,12 +34,12 @@
         {
             <form asp-action="Pause" asp-route-id="@g.Id" method="post" class="d-inline">
                 <input type="hidden" name="pause" value="@(g.Status == GoalStatus.Active ? "true" : "false")" />
-                <button type="submit" class="btn btn-light">@(g.Status == GoalStatus.Active ? "Pause" : "Resume")</button>
+                <button type="submit" class="mf-btn mf-btn--outline">@(g.Status == GoalStatus.Active ? "Pause" : "Resume")</button>
             </form>
         }
-        <a class="btn btn-light" asp-action="Edit" asp-route-id="@g.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <a class="mf-btn mf-btn--outline" asp-action="Edit" asp-route-id="@g.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         <form asp-action="Delete" asp-route-id="@g.Id" method="post" class="d-inline" data-confirm="Delete the @g.Name goal and its history?">
-            <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+            <button type="submit" class="mf-btn mf-btn--danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
         </form>
     </div>
 </div>
@@ -54,8 +54,8 @@
     <div class="alert alert-info d-flex align-items-center gap-3 flex-wrap" role="status">
         <i class="bi bi-info-circle" aria-hidden="true"></i>
         <span class="flex-grow-1">It is a year since this was last checked. Costs drift: is @Money.Format(g.TargetAmount, g.Currency) by @Preferences.Date(g.DueDate) still right?</span>
-        <form asp-action="Reviewed" asp-route-id="@g.Id" method="post" class="d-inline"><button class="btn btn-sm btn-light" type="submit">Still right</button></form>
-        <a class="btn btn-sm btn-primary" asp-action="Edit" asp-route-id="@g.Id">Change it</a>
+        <form asp-action="Reviewed" asp-route-id="@g.Id" method="post" class="d-inline"><button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">Still right</button></form>
+        <a class="mf-btn mf-btn--sm mf-btn--primary" asp-action="Edit" asp-route-id="@g.Id">Change it</a>
     </div>
 }
 
@@ -158,7 +158,7 @@
                                 <form asp-action="RemoveContribution" method="post" data-confirm="Remove this entry@(transfer != null ? " and its transfer" : "")?">
                                     <input type="hidden" name="id" value="@g.Id" />
                                     <input type="hidden" name="contributionId" value="@c.Id" />
-                                    <button class="btn btn-sm btn-light" type="submit" aria-label="Remove entry"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                    <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" aria-label="Remove entry"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                 </form>
                             </div>
                         </li>
@@ -229,7 +229,7 @@
                         <input asp-for="Form.Notes" class="form-control" />
                     </div>
 
-                    <button class="btn btn-primary w-100" type="submit">Save</button>
+                    <button class="mf-btn mf-btn--primary w-100" type="submit">Save</button>
                 </form>
             </div>
         </div>
@@ -279,7 +279,7 @@
                                 </select>
                             </div>
                         }
-                        <button class="btn btn-light w-100" type="submit">@(Model.PaydayBill == null ? "Set up the payday transfer" : "Change it")</button>
+                        <button class="mf-btn mf-btn--outline w-100" type="submit">@(Model.PaydayBill == null ? "Set up the payday transfer" : "Change it")</button>
                     </form>
                 </div>
             </div>

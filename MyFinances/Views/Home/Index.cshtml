@@ -111,7 +111,7 @@
                     }
                 </select>
                 <input type="hidden" name="view" value="@Model.Grain" />
-                <noscript><button class="btn btn-sm btn-light" type="submit">Show</button></noscript>
+                <noscript><button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">Show</button></noscript>
             </form>
             <a class="dash-btn primary" asp-controller="Transactions" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</a>
         </div>
@@ -129,10 +129,10 @@
                 Accounts are there if you want balances, and you can add them any time.
             </p>
             <div class="d-flex gap-2 justify-content-center flex-wrap">
-                <a class="btn btn-primary" asp-controller="Transactions" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Record a transaction</a>
+                <a class="mf-btn mf-btn--primary" asp-controller="Transactions" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Record a transaction</a>
                 @if (!Model.HasAccounts)
                 {
-                    <a class="btn btn-light" asp-controller="Accounts" asp-action="Create">Add an account</a>
+                    <a class="mf-btn mf-btn--outline" asp-controller="Accounts" asp-action="Create">Add an account</a>
                 }
             </div>
         </div>
@@ -289,7 +289,7 @@ if (Model.Flows.Unconverted > 0)
             {
                 <div class="empty-state is-compact p-0">
                     <p class="empty-text mb-2">No budgets running.</p>
-                    <a class="btn btn-sm btn-light" asp-controller="Budgets" asp-action="Create">Create a budget</a>
+                    <a class="mf-btn mf-btn--sm mf-btn--outline" asp-controller="Budgets" asp-action="Create">Create a budget</a>
                 </div>
             }
             @foreach (var b in Model.Budgets.OrderByDescending(b => b.Percent).Take(5))
@@ -324,7 +324,7 @@ if (Model.Flows.Unconverted > 0)
             {
                 <div class="empty-state is-compact p-0">
                     <p class="empty-text mb-2">No active goals.</p>
-                    <a class="btn btn-sm btn-light" asp-controller="Goals" asp-action="Create">Add a goal</a>
+                    <a class="mf-btn mf-btn--sm mf-btn--outline" asp-controller="Goals" asp-action="Create">Add a goal</a>
                 </div>
             }
             @foreach (var g in Model.Goals)

@@ -26,8 +26,8 @@
         <p class="page-lede">@d.Description</p>
     </div>
     <div class="page-actions">
-        <a class="btn btn-light" asp-action="Export" asp-route-id="@d.Key" asp-route-format="csv" asp-route-from="@from" asp-route-to="@to"><i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV</a>
-        <a class="btn btn-light" asp-action="Export" asp-route-id="@d.Key" asp-route-format="pdf" asp-route-from="@from" asp-route-to="@to"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</a>
+        <a class="mf-btn mf-btn--outline" asp-action="Export" asp-route-id="@d.Key" asp-route-format="csv" asp-route-from="@from" asp-route-to="@to"><i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV</a>
+        <a class="mf-btn mf-btn--outline" asp-action="Export" asp-route-id="@d.Key" asp-route-format="pdf" asp-route-from="@from" asp-route-to="@to"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</a>
     </div>
 </div>
 
@@ -50,7 +50,7 @@
                 <input class="form-control" id="to" name="to" type="date" value="@to" />
             </div>
             <div class="filter-actions">
-                <button class="btn btn-primary" type="submit">Update</button>
+                <button class="mf-btn mf-btn--primary" type="submit">Update</button>
             </div>
             @if (d.UsesRange)
             {

@@ -76,8 +76,8 @@
             </div>
 
             <div class="form-actions">
-                <a class="btn btn-light" href="@(editing ? Url.Action("Details", new { id = Model.Id }) : Url.Action("Index"))">Cancel</a>
-                <button type="submit" class="btn btn-primary">@(editing ? "Save changes" : "Add account")</button>
+                <a class="mf-btn mf-btn--outline" href="@(editing ? Url.Action("Details", new { id = Model.Id }) : Url.Action("Index"))">Cancel</a>
+                <button type="submit" class="mf-btn mf-btn--primary">@(editing ? "Save changes" : "Add account")</button>
             </div>
 
         </form>

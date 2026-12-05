@@ -23,10 +23,10 @@
     <div class="page-actions">
         @if (!t.IsLinked)
         {
-            <a class="btn btn-light" asp-action="Edit" asp-route-id="@t.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+            <a class="mf-btn mf-btn--outline" asp-action="Edit" asp-route-id="@t.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
             <form asp-action="Delete" asp-route-id="@t.Id" method="post" class="d-inline"
                   data-confirm="Delete this transaction? The account balance and your reports will update straight away.">
-                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+                <button type="submit" class="mf-btn mf-btn--danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
             </form>
         }
     </div>
@@ -152,7 +152,7 @@
                 else if (t.ReportingAmount == null)
                 {
                     <p class="small mb-2">There was no @t.Currency → @t.ReportingCurrency rate on or before this date, so this is left out of totals in @t.ReportingCurrency.</p>
-                    <a class="btn btn-sm btn-light" asp-controller="ExchangeRates" asp-action="Index">Record a rate</a>
+                    <a class="mf-btn mf-btn--sm mf-btn--outline" asp-controller="ExchangeRates" asp-action="Index">Record a rate</a>
                 }
                 else
                 {
@@ -194,7 +194,7 @@
                 <div class="card-header"><span class="panel-title">Receipt</span></div>
                 <div class="card-body d-flex align-items-center justify-content-between gap-2">
                     <span class="small text-truncate"><i class="bi bi-paperclip" aria-hidden="true"></i> @t.ReceiptFileName</span>
-                    <a class="btn btn-sm btn-light" asp-action="Receipt" asp-route-id="@t.Id" target="_blank" rel="noopener">Open</a>
+                    <a class="mf-btn mf-btn--sm mf-btn--outline" asp-action="Receipt" asp-route-id="@t.Id" target="_blank" rel="noopener">Open</a>
                 </div>
             </div>
         }
@@ -207,7 +207,7 @@
                     @if (history.CanUndo)
                     {
                         <form asp-action="Undo" asp-route-id="@t.Id" method="post" class="ms-auto">
-                            <button type="submit" class="btn btn-light mf-btn--sm" title="@history.UndoText"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo last save</button>
+                            <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm" title="@history.UndoText"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo last save</button>
                         </form>
                     }
                 </div>

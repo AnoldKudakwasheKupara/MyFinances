@@ -56,9 +56,9 @@
             <div class="form-actions">
                 @if (editing != null)
                 {
-                    <a class="btn btn-light" asp-action="Index">Cancel</a>
+                    <a class="mf-btn mf-btn--outline" asp-action="Index">Cancel</a>
                 }
-                <button type="submit" class="btn btn-primary">@(editing != null ? "Save the rule" : "Add the rule")</button>
+                <button type="submit" class="mf-btn mf-btn--primary">@(editing != null ? "Save the rule" : "Add the rule")</button>
             </div>
         </form>
     </div>
@@ -71,7 +71,7 @@
             <div class="empty-icon"><i class="bi bi-signpost-split" aria-hidden="true"></i></div>
             <div class="empty-title">No rules yet</div>
             <p class="empty-text">Import a statement and correct a few rows: the app remembers each correction as a rule, so the next import fills itself in.</p>
-            <a class="btn btn-light" asp-controller="Imports" asp-action="Index">Import a statement</a>
+            <a class="mf-btn mf-btn--outline" asp-controller="Imports" asp-action="Index">Import a statement</a>
         </div>
     </div>
 }
@@ -91,9 +91,9 @@ else
                         </span>
                     </div>
                     <div class="list-row-end d-flex gap-2">
-                        <a class="btn btn-light mf-btn--sm" asp-action="Index" asp-route-edit="@r.Id">Change</a>
+                        <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Index" asp-route-edit="@r.Id">Change</a>
                         <form asp-action="Delete" asp-route-id="@r.Id" method="post">
-                            <button type="submit" class="btn btn-light mf-btn--sm" aria-label="Remove the rule for @r.Contains"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                            <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm" aria-label="Remove the rule for @r.Contains"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                         </form>
                     </div>
                 </li>

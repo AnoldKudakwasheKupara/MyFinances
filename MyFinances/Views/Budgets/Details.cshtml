@@ -16,10 +16,10 @@
         </p>
     </div>
     <div class="page-actions">
-        <a class="btn btn-light" asp-controller="Transactions" asp-action="Index" asp-route-categoryId="@b.CategoryId" asp-route-type="Expense" asp-route-from="@current?.Window.Start.ToString("yyyy-MM-dd")" asp-route-to="@current?.Window.End.ToString("yyyy-MM-dd")"><i class="bi bi-list-ul" aria-hidden="true"></i> Spending</a>
-        <a class="btn btn-light" asp-action="Edit" asp-route-id="@b.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <a class="mf-btn mf-btn--outline" asp-controller="Transactions" asp-action="Index" asp-route-categoryId="@b.CategoryId" asp-route-type="Expense" asp-route-from="@current?.Window.Start.ToString("yyyy-MM-dd")" asp-route-to="@current?.Window.End.ToString("yyyy-MM-dd")"><i class="bi bi-list-ul" aria-hidden="true"></i> Spending</a>
+        <a class="mf-btn mf-btn--outline" asp-action="Edit" asp-route-id="@b.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         <form asp-action="Delete" asp-route-id="@b.Id" method="post" class="d-inline" data-confirm="Delete the @b.Name budget? Your transactions stay as they are.">
-            <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+            <button type="submit" class="mf-btn mf-btn--danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
         </form>
     </div>
 </div>

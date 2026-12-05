@@ -37,8 +37,8 @@
         <p class="page-lede">Who owes you and whom you owe, person by person, with the net in each currency. Lending and borrowing are never counted as income or spending.</p>
     </div>
     <div class="page-actions">
-        <a class="btn btn-light" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Lend</a>
-        <a class="btn btn-light" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtIn"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Borrow</a>
+        <a class="mf-btn mf-btn--outline" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Lend</a>
+        <a class="mf-btn mf-btn--outline" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtIn"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Borrow</a>
     </div>
 </div>
 
@@ -49,7 +49,7 @@
             <div class="empty-icon"><i class="bi bi-people" aria-hidden="true"></i></div>
             <div class="empty-title">Nobody owes or is owed yet</div>
             <p class="empty-text">Record money you lend or borrow, and see who owes whom, when it is due and what has been paid back.</p>
-            <a class="btn btn-primary" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut">Lend money</a>
+            <a class="mf-btn mf-btn--primary" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut">Lend money</a>
         </div>
     </div>
     return;
@@ -106,15 +106,15 @@
                         }
                         @if (p.IsOverdue)
                         {
-                            <span class="status-pill tone-rose">Overdue</span>
+                            <span class="mf-badge mf-badge--over">Overdue</span>
                         }
                         else if (p.Standing == PersonStanding.Settled)
                         {
-                            <span class="status-pill tone-slate">Settled</span>
+                            <span class="mf-badge mf-badge--info">Settled</span>
                         }
                         else if (DueBadge(p) is { } badge)
                         {
-                            <span class="status-pill tone-amber">@badge</span>
+                            <span class="mf-badge mf-badge--stretch">@badge</span>
                         }
                     </span>
                 </a>
@@ -149,33 +149,33 @@
                     </div>
                     @if (p.IsOverdue)
                     {
-                        <span class="status-pill tone-rose">Overdue</span>
+                        <span class="mf-badge mf-badge--over">Overdue</span>
                     }
                     else if (DueBadge(p) is { } badge)
                     {
-                        <span class="status-pill tone-amber">@badge</span>
+                        <span class="mf-badge mf-badge--stretch">@badge</span>
                     }
                     else if (p.Standing == PersonStanding.Settled)
                     {
-                        <span class="status-pill tone-slate">Settled</span>
+                        <span class="mf-badge mf-badge--info">Settled</span>
                     }
                 </div>
 
                 <div class="d-flex gap-2 flex-wrap my-3">
                     @if (repayable.Any())
                     {
-                        <a class="btn btn-primary btn-sm" href="#repay"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Record repayment</a>
+                        <a class="mf-btn mf-btn--primary mf-btn--sm" href="#repay"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Record repayment</a>
                     }
                     @if (open.Any(d => d.Direction == DebtDirection.OwedToMe))
                     {
-                        <a class="btn btn-light btn-sm" href="#remind"><i class="bi bi-bell" aria-hidden="true"></i> @(p.RemindOn == null ? "Set a reminder" : "Reminder " + Preferences.Date(p.RemindOn))</a>
+                        <a class="mf-btn mf-btn--outline mf-btn--sm" href="#remind"><i class="bi bi-bell" aria-hidden="true"></i> @(p.RemindOn == null ? "Set a reminder" : "Reminder " + Preferences.Date(p.RemindOn))</a>
                     }
                     @if (open.FirstOrDefault() is { } first)
                     {
-                        <a class="btn btn-light btn-sm" asp-controller="Debts" asp-action="Edit" asp-route-id="@first.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit terms</a>
+                        <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Debts" asp-action="Edit" asp-route-id="@first.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit terms</a>
                     }
-                    <a class="btn btn-light btn-sm" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut" asp-route-counterparty="@p.Name">Lend</a>
-                    <a class="btn btn-light btn-sm" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtIn" asp-route-counterparty="@p.Name">Borrow</a>
+                    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut" asp-route-counterparty="@p.Name">Lend</a>
+                    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtIn" asp-route-counterparty="@p.Name">Borrow</a>
                 </div>
 
                 @if (p.ReminderDue)
@@ -204,7 +204,7 @@
                                         <input type="hidden" name="TransactionId" value="@e.TransactionId" />
                                         <input type="hidden" name="Answer" value="Loan" />
                                         <input type="hidden" name="returnUrl" value="@Url.Action("Details", new { id = p.CounterpartyId })" />
-                                        <button class="btn btn-link btn-sm p-0" type="submit" data-confirm="Make this payment a loan to @p.Name? It stops counting as spending and they owe it to you.">It was a loan</button>
+                                        <button class="mf-btn mf-btn--ghost mf-btn--sm p-0" type="submit" data-confirm="Make this payment a loan to @p.Name? It stops counting as spending and they owe it to you.">It was a loan</button>
                                     </form>
                                 }
                             </li>
@@ -253,7 +253,7 @@
                             <label class="form-label" for="repay-note">Note (optional)</label>
                             <input class="form-control" id="repay-note" name="Notes" maxlength="500" placeholder="e.g. First half, rest at month end" value="@(TempData["RepayNotes"] as string)" />
                         </div>
-                        <div class="col-12"><button class="btn btn-primary" type="submit">Record repayment</button></div>
+                        <div class="col-12"><button class="mf-btn mf-btn--primary" type="submit">Record repayment</button></div>
                     </form>
                 }
 
@@ -266,10 +266,10 @@
                             <label class="form-label" for="remind-on">Remind me on</label>
                             <input class="form-control" id="remind-on" name="on" type="date" min="@today.ToString("yyyy-MM-dd")" value="@((p.RemindOn ?? p.NextDue ?? today.AddDays(7)).ToString("yyyy-MM-dd"))" required />
                         </div>
-                        <button class="btn btn-light" type="submit">Save reminder</button>
+                        <button class="mf-btn mf-btn--outline" type="submit">Save reminder</button>
                         @if (p.RemindOn != null)
                         {
-                            <button class="btn btn-link" type="submit" name="clear" value="true" formnovalidate>Clear it</button>
+                            <button class="mf-btn mf-btn--ghost" type="submit" name="clear" value="true" formnovalidate>Clear it</button>
                         }
                     </form>
                     <p class="form-text mb-0">It shows under notifications on the website and on your phone, until it is cleared or they have paid.</p>

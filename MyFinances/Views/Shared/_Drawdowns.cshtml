@@ -21,7 +21,7 @@
                     }
                     @if (d.RepaidOn != null)
                     {
-                        <text> · </text><span class="status-pill tone-green">Put back</span>
+                        <text> · </text><span class="mf-badge mf-badge--ok">Put back</span>
                     }
                 </span>
             </div>
@@ -32,7 +32,7 @@
                     <form asp-controller="Plan" asp-action="Repay" method="post">
                         <input type="hidden" name="id" value="@d.Id" />
                         <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-                        <button class="btn btn-sm btn-light" type="submit">Put @Money.Format(d.Amount, d.Currency) back</button>
+                        <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">Put @Money.Format(d.Amount, d.Currency) back</button>
                     </form>
                 }
                 @if (d.CanUndo)
@@ -40,7 +40,7 @@
                     <form asp-controller="Plan" asp-action="Uncover" method="post" data-confirm="Take this back? @d.Line shows the extra as over again.">
                         <input type="hidden" name="id" value="@d.Id" />
                         <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-                        <button class="btn btn-sm btn-light" type="submit" aria-label="Take back: @d.Text"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo</button>
+                        <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" aria-label="Take back: @d.Text"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo</button>
                     </form>
                 }
             </div>

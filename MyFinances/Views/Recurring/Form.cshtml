@@ -32,7 +32,7 @@
                     @foreach (var t in new[] { (TransactionType.Expense, "Money out"), (TransactionType.Income, "Money in"), (TransactionType.Transfer, "Transfer") })
                     {
                         <input type="radio" class="btn-check" name="Type" id="type-@t.Item1" value="@t.Item1" checked="@(Model.Type == t.Item1)" data-type-pick />
-                        <label class="btn btn-light" for="type-@t.Item1">@t.Item2</label>
+                        <label class="mf-btn mf-btn--outline" for="type-@t.Item1">@t.Item2</label>
                     }
                 </div>
             </fieldset>
@@ -159,15 +159,15 @@
             </div>
 
             <div class="form-actions">
-                <a class="btn btn-light" asp-action="Index">Cancel</a>
-                <button class="btn btn-primary" type="submit">@(editing ? "Save changes" : "Add regular entry")</button>
+                <a class="mf-btn mf-btn--outline" asp-action="Index">Cancel</a>
+                <button class="mf-btn mf-btn--primary" type="submit">@(editing ? "Save changes" : "Add regular entry")</button>
             </div>
         </form>
 
         @if (editing)
         {
             <form method="post" asp-action="Delete" asp-route-id="@id" class="mt-3">
-                <button class="btn btn-link text-danger p-0" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Delete this regular entry</button>
+                <button class="mf-btn mf-btn--ghost text-danger p-0" type="submit"><i class="bi bi-trash3" aria-hidden="true"></i> Delete this regular entry</button>
                 <span class="small text-muted">Entries already recorded from it stay.</span>
             </form>
         }

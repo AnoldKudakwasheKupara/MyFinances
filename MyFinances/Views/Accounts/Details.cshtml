@@ -19,18 +19,18 @@
                 @account.Type.Text() · <span class="currency-tag">@account.Currency</span>
                 @if (account.IsArchived)
                 {
-                    <span class="status-pill tone-slate ms-1">Archived</span>
+                    <span class="mf-badge mf-badge--info ms-1">Archived</span>
                 }
             </p>
         </div>
     </div>
     <div class="page-actions">
-        <a class="btn btn-primary" asp-controller="Transactions" asp-action="Create" asp-route-accountId="@account.Id"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</a>
-        <a class="btn btn-light" asp-controller="Transactions" asp-action="Index" asp-route-accountId="@account.Id"><i class="bi bi-list-ul" aria-hidden="true"></i> All activity</a>
-        <a class="btn btn-light" asp-action="Edit" asp-route-id="@account.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <a class="mf-btn mf-btn--primary" asp-controller="Transactions" asp-action="Create" asp-route-accountId="@account.Id"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</a>
+        <a class="mf-btn mf-btn--outline" asp-controller="Transactions" asp-action="Index" asp-route-accountId="@account.Id"><i class="bi bi-list-ul" aria-hidden="true"></i> All activity</a>
+        <a class="mf-btn mf-btn--outline" asp-action="Edit" asp-route-id="@account.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         <form asp-action="Archive" asp-route-id="@account.Id" method="post" class="d-inline">
             <input type="hidden" name="archived" value="@(!account.IsArchived)" />
-            <button type="submit" class="btn btn-light">
+            <button type="submit" class="mf-btn mf-btn--outline">
                 <i class="bi bi-@(account.IsArchived ? "box-arrow-up" : "archive")" aria-hidden="true"></i>
                 @(account.IsArchived ? "Restore" : "Archive")
             </button>
@@ -39,7 +39,7 @@
         {
             <form asp-action="Delete" asp-route-id="@account.Id" method="post" class="d-inline"
                   data-confirm="Delete @account.Name? It has no history, so nothing else changes.">
-                <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+                <button type="submit" class="mf-btn mf-btn--danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
             </form>
         }
     </div>

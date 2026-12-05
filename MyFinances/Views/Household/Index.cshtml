@@ -54,19 +54,19 @@
                                 {
                                     <span class="amount num me-2">@Money.Format(m.Spent, m.ReportingCurrency)</span>
                                 }
-                                <a class="btn btn-sm btn-light" asp-route-edit="@m.Id" aria-label="Change @m.Name"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                <a class="mf-btn mf-btn--sm mf-btn--outline" asp-route-edit="@m.Id" aria-label="Change @m.Name"><i class="bi bi-pencil" aria-hidden="true"></i></a>
                                 @if (!m.IsAccountHolder)
                                 {
                                     <form asp-action="Active" method="post">
                                         <input type="hidden" name="id" value="@m.Id" />
                                         <input type="hidden" name="active" value="@(!m.IsActive)" />
-                                        <button class="btn btn-sm btn-light" type="submit">@(m.IsActive ? "Hide" : "Show")</button>
+                                        <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">@(m.IsActive ? "Hide" : "Show")</button>
                                     </form>
                                     @if (m.ExpenseCount == 0)
                                     {
                                         <form asp-action="Delete" method="post" data-confirm="Delete @m.Name?">
                                             <input type="hidden" name="id" value="@m.Id" />
-                                            <button class="btn btn-sm btn-light" type="submit" aria-label="Delete @m.Name"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                                            <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" aria-label="Delete @m.Name"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                                         </form>
                                     }
                                 }
@@ -118,9 +118,9 @@
                     <div class="form-actions">
                         @if (editing)
                         {
-                            <a class="btn btn-light" asp-action="Index">Cancel</a>
+                            <a class="mf-btn mf-btn--outline" asp-action="Index">Cancel</a>
                         }
-                        <button class="btn btn-primary" type="submit">@(editing ? "Save" : "Add")</button>
+                        <button class="mf-btn mf-btn--primary" type="submit">@(editing ? "Save" : "Add")</button>
                     </div>
                 </form>
             </div>

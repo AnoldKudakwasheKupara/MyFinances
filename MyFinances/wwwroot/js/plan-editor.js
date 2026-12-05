@@ -170,7 +170,7 @@
                 main.appendChild(title);
                 main.appendChild(sub);
                 var pill = document.createElement("span");
-                pill.className = "status-pill " + (counted ? "tone-green" : "tone-slate");
+                pill.className = "mf-badge " + (counted ? "mf-badge--ok" : "mf-badge--info");
                 pill.textContent = counted ? "Counted" : "Extra";
                 li.appendChild(main);
                 li.appendChild(pill);

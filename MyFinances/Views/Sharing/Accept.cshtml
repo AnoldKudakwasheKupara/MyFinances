@@ -26,8 +26,8 @@
                     </p>
                     <form asp-action="Accept" method="post" class="d-flex gap-2">
                         <input type="hidden" name="token" value="@token" />
-                        <button class="btn btn-primary" type="submit">Accept</button>
-                        <a class="btn btn-light" asp-controller="Home" asp-action="Index">Not now</a>
+                        <button class="mf-btn mf-btn--primary" type="submit">Accept</button>
+                        <a class="mf-btn mf-btn--outline" asp-controller="Home" asp-action="Index">Not now</a>
                     </form>
                 </div>
             }
@@ -37,7 +37,7 @@
                     <div class="empty-icon"><i class="bi bi-link-45deg" aria-hidden="true"></i></div>
                     <div class="empty-title">This invite cannot be used</div>
                     <p class="empty-text">@Model.Problem</p>
-                    <a class="btn btn-light" asp-controller="Home" asp-action="Index">Go to Home</a>
+                    <a class="mf-btn mf-btn--outline" asp-controller="Home" asp-action="Index">Go to Home</a>
                 </div>
             }
         </div>

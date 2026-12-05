@@ -360,3 +360,6 @@
 .mf-tile.is-on i { color: var(--brand-ink); }
 .mf-tile:focus-visible { outline: none; box-shadow: var(--focus); }
 @media (max-width: 480px) { .mf-tiles { grid-template-columns: repeat(3, 1fr); } }
+
+/* Buttons that are links carry no underline (guide: Buttons). */
+a.mf-btn, a.mf-btn:hover, a.mf-btn:focus { text-decoration: none; }

@@ -21,12 +21,12 @@
         @if (b.IsActive)
         {
             <form asp-action="Skip" asp-route-id="@b.Id" method="post" class="d-inline" data-confirm="Skip the @Preferences.Date(b.NextDueDate) occurrence without paying it?">
-                <button type="submit" class="btn btn-light"><i class="bi bi-skip-forward" aria-hidden="true"></i> Skip this one</button>
+                <button type="submit" class="mf-btn mf-btn--outline"><i class="bi bi-skip-forward" aria-hidden="true"></i> Skip this one</button>
             </form>
         }
-        <a class="btn btn-light" asp-action="Edit" asp-route-id="@b.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+        <a class="mf-btn mf-btn--outline" asp-action="Edit" asp-route-id="@b.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
         <form asp-action="Delete" asp-route-id="@b.Id" method="post" class="d-inline" data-confirm="Delete the @b.Name bill?">
-            <button type="submit" class="btn btn-outline-danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+            <button type="submit" class="mf-btn mf-btn--danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
         </form>
     </div>
 </div>
@@ -86,7 +86,7 @@
                             <input asp-for="Form.Notes" class="form-control" placeholder="Reference, token number…" />
                         </div>
 
-                        <button class="btn btn-primary w-100" type="submit"><i class="bi bi-check2-circle" aria-hidden="true"></i> Mark as paid</button>
+                        <button class="mf-btn mf-btn--primary w-100" type="submit"><i class="bi bi-check2-circle" aria-hidden="true"></i> Mark as paid</button>
                     </form>
                 }
             </div>
@@ -100,7 +100,7 @@
                 @if (Model.Payments.Any())
                 {
                     <form asp-action="Undo" asp-route-id="@b.Id" method="post" data-confirm="Undo the latest payment? Its expense is removed and the bill becomes due again.">
-                        <button class="btn btn-sm btn-light" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo latest</button>
+                        <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo latest</button>
                     </form>
                 }
             </div>

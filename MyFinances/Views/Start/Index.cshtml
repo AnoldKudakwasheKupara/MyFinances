@@ -102,7 +102,7 @@
                 <label for="show-as-of" class="form-label">Balances on</label>
                 <input id="show-as-of" name="asOf" type="date" class="form-control" value="@Day(m.AsOf)" max="@Day(today)" />
             </div>
-            <button type="submit" class="btn btn-light">Show</button>
+            <button type="submit" class="mf-btn mf-btn--outline">Show</button>
         </form>
 
         <form method="post" asp-action="Index">
@@ -246,7 +246,7 @@
                     }
                 </ul>
                 <div class="card-body pt-0">
-                    <button type="button" class="btn btn-light mf-btn--sm" data-add-row="start-investment-template" data-into="start-new-investments"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another investment</button>
+                    <button type="button" class="mf-btn mf-btn--outline mf-btn--sm" data-add-row="start-investment-template" data-into="start-new-investments"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another investment</button>
                 </div>
                 <template id="start-investment-template">@{ await NewInvestment("__i__", new StartInvestmentRequest { Currency = m.Currency }); }</template>
                 <div class="card-footer small text-muted">The amount put in is optional. With it, the holding shows what it has gained or lost.</div>
@@ -278,15 +278,15 @@
                             await NewPerson(k.ToString(), newPeople[k]);
                         }
                     </div>
-                    <button type="button" class="btn btn-light mf-btn--sm" data-add-row="start-person-template" data-into="start-new-people"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another person</button>
+                    <button type="button" class="mf-btn mf-btn--outline mf-btn--sm" data-add-row="start-person-template" data-into="start-new-people"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another person</button>
                     <template id="start-person-template">@{ await NewPerson("__i__", new StartPersonRequest { Currency = m.Currency }); }</template>
                     <div class="form-text">Each adds a debt you can follow on <a asp-controller="Debts" asp-action="Index">Debts</a>. Nothing is written to your accounts.</div>
                 </div>
             </div>
 
             <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Save starting position</button>
-                <a class="btn btn-light" asp-controller="Settings" asp-action="Index">Cancel</a>
+                <button type="submit" class="mf-btn mf-btn--primary">Save starting position</button>
+                <a class="mf-btn mf-btn--outline" asp-controller="Settings" asp-action="Index">Cancel</a>
             </div>
         </form>
     </div>

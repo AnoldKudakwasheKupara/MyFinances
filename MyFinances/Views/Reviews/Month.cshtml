@@ -15,12 +15,12 @@
         <p class="page-lede">The plan against what was spent, the biggest overruns and what they cost, and one decision for each. A decision changes the plan from @Model.AppliesFrom.ToString("d MMM yyyy"); this cycle and past ones stay as they were.</p>
     </div>
     <div class="page-actions">
-        <a class="btn btn-outline-secondary" asp-action="Month" asp-route-date="@Model.Previous.ToString("yyyy-MM-dd")"><i class="bi bi-chevron-left" aria-hidden="true"></i> Cycle before</a>
+        <a class="mf-btn mf-btn--outline" asp-action="Month" asp-route-date="@Model.Previous.ToString("yyyy-MM-dd")"><i class="bi bi-chevron-left" aria-hidden="true"></i> Cycle before</a>
         @if (Model.Next is { } next && next <= UserPreferences.Today)
         {
-            <a class="btn btn-outline-secondary" asp-action="Month" asp-route-date="@next.ToString("yyyy-MM-dd")">Cycle after <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+            <a class="mf-btn mf-btn--outline" asp-action="Month" asp-route-date="@next.ToString("yyyy-MM-dd")">Cycle after <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
         }
-        <a class="btn btn-outline-secondary" asp-action="Year" asp-route-year="@Model.CycleStart.Year"><i class="bi bi-journal-text" aria-hidden="true"></i> Year-end review</a>
+        <a class="mf-btn mf-btn--outline" asp-action="Year" asp-route-year="@Model.CycleStart.Year"><i class="bi bi-journal-text" aria-hidden="true"></i> Year-end review</a>
     </div>
 </div>
 
@@ -78,7 +78,7 @@ else
                     }
                     @if (Model.CanReview)
                     {
-                        <button type="submit" class="btn btn-primary">@(Model.DoneAt == null ? "Mark reviewed" : "Save the review again")</button>
+                        <button type="submit" class="mf-btn mf-btn--primary">@(Model.DoneAt == null ? "Mark reviewed" : "Save the review again")</button>
                     }
                     else
                     {

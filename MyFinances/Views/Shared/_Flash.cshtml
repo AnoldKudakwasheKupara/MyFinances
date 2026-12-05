@@ -21,7 +21,7 @@
         @if (undoFor is { } undoId)
         {
             <form asp-controller="Transactions" asp-action="Undo" asp-route-id="@undoId" method="post" class="ms-auto" data-undo-seconds="@MyFinances.Contracts.Capture.UndoSeconds">
-                <button type="submit" class="btn btn-light mf-btn--sm"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo</button>
+                <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Undo</button>
             </form>
         }
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
@@ -54,8 +54,8 @@
                 <input type="hidden" name="TransactionId" value="@ask.TransactionId" />
                 <p class="fw-semibold mb-0 w-100">@ask.Text</p>
                 <p class="small text-muted mb-1 w-100">A loan stops counting as spending and shows under People as owed to you. A gift stays as it is, and this question waits a while for @ask.Name.</p>
-                <button class="btn btn-light" type="submit" name="Answer" value="Gift"><i class="bi bi-gift" aria-hidden="true"></i> A gift</button>
-                <button class="btn btn-light" type="submit" name="Answer" value="Loan"><i class="bi bi-person-down" aria-hidden="true"></i> A loan</button>
+                <button class="mf-btn mf-btn--outline" type="submit" name="Answer" value="Gift"><i class="bi bi-gift" aria-hidden="true"></i> A gift</button>
+                <button class="mf-btn mf-btn--outline" type="submit" name="Answer" value="Loan"><i class="bi bi-person-down" aria-hidden="true"></i> A loan</button>
                 <div>
                     <label class="form-label small" for="gift-loan-due">Due back (for a loan, optional)</label>
                     <input class="form-control" id="gift-loan-due" name="DueDate" type="date" />

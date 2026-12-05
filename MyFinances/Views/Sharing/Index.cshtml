@@ -76,7 +76,7 @@
                             <div class="list-row-end">
                                 <form asp-action="Revoke" method="post" data-confirm="Stop sharing with @(s.PartnerName ?? s.InviteEmail)? They will see nothing of yours from now on.">
                                     <input type="hidden" name="id" value="@s.Id" />
-                                    <button class="btn btn-sm btn-light" type="submit">@(s.Status == ShareStatus.Active ? "Stop sharing" : "Cancel invite")</button>
+                                    <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">@(s.Status == ShareStatus.Active ? "Stop sharing" : "Cancel invite")</button>
                                 </form>
                             </div>
                         </li>
@@ -100,7 +100,7 @@
                         </select>
                     </div>
                     <div class="col-sm-2">
-                        <button class="btn btn-primary w-100" type="submit">Invite</button>
+                        <button class="mf-btn mf-btn--primary w-100" type="submit">Invite</button>
                     </div>
                     <div class="col-12 form-text">
                         They sign in with their own account (or make one with this address) and accept. The link works once, for @Sharing.InviteDays days.
@@ -135,21 +135,21 @@
                                     {
                                         <form asp-action="Line" method="post">
                                             <input type="hidden" name="id" value="@l.LineId" /><input type="hidden" name="shared" value="true" />
-                                            <button class="btn btn-sm btn-light" type="submit">Share</button>
+                                            <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">Share</button>
                                         </form>
                                     }
                                     @if (l.CanBePrivateAllowance && !(shared && l.PrivateAllowance))
                                     {
                                         <form asp-action="Line" method="post">
                                             <input type="hidden" name="id" value="@l.LineId" /><input type="hidden" name="shared" value="true" /><input type="hidden" name="privateAllowance" value="true" />
-                                            <button class="btn btn-sm btn-light" type="submit">Share as one total</button>
+                                            <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">Share as one total</button>
                                         </form>
                                     }
                                     @if (shared)
                                     {
                                         <form asp-action="Line" method="post">
                                             <input type="hidden" name="id" value="@l.LineId" /><input type="hidden" name="shared" value="false" />
-                                            <button class="btn btn-sm btn-light" type="submit">Keep private</button>
+                                            <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">Keep private</button>
                                         </form>
                                     }
                                 </div>
@@ -178,7 +178,7 @@
                                 <div class="list-row-end">
                                     <form asp-action="Goal" method="post">
                                         <input type="hidden" name="id" value="@g.GoalId" /><input type="hidden" name="shared" value="@((!shared).ToString().ToLowerInvariant())" />
-                                        <button class="btn btn-sm btn-light" type="submit">@(shared ? "Keep private" : "Share")</button>
+                                        <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">@(shared ? "Keep private" : "Share")</button>
                                     </form>
                                 </div>
                             </li>
@@ -190,7 +190,7 @@
                 <form asp-action="Habits" method="post" class="d-flex align-items-center gap-2 flex-wrap">
                     <input type="hidden" name="shared" value="@((!Model.ShareHabitLimits).ToString().ToLowerInvariant())" />
                     <span class="small flex-grow-1">@(Model.ShareHabitLimits ? "Shared: each habit's monthly limit, who set it and when, and this month's spending against it." : "Private.")</span>
-                    <button class="btn btn-sm btn-light" type="submit">@(Model.ShareHabitLimits ? "Keep private" : "Share")</button>
+                    <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">@(Model.ShareHabitLimits ? "Keep private" : "Share")</button>
                 </form>
             </div>
         </div>
@@ -241,7 +241,7 @@
                             <div class="list-row-end">
                                 <form asp-action="Leave" method="post" data-confirm="Stop seeing @s.OwnerName's household?">
                                     <input type="hidden" name="id" value="@s.ShareId" />
-                                    <button class="btn btn-sm btn-light" type="submit">Leave</button>
+                                    <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">Leave</button>
                                 </form>
                             </div>
                         </li>

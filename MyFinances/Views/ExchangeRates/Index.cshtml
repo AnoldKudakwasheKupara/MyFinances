@@ -80,7 +80,7 @@
                                     <td data-label="Inverse" class="text-end num text-muted">@((1m / rate.Rate).ToString("#,##0.######"))</td>
                                     <td data-label="" class="text-end">
                                         <form asp-action="Delete" asp-route-id="@rate.Id" method="post" data-confirm="Remove this rate? Transactions already converted with it keep their conversion.">
-                                            <button class="btn btn-sm btn-light" type="submit" aria-label="Remove rate"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                                            <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" aria-label="Remove rate"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                                         </form>
                                     </td>
                                 </tr>
@@ -124,7 +124,7 @@
                     </div>
 
                     <div class="form-actions">
-                        <button class="btn btn-primary" type="submit">Save rate</button>
+                        <button class="mf-btn mf-btn--primary" type="submit">Save rate</button>
                     </div>
                 </form>
             </div>

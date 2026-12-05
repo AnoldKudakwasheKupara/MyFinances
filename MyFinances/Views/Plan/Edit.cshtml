@@ -67,14 +67,14 @@
                     }
                 </div>
                 <div class="card-body">
-                    <button type="button" class="btn btn-sm btn-light" data-add="income-template"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another source</button>
+                    <button type="button" class="mf-btn mf-btn--sm mf-btn--outline" data-add="income-template"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another source</button>
                     <span class="small text-muted ms-2">Money that comes and goes is shown as extra when it arrives, never counted in advance.</span>
                 </div>
                 <div class="card-body border-top" data-learner hidden>
                     <div class="d-flex flex-wrap gap-2 align-items-center">
                         <i class="bi bi-mortarboard" aria-hidden="true"></i>
                         <span class="small flex-grow-1">On pocket money or an allowance? Start with lines for school or university life: data and airtime, transport, lunch and snacks, supplies and fun. What is left is your saving jar.</span>
-                        <button type="button" class="btn btn-sm btn-light" data-learner-add data-url="@Url.Action("LearnerLines")">Add learner lines</button>
+                        <button type="button" class="mf-btn mf-btn--sm mf-btn--outline" data-learner-add data-url="@Url.Action("LearnerLines")">Add learner lines</button>
                     </div>
                     <p class="small text-muted mt-2 mb-0" data-learner-note role="status"></p>
                 </div>
@@ -101,7 +101,7 @@
                     }
                 </div>
                 <div class="card-body">
-                    <button type="button" class="btn btn-sm btn-light" data-add="line-template"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a line</button>
+                    <button type="button" class="mf-btn mf-btn--sm mf-btn--outline" data-add="line-template"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a line</button>
                     <span class="small text-muted ms-2">Each expense counts on the most specific line: someone's line first, then a category, then a group. The rest shows as "Not in the plan".</span>
                 </div>
             </div>
@@ -124,8 +124,8 @@
                     </fieldset>
                     <input type="hidden" name="Notes" value="@Model.Notes" />
                     <div class="form-actions">
-                        <a class="btn btn-light" asp-action="Index">Cancel</a>
-                        <button class="btn btn-primary" type="submit">Save plan</button>
+                        <a class="mf-btn mf-btn--outline" asp-action="Index">Cancel</a>
+                        <button class="mf-btn mf-btn--primary" type="submit">Save plan</button>
                     </div>
                 </div>
             </div>
@@ -172,7 +172,7 @@
                                 </div>
                                 @if (v.CanChange && !(v.IsCurrent && o.Versions.Count == 1))
                                 {
-                                    <button class="btn btn-sm btn-light" type="submit" form="delete-@v.Id" aria-label="Remove the version from @D(v.EffectiveFrom)"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                                    <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" form="delete-@v.Id" aria-label="Remove the version from @D(v.EffectiveFrom)"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                                 }
                             </li>
                         }

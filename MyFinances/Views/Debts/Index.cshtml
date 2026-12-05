@@ -14,8 +14,8 @@
         <p class="page-lede">What you owe and what is owed to you. Repayments split principal from interest, so only interest counts as a cost or earnings.</p>
     </div>
     <div class="page-actions">
-        <a class="btn btn-light" asp-action="Create" asp-route-direction="OwedToMe"><i class="bi bi-person-down" aria-hidden="true"></i> Money owed to me</a>
-        <a class="btn btn-primary" asp-action="Create" asp-route-direction="IOwe"><i class="bi bi-plus-lg" aria-hidden="true"></i> Money I owe</a>
+        <a class="mf-btn mf-btn--outline" asp-action="Create" asp-route-direction="OwedToMe"><i class="bi bi-person-down" aria-hidden="true"></i> Money owed to me</a>
+        <a class="mf-btn mf-btn--primary" asp-action="Create" asp-route-direction="IOwe"><i class="bi bi-plus-lg" aria-hidden="true"></i> Money I owe</a>
     </div>
 </div>
 
@@ -81,11 +81,11 @@
                         <div class="amount num">@Money.Format(s.Outstanding, d.Currency)</div>
                         @if (s.IsOverdue)
                         {
-                            <span class="status-pill tone-rose">Overdue</span>
+                            <span class="mf-badge mf-badge--over">Overdue</span>
                         }
                         else if (d.Status != DebtStatus.Active)
                         {
-                            <span class="status-pill tone-green">@d.Status.Text()</span>
+                            <span class="mf-badge mf-badge--ok">@d.Status.Text()</span>
                         }
                         else
                         {

@@ -14,8 +14,8 @@
         <p class="page-lede">Salary, rent, subscriptions and regular support. Each waits for you on its date, and is recorded only when you confirm it.</p>
     </div>
     <div class="page-actions">
-        <a class="btn btn-light" asp-action="Create" asp-route-type="Income"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Money in</a>
-        <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add regular entry</a>
+        <a class="mf-btn mf-btn--outline" asp-action="Create" asp-route-type="Income"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Money in</a>
+        <a class="mf-btn mf-btn--primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add regular entry</a>
     </div>
 </div>
 
@@ -28,7 +28,7 @@
             <div class="empty-icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
             <div class="empty-title">No regular entries yet</div>
             <p class="empty-text">Add your salary, rent or a subscription once. On each date it waits here for one tap, so you never type it again and nothing is recorded without you.</p>
-            <a class="btn btn-primary" asp-action="Create">Add regular entry</a>
+            <a class="mf-btn mf-btn--primary" asp-action="Create">Add regular entry</a>
         </div>
     </div>
     return;
@@ -62,14 +62,14 @@
                         <td data-label="Next" class="text-nowrap">
                             @if (!r.IsActive)
                             {
-                                <span class="status-pill tone-slate">Paused</span>
+                                <span class="mf-badge mf-badge--info">Paused</span>
                             }
                             else
                             {
                                 @Preferences.Date(r.NextDate)
                                 @if (r.IsDue)
                                 {
-                                    <span class="status-pill tone-amber ms-1">Waiting</span>
+                                    <span class="mf-badge mf-badge--stretch ms-1">Waiting</span>
                                 }
                             }
                         </td>

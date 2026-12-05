@@ -29,11 +29,11 @@ The feature work from the app plan (phases 1 to 9) is built. This is where the l
 - Long forms are steps (`form[data-steps]`, `steps.js`): Plan editor (4 steps), Debts, Bills, Goals, Holdings, Recurring (3 each), Accounts (2). Progress dots, Back and Next, Save on the last step; a refused field reopens its step.
 - Accounts are optional everywhere on the web: an entry or regular entry with no account goes to a hidden automatic account (`Accounts.IsAutomatic`), left out of every list, net worth and the balance report. A transfer still needs two accounts.
 - New entry has the guide's category tiles (the seven most used in the last 90 days, then More) and payee chips (the most used, then Other); the select stays underneath for More and without JavaScript. Framework error wording is plain on every form ("Enter the amount.").
+- Buttons and status pills on every page use the guide's `.mf-btn` and `.mf-badge` (the Bootstrap ones are gone from the views; the sign-in and account pages under Identity still use them). The "Cover the extra" panel keeps its chips and folds the amount and reason behind one line.
 - New entry opens as a dialog over the current page (`entry-dialog.js`, `dialog.mf-dialog`); with no JavaScript the links open the page form as before.
 - New components in the tokens and the guide: DataTable, SplitLayout and TitleLine, MoreDetails, FormSteps, Dialog.
 
 **Still open (nothing below has been restyled or stepped)**
-- The "Cover the extra" panel after an over-plan entry is an amount, a reason and Save in a row; fold it into chips with the amount behind "Other".
 - Phone width of the new screens has not been seen in a browser (the app refuses to be framed, and the test window would not resize). The stacking rules are written but unchecked.
 - Pages with no guide example yet, to add to the guide first: Imports, Sharing, Insights, Projects, People ledger, Start (starting position), Watch list, Reviews, Rules, Recurring list, Counterparties, Budgets, Exchange rates, Categories, Reports, Settings.
 - Checked: Bills, Debts, Goals, Imports and the starting position only check an account when one is given, so they were already optional; a posted entry with none goes to the hidden account.

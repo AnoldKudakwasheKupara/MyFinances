@@ -38,13 +38,13 @@
                         <form asp-controller="Recurring" asp-action="Confirm" asp-route-id="@r.Id" method="post">
                             <input type="hidden" name="Date" value="@r.NextDate.ToString("yyyy-MM-dd")" />
                             <input type="hidden" name="returnUrl" value="@back" />
-                            <button type="submit" class="btn btn-primary mf-btn--sm"><i class="bi bi-check2" aria-hidden="true"></i> Confirm</button>
+                            <button type="submit" class="mf-btn mf-btn--primary mf-btn--sm"><i class="bi bi-check2" aria-hidden="true"></i> Confirm</button>
                         </form>
-                        <a class="btn btn-light mf-btn--sm" asp-controller="Recurring" asp-action="Confirm" asp-route-id="@r.Id" asp-route-returnUrl="@back"><i class="bi bi-pencil" aria-hidden="true"></i> Change</a>
+                        <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Recurring" asp-action="Confirm" asp-route-id="@r.Id" asp-route-returnUrl="@back"><i class="bi bi-pencil" aria-hidden="true"></i> Change</a>
                         <form asp-controller="Recurring" asp-action="Skip" asp-route-id="@r.Id" method="post">
                             <input type="hidden" name="Date" value="@r.NextDate.ToString("yyyy-MM-dd")" />
                             <input type="hidden" name="returnUrl" value="@back" />
-                            <button type="submit" class="btn btn-light mf-btn--sm"><i class="bi bi-skip-forward" aria-hidden="true"></i> Skip</button>
+                            <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm"><i class="bi bi-skip-forward" aria-hidden="true"></i> Skip</button>
                         </form>
                     </div>
                 </li>

@@ -63,19 +63,20 @@
                 }
             </ul>
         }
-        <div class="row g-2 mt-1 align-items-end">
-            <div class="col-6 col-md-3">
-                <label class="form-label small" for="@id-amount">Amount</label>
-                <input class="form-control num" id="@id-amount" name="Amount" type="number" step="0.01" min="0.01" max="@Inv(o.Extra)" value="@Inv(o.Extra)" inputmode="decimal" />
-            </div>
-            <div class="col-md-6">
-                <label class="form-label small" for="@id-reason">Reason (optional)</label>
-                <input class="form-control" id="@id-reason" name="Reason" maxlength="@Covers.MaxReason" placeholder="e.g. Visitors for the weekend" />
-            </div>
-            <div class="col-md-3">
-                <button class="btn btn-light w-100" type="submit">Save</button>
-            </div>
-        </div>
+        <details class="mf-more" style="margin-top:12px">
+            <summary>Change the amount or add a reason <small>optional</small></summary>
+            <div class="mf-more__body"><div class="row g-2" style="padding-top:8px">
+                <div class="col-6 col-md-4">
+                    <label class="mf-field__label" for="@id-amount">Amount</label>
+                    <input class="form-control num" id="@id-amount" name="Amount" type="number" step="0.01" min="0.01" max="@Inv(o.Extra)" value="@Inv(o.Extra)" inputmode="decimal" />
+                </div>
+                <div class="col-md-8">
+                    <label class="mf-field__label" for="@id-reason">Reason</label>
+                    <input class="form-control" id="@id-reason" name="Reason" maxlength="@Covers.MaxReason" placeholder="e.g. Visitors for the weekend" />
+                </div>
+            </div></div>
+        </details>
+        <div style="margin-top:12px"><button class="mf-btn mf-btn--primary mf-btn--sm" type="submit">Save</button></div>
         <p class="small text-muted mt-2 mb-0">This only records where the money came from. Taking from a goal lowers it, so its date moves; you can put it back later.</p>
     </form>
 }

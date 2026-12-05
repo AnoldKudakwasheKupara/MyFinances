@@ -20,10 +20,10 @@
     <div class="page-actions">
         @if (results.TotalCount > 0)
         {
-            <a class="btn btn-light" href="@exportUrl"><i class="bi bi-download" aria-hidden="true"></i> Export CSV</a>
+            <a class="mf-btn mf-btn--outline" href="@exportUrl"><i class="bi bi-download" aria-hidden="true"></i> Export CSV</a>
         }
-        <a class="btn btn-light" asp-controller="Imports" asp-action="Index"><i class="bi bi-box-arrow-in-down-left" aria-hidden="true"></i> Import</a>
-        <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</a>
+        <a class="mf-btn mf-btn--outline" asp-controller="Imports" asp-action="Index"><i class="bi bi-box-arrow-in-down-left" aria-hidden="true"></i> Import</a>
+        <a class="mf-btn mf-btn--primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</a>
     </div>
 </div>
 
@@ -184,13 +184,13 @@
             {
                 <div class="empty-title">Nothing matches these filters</div>
                 <p class="empty-text">Try a wider date range or fewer filters.</p>
-                <a class="btn btn-light" asp-action="Index">Clear filters</a>
+                <a class="mf-btn mf-btn--outline" asp-action="Index">Clear filters</a>
             }
             else
             {
                 <div class="empty-title">No transactions yet</div>
                 <p class="empty-text">Record your first income or expense and your balances and reports will follow.</p>
-                <a class="btn btn-primary" asp-action="Create">Add transaction</a>
+                <a class="mf-btn mf-btn--primary" asp-action="Create">Add transaction</a>
             }
         </div>
     }
@@ -205,11 +205,11 @@
                 <div class="d-flex gap-2">
                     @if (results.HasPrevious)
                     {
-                        <a class="btn btn-sm btn-light" href="@PageUrl(results.Page - 1)"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</a>
+                        <a class="mf-btn mf-btn--sm mf-btn--outline" href="@PageUrl(results.Page - 1)"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</a>
                     }
                     @if (results.HasNext)
                     {
-                        <a class="btn btn-sm btn-light" href="@PageUrl(results.Page + 1)">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                        <a class="mf-btn mf-btn--sm mf-btn--outline" href="@PageUrl(results.Page + 1)">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
                     }
                 </div>
             </div>

@@ -28,7 +28,7 @@
             Edit any that are wrong, then confirm.
         </div>
         <form asp-action="ConfirmGroups" method="post">
-            <button class="btn btn-primary" type="submit">The groups are right</button>
+            <button class="mf-btn mf-btn--primary" type="submit">The groups are right</button>
         </form>
     </div>
 }
@@ -54,31 +54,31 @@
                                 <span class="list-row-sub">
                                     @if (row.Group is { } group)
                                     {
-                                        <span class="status-pill tone-teal me-1" title="@(row.GroupChosen ? "Group" : "Suggested from the name")">@CategoryGroups.Text(group)@(row.GroupChosen ? "" : " · suggested")</span>
+                                        <span class="mf-badge mf-badge--info me-1" title="@(row.GroupChosen ? "Group" : "Suggested from the name")">@CategoryGroups.Text(group)@(row.GroupChosen ? "" : " · suggested")</span>
                                     }
                                     @if (c.IsHabit)
                                     {
-                                        <span class="status-pill tone-amber me-1">Habit@(c.MonthlyLimit is { } limit ? " · limit " + limit.ToString("N2") + " a month" : "")</span>
+                                        <span class="mf-badge mf-badge--stretch me-1">Habit@(c.MonthlyLimit is { } limit ? " · limit " + limit.ToString("N2") + " a month" : "")</span>
                                     }
                                     @(row.TransactionCount == 0 ? "Not used yet" : $"{row.TransactionCount} transaction(s)")
                                     @if (!c.IsActive)
                                     {
-                                        <span class="status-pill tone-slate ms-1">Deactivated</span>
+                                        <span class="mf-badge mf-badge--info ms-1">Deactivated</span>
                                     }
                                 </span>
                             </div>
                             <div class="list-row-end d-flex gap-1">
-                                <a class="btn btn-sm btn-light" asp-route-edit="@c.Id" aria-label="Edit @c.Name"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                <a class="mf-btn mf-btn--sm mf-btn--outline" asp-route-edit="@c.Id" aria-label="Edit @c.Name"><i class="bi bi-pencil" aria-hidden="true"></i></a>
                                 <form asp-action="Active" method="post">
                                     <input type="hidden" name="id" value="@c.Id" />
                                     <input type="hidden" name="active" value="@(!c.IsActive)" />
-                                    <button class="btn btn-sm btn-light" type="submit">@(c.IsActive ? "Deactivate" : "Activate")</button>
+                                    <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">@(c.IsActive ? "Deactivate" : "Activate")</button>
                                 </form>
                                 @if (row.TransactionCount == 0)
                                 {
                                     <form asp-action="Delete" method="post" data-confirm="Delete the @c.Name category?">
                                         <input type="hidden" name="id" value="@c.Id" />
-                                        <button class="btn btn-sm btn-light" type="submit" aria-label="Delete @c.Name"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                                        <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" aria-label="Delete @c.Name"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                                     </form>
                                 }
                             </div>
@@ -141,7 +141,7 @@
                             {
                                 var id = "icon-" + icon;
                                 <input type="radio" class="btn-check" name="Form.Icon" id="@id" value="@icon" checked="@(Model.Form.Icon == icon)" />
-                                <label class="btn btn-sm btn-light" for="@id" title="@icon"><i class="bi bi-@icon" aria-hidden="true"></i><span class="visually-hidden">@icon</span></label>
+                                <label class="mf-btn mf-btn--sm mf-btn--outline" for="@id" title="@icon"><i class="bi bi-@icon" aria-hidden="true"></i><span class="visually-hidden">@icon</span></label>
                             }
                         </div>
                         <span asp-validation-for="Form.Icon" class="text-danger"></span>
@@ -150,9 +150,9 @@
                     <div class="form-actions">
                         @if (editing)
                         {
-                            <a class="btn btn-light" asp-action="Index">Cancel</a>
+                            <a class="mf-btn mf-btn--outline" asp-action="Index">Cancel</a>
                         }
-                        <button class="btn btn-primary" type="submit">@(editing ? "Save" : "Add category")</button>
+                        <button class="mf-btn mf-btn--primary" type="submit">@(editing ? "Save" : "Add category")</button>
                     </div>
                 </form>
             </div>
