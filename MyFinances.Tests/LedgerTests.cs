@@ -1,3 +1,4 @@
+using MyFinances.Contracts;
 using Microsoft.EntityFrameworkCore;
 using MyFinances.Entities;
 using MyFinances.Services;
@@ -98,6 +99,31 @@ namespace MyFinances.Tests
             });
 
             Assert.False(transfer.Succeeded);
+        }
+
+        [Fact]
+        public async Task A_regular_entry_needs_no_account_either_except_a_transfer()
+        {
+            await using var me = await Person.SignUpAsync(database);
+            var rent = await me.CategoryAsync("Rent and Accommodation");
+
+            var request = new RecurringEntryRequest
+            {
+                Name = "Rent", Type = TransactionType.Expense, Amount = 100, AccountId = 0, CategoryId = rent,
+                Frequency = Frequency.Monthly, Every = 1, NextDate = new DateOnly(2026, 3, 1)
+            };
+
+            var (saved, id) = await me.Recurring.SaveAsync(null, request);
+
+            Assert.True(saved.Succeeded, saved.Message);
+            Assert.NotNull(id);
+            Assert.Equal(1, await me.Db.Accounts.CountAsync(a => a.IsAutomatic));
+            Assert.Empty(await me.Balances.BalancesAsync());
+
+            request.Type = TransactionType.Transfer;
+            var (refused, _) = await me.Recurring.SaveAsync(null, request);
+
+            Assert.False(refused.Succeeded);
         }
 
         [Fact]
