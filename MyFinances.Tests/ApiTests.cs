@@ -424,6 +424,31 @@ namespace MyFinances.Tests
             return (email, password);
         }
 
+        [Fact]
+        public async Task The_phone_can_save_an_entry_with_no_account()
+        {
+            var client = await SignedInAsync();
+            var food = (await CategoriesAsync(client)).First(c => c.Kind == CategoryKind.Expense).Id;
+
+            // The phone sends 0 for "No account"; the entry goes to the hidden automatic account.
+            var response = await client.PostAsJsonAsync("/api/v1/transactions", new TransactionRequest
+            {
+                Type = TransactionType.Expense, Date = new DateOnly(2026, 3, 5), Description = "Bread",
+                Amount = 2, AccountId = 0, CategoryId = food
+            }, Json);
+
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            Assert.Empty((await client.GetFromJsonAsync<List<AccountResponse>>("/api/v1/accounts", Json))!);
+
+            // A transfer still needs an account to come from.
+            var transfer = await client.PostAsJsonAsync("/api/v1/transactions", new TransactionRequest
+            {
+                Type = TransactionType.Transfer, Date = new DateOnly(2026, 3, 5), Description = "Move", Amount = 1, AccountId = 0
+            }, Json);
+
+            Assert.False(transfer.IsSuccessStatusCode);
+        }
+
         private async Task<HttpClient> SignedInAsync()
         {
             var (email, password) = await SignUpAsync();
