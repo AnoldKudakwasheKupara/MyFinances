@@ -5,14 +5,9 @@
     ViewData["Crumbs"] = new List<(string, string)> { ("Settings", Url.Action("Index", "Settings")!) };
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Watch list</h1>
-        <p class="page-lede">
-            What Home lists under "Needs attention": at most five items, the most pressing first. Each says what happened,
-            shows the numbers behind it and offers one action. Mute a rule you do not need, or change when it speaks up.
-        </p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Watch list</h1>
+    <span class="mf-help">What Home lists under "Needs attention": at most five items, the most pressing first. Mute a rule you do not need, or change when it speaks up.</span>
 </div>
 
 <div class="mf-grid-2">
@@ -20,8 +15,8 @@
         <partial name="_WatchList" model="new WatchListResponse(Model.Items, 0, Model.Rules.Count(r => r.Muted))" />
     </div>
 
-    <section class="card" id="rules" aria-labelledby="rules-title">
-        <div class="card-header"><span class="panel-title" id="rules-title">Rules</span><span class="panel-note">@Model.Rules.Count(r => !r.Muted) of @Model.Rules.Count on</span></div>
+    <section class="mf-card mf-card--flush" id="rules" aria-labelledby="rules-title">
+        <div class="mf-card__head" style="padding:14px 14px 0"><h2 class="mf-card__title" id="rules-title">Rules</h2><span class="mf-help">@Model.Rules.Count(r => !r.Muted) of @Model.Rules.Count on</span></div>
         <ul class="list-rows">
             @foreach (var r in Model.Rules)
             {

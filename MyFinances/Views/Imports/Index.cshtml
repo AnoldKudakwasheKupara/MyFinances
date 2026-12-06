@@ -12,20 +12,18 @@
     var pick = paste?.AccountId ?? settings.DefaultAccountId;
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Import</h1>
-        <p class="page-lede">Bring in a bank or mobile-money statement, or a spreadsheet you kept. @Capture.ImportHelp</p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Import</h1>
+    <span class="mf-help">Bring in a bank or mobile-money statement, or a spreadsheet you kept. @Capture.ImportHelp</span>
 </div>
 
 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
 <div class="row g-3 mb-3">
     <div class="col-lg-6">
-        <div class="card h-100">
-            <div class="card-header"><span class="panel-title"><i class="bi bi-filetype-csv" aria-hidden="true"></i> A file</span></div>
-            <div class="card-body">
+        <div class="mf-card h-100">
+            <h2 class="mf-card__title"><i class="bi bi-filetype-csv" aria-hidden="true"></i> A file</h2>
+            <div style="margin-top:12px">
                 <form asp-action="Upload" method="post" enctype="multipart/form-data">
                     <div class="mb-3">
                         <label class="form-label" for="import-file">CSV or Excel (.xlsx) file</label>
@@ -45,13 +43,13 @@
                     <button type="submit" class="mf-btn mf-btn--primary"><i class="bi bi-box-arrow-in-down-left" aria-hidden="true"></i> Read the file</button>
                 </form>
             </div>
-            <div class="card-footer small text-muted">The columns are guessed from their names; you can correct them on the next page before anything is added.</div>
+            <div class="small text-muted" style="margin-top:12px">The columns are guessed from their names; you can correct them on the next page before anything is added.</div>
         </div>
     </div>
     <div class="col-lg-6">
-        <div class="card h-100">
-            <div class="card-header"><span class="panel-title"><i class="bi bi-journal-text" aria-hidden="true"></i> Paste a statement</span></div>
-            <div class="card-body">
+        <div class="mf-card h-100">
+            <h2 class="mf-card__title"><i class="bi bi-journal-text" aria-hidden="true"></i> Paste a statement</h2>
+            <div style="margin-top:12px">
                 <form asp-action="Paste" method="post">
                     <div class="mb-3">
                         <label class="form-label" for="paste-text">Text from your bank or mobile money</label>
@@ -78,10 +76,10 @@
 
 @if (Model.Any())
 {
-    <div class="card">
-        <div class="card-header">
-            <span class="panel-title">Imports</span>
-            <a class="panel-note" asp-controller="Rules" asp-action="Index">Rules that fill them in</a>
+    <div class="mf-card mf-card--flush">
+        <div class="mf-card__head" style="padding:14px 14px 0">
+            <h2 class="mf-card__title">Imports</h2>
+            <a class="mf-btn mf-btn--ghost mf-btn--sm" asp-controller="Rules" asp-action="Index">Rules that fill them in</a>
         </div>
         <ul class="list-rows">
             @foreach (var b in Model)
