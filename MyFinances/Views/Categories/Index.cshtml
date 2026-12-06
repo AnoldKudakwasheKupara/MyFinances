@@ -4,159 +4,171 @@
     ViewData["Title"] = "Categories";
     ViewData["Crumbs"] = new List<(string, string)> { ("Settings", Url.Action("Index", "Settings")!) };
     var editing = Model.Form.Id != null;
+    // The extra fields stay folded unless they hold something or something went wrong.
+    var moreOpen = !ViewData.ModelState.IsValid || Model.Form.IsHabit || Model.Form.MonthlyLimit != null;
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Categories</h1>
-        <p class="page-lede">
-            Income and expense categories are kept apart, so spending can never be filed as income.
-            A category in use can be deactivated: its history stays, but new transactions cannot pick it.
-            Each spending category sits in a group, such as Needs or Family support, so reports can show the big picture first.
-            Mark a spending category as a habit (alcohol, betting, takeaways) to keep it in view on the dashboard, with a monthly limit if you want one.
-        </p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Categories</h1>
+    <span class="mf-help">Spending and income are kept apart. A category you stop using can be deactivated: its history stays.</span>
 </div>
 
 @if (Model.GuessedGroups > 0)
 {
-    <div class="alert alert-info d-flex flex-wrap align-items-center gap-3" role="status">
-        <i class="bi bi-diagram-3 fs-4" aria-hidden="true"></i>
-        <div class="flex-grow-1">
-            <strong>Check your spending groups.</strong>
-            @Model.GuessedGroups spending @(Model.GuessedGroups == 1 ? "category was" : "categories were") put in a group from @(Model.GuessedGroups == 1 ? "its" : "their") name, marked <em>suggested</em> below.
-            Edit any that are wrong, then confirm.
+    <div class="mf-card mf-card--soft" role="status" style="margin-bottom:16px">
+        <div class="mf-card__head">
+            <div>
+                <h2 class="mf-card__title">Check your spending groups</h2>
+                <p class="small mb-0">
+                    @Model.GuessedGroups spending @(Model.GuessedGroups == 1 ? "category was" : "categories were") put in a group from @(Model.GuessedGroups == 1 ? "its" : "their") name, marked <em>suggested</em> below.
+                    Edit any that are wrong, then confirm.
+                </p>
+            </div>
+            <form asp-action="ConfirmGroups" method="post">
+                <button class="mf-btn mf-btn--primary mf-btn--sm" type="submit">The groups are right</button>
+            </form>
         </div>
-        <form asp-action="ConfirmGroups" method="post">
-            <button class="mf-btn mf-btn--primary" type="submit">The groups are right</button>
-        </form>
     </div>
 }
 
-<div class="row g-3">
+<div class="mf-split">
 
-    <div class="col-xl-8">
+    <div>
         @foreach (var (title, rows) in new[] { ("Expense categories", Model.Expense), ("Income categories", Model.Income) })
         {
-            <div class="card mb-3">
-                <div class="card-header">
-                    <span class="panel-title">@title</span>
-                    <span class="panel-note">@rows.Count(r => r.Category.IsActive) active</span>
+            <section class="mf-card mf-card--flush" style="margin-bottom:16px" aria-label="@title">
+                <div class="mf-card__head" style="padding:14px 14px 0">
+                    <h2 class="mf-card__title">@title</h2>
+                    <span class="mf-help">@rows.Count(r => r.Category.IsActive) active</span>
                 </div>
-                <ul class="list-rows">
-                    @foreach (var row in rows.OrderBy(r => r.Group).ThenBy(r => r.Category.Name))
-                    {
-                        var c = row.Category;
-                        <li class="list-row @(c.IsActive ? "" : "opacity-75")">
-                            <span class="cat-icon @(c.Kind == CategoryKind.Income ? "tone-green" : "tone-teal")"><i class="bi bi-@c.Icon" aria-hidden="true"></i></span>
-                            <div class="list-row-main">
-                                <span class="list-row-title">@c.Name</span>
-                                <span class="list-row-sub">
-                                    @if (row.Group is { } group)
-                                    {
-                                        <span class="mf-badge mf-badge--info me-1" title="@(row.GroupChosen ? "Group" : "Suggested from the name")">@CategoryGroups.Text(group)@(row.GroupChosen ? "" : " · suggested")</span>
-                                    }
-                                    @if (c.IsHabit)
-                                    {
-                                        <span class="mf-badge mf-badge--stretch me-1">Habit@(c.MonthlyLimit is { } limit ? " · limit " + limit.ToString("N2") + " a month" : "")</span>
-                                    }
-                                    @(row.TransactionCount == 0 ? "Not used yet" : $"{row.TransactionCount} transaction(s)")
-                                    @if (!c.IsActive)
-                                    {
-                                        <span class="mf-badge mf-badge--info ms-1">Deactivated</span>
-                                    }
-                                </span>
-                            </div>
-                            <div class="list-row-end d-flex gap-1">
-                                <a class="mf-btn mf-btn--sm mf-btn--outline" asp-route-edit="@c.Id" aria-label="Edit @c.Name"><i class="bi bi-pencil" aria-hidden="true"></i></a>
-                                <form asp-action="Active" method="post">
-                                    <input type="hidden" name="id" value="@c.Id" />
-                                    <input type="hidden" name="active" value="@(!c.IsActive)" />
-                                    <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">@(c.IsActive ? "Deactivate" : "Activate")</button>
-                                </form>
-                                @if (row.TransactionCount == 0)
-                                {
-                                    <form asp-action="Delete" method="post" data-confirm="Delete the @c.Name category?">
-                                        <input type="hidden" name="id" value="@c.Id" />
-                                        <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" aria-label="Delete @c.Name"><i class="bi bi-trash3" aria-hidden="true"></i></button>
-                                    </form>
-                                }
-                            </div>
-                        </li>
-                    }
-                </ul>
-            </div>
+                <table class="mf-table mf-table--stack">
+                    <thead>
+                        <tr><th>Category</th><th class="r">Used</th><th><span class="visually-hidden">Actions</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in rows.OrderBy(r => r.Group).ThenBy(r => r.Category.Name))
+                        {
+                            var c = row.Category;
+                            <tr class="@(c.IsActive ? "" : "opacity-75")">
+                                <td class="mf-table__main">
+                                    <div style="display:flex; align-items:center; gap:10px">
+                                        <i class="bi bi-@c.Icon" aria-hidden="true" style="color:var(--muted)"></i>
+                                        <div>
+                                            <span class="mf-table__name">@c.Name</span>
+                                            <small>
+                                                @if (row.Group is { } group)
+                                                {
+                                                    <span class="mf-badge mf-badge--info" title="@(row.GroupChosen ? "Group" : "Suggested from the name")">@CategoryGroups.Text(group)@(row.GroupChosen ? "" : " · suggested")</span>
+                                                }
+                                                @if (c.IsHabit)
+                                                {
+                                                    <span class="mf-badge mf-badge--stretch">Habit@(c.MonthlyLimit is { } limit ? " · limit " + limit.ToString("N2") + " a month" : "")</span>
+                                                }
+                                                @if (!c.IsActive)
+                                                {
+                                                    <span class="mf-badge mf-badge--info">Deactivated</span>
+                                                }
+                                            </small>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="r" data-label="Used">@(row.TransactionCount == 0 ? "Not used yet" : row.TransactionCount.ToString())</td>
+                                <td data-label="">
+                                    <div style="display:flex; gap:6px; justify-content:flex-end">
+                                        <a class="mf-btn mf-btn--sm mf-btn--outline" asp-route-edit="@c.Id" aria-label="Edit @c.Name"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                                        <form asp-action="Active" method="post">
+                                            <input type="hidden" name="id" value="@c.Id" />
+                                            <input type="hidden" name="active" value="@(!c.IsActive)" />
+                                            <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">@(c.IsActive ? "Deactivate" : "Activate")</button>
+                                        </form>
+                                        @if (row.TransactionCount == 0)
+                                        {
+                                            <form asp-action="Delete" method="post" data-confirm="Delete the @c.Name category?">
+                                                <input type="hidden" name="id" value="@c.Id" />
+                                                <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" aria-label="Delete @c.Name"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
         }
     </div>
 
-    <div class="col-xl-4">
-        <div class="card" id="category-form">
-            <div class="card-header"><span class="panel-title">@(editing ? "Edit category" : "New category")</span></div>
-            <div class="card-body">
-                <form asp-action="Save" method="post">
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-                    <input type="hidden" asp-for="Form.Id" />
+    <div>
+        <section class="mf-card" id="category-form" aria-labelledby="category-form-title">
+            <h2 class="mf-card__title" id="category-form-title">@(editing ? "Edit category" : "New category")</h2>
+            <form asp-action="Save" method="post" style="margin-top:12px">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                <input type="hidden" asp-for="Form.Id" />
 
-                    <div class="mb-3">
-                        <label asp-for="Form.Name" class="form-label">Name</label>
-                        <input asp-for="Form.Name" class="form-control" />
-                        <span asp-validation-for="Form.Name" class="text-danger"></span>
-                    </div>
+                <div class="mb-3">
+                    <label asp-for="Form.Name" class="form-label">Name</label>
+                    <input asp-for="Form.Name" class="form-control" />
+                    <span asp-validation-for="Form.Name" class="text-danger"></span>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Form.Kind" class="form-label">Kind</label>
-                        <select asp-for="Form.Kind" class="form-select" asp-items="MyFinances.Services.EnumText.Options<CategoryKind>(Model.Form.Kind)"></select>
-                    </div>
+                <div class="mb-3">
+                    <label asp-for="Form.Kind" class="form-label">Kind</label>
+                    <select asp-for="Form.Kind" class="form-select" asp-items="MyFinances.Services.EnumText.Options<CategoryKind>(Model.Form.Kind)"></select>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Form.Group" class="form-label">Group <span class="text-muted fw-normal">(spending only)</span></label>
-                        <select asp-for="Form.Group" class="form-select">
-                            <option value="">Work it out from the name</option>
-                            @foreach (var g in CategoryGroups.All)
-                            {
-                                <option value="@g" selected="@(Model.Form.Group == g)">@CategoryGroups.Text(g)</option>
-                            }
-                        </select>
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="form-check">
-                            <input asp-for="Form.IsHabit" class="form-check-input" />
-                            <label asp-for="Form.IsHabit" class="form-check-label">A habit <span class="text-muted fw-normal">(spending only)</span></label>
-                        </div>
-                        <div class="form-text">Kept in view on the dashboard and in the habit spending report.</div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label asp-for="Form.MonthlyLimit" class="form-label">Monthly limit <span class="text-muted fw-normal">(optional, for a habit)</span></label>
-                        <input asp-for="Form.MonthlyLimit" class="form-control" type="number" step="0.01" min="0" inputmode="decimal" />
-                        <div class="form-text">In your reporting currency. Leave it empty for no limit.</div>
-                        <span asp-validation-for="Form.MonthlyLimit" class="text-danger"></span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label asp-for="Form.Icon" class="form-label">Icon</label>
-                        <div class="d-flex flex-wrap gap-1" role="radiogroup" aria-label="Icon">
-                            @foreach (var icon in CategoriesViewModel.Icons)
-                            {
-                                var id = "icon-" + icon;
-                                <input type="radio" class="btn-check" name="Form.Icon" id="@id" value="@icon" checked="@(Model.Form.Icon == icon)" />
-                                <label class="mf-btn mf-btn--sm mf-btn--outline" for="@id" title="@icon"><i class="bi bi-@icon" aria-hidden="true"></i><span class="visually-hidden">@icon</span></label>
-                            }
-                        </div>
-                        <span asp-validation-for="Form.Icon" class="text-danger"></span>
-                    </div>
-
-                    <div class="form-actions">
-                        @if (editing)
+                <div class="mb-3">
+                    <label asp-for="Form.Group" class="form-label">Group <span class="text-muted fw-normal">(spending only)</span></label>
+                    <select asp-for="Form.Group" class="form-select">
+                        <option value="">Work it out from the name</option>
+                        @foreach (var g in CategoryGroups.All)
                         {
-                            <a class="mf-btn mf-btn--outline" asp-action="Index">Cancel</a>
+                            <option value="@g" selected="@(Model.Form.Group == g)">@CategoryGroups.Text(g)</option>
                         }
-                        <button class="mf-btn mf-btn--primary" type="submit">@(editing ? "Save" : "Add category")</button>
+                    </select>
+                </div>
+
+                <details class="mf-more mb-3" @(moreOpen ? "open" : null)>
+                    <summary>More details <small>habit, limit, icon</small></summary>
+                    <div class="mf-more__body" style="padding-top:8px">
+                        <div class="mb-3">
+                            <div class="form-check">
+                                <input asp-for="Form.IsHabit" class="form-check-input" />
+                                <label asp-for="Form.IsHabit" class="form-check-label">A habit <span class="text-muted fw-normal">(spending only)</span></label>
+                            </div>
+                            <div class="form-text">Kept in view on Home and in the habit spending report.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Form.MonthlyLimit" class="form-label">Monthly limit <span class="text-muted fw-normal">(optional, for a habit)</span></label>
+                            <input asp-for="Form.MonthlyLimit" class="form-control" type="number" step="0.01" min="0" inputmode="decimal" />
+                            <div class="form-text">In your reporting currency. Leave it empty for no limit.</div>
+                            <span asp-validation-for="Form.MonthlyLimit" class="text-danger"></span>
+                        </div>
+
+                        <div>
+                            <label asp-for="Form.Icon" class="form-label">Icon</label>
+                            <div class="d-flex flex-wrap gap-1" role="radiogroup" aria-label="Icon">
+                                @foreach (var icon in CategoriesViewModel.Icons)
+                                {
+                                    var id = "icon-" + icon;
+                                    <input type="radio" class="btn-check" name="Form.Icon" id="@id" value="@icon" checked="@(Model.Form.Icon == icon)" />
+                                    <label class="mf-btn mf-btn--sm mf-btn--outline" for="@id" title="@icon"><i class="bi bi-@icon" aria-hidden="true"></i><span class="visually-hidden">@icon</span></label>
+                                }
+                            </div>
+                            <span asp-validation-for="Form.Icon" class="text-danger"></span>
+                        </div>
                     </div>
-                </form>
-            </div>
-        </div>
+                </details>
+
+                <div class="form-actions">
+                    @if (editing)
+                    {
+                        <a class="mf-btn mf-btn--outline" asp-action="Index">Cancel</a>
+                    }
+                    <button class="mf-btn mf-btn--primary" type="submit">@(editing ? "Save" : "Add category")</button>
+                </div>
+            </form>
+        </section>
     </div>
 
 </div>
