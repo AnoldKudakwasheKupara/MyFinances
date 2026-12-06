@@ -8,22 +8,19 @@
     var highlight = ViewData["Highlight"] as int?;
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Regular entries</h1>
-        <p class="page-lede">Salary, rent, subscriptions and regular support. Each waits for you on its date, and is recorded only when you confirm it.</p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-action="Create" asp-route-type="Income"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Money in</a>
-        <a class="mf-btn mf-btn--primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add regular entry</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Regular entries</h1>
+    <span class="mf-help">Salary, rent, subscriptions. Each waits for you on its date and is recorded only when you confirm it.</span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Create" asp-route-type="Income"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Money in</a>
+    <a class="mf-btn mf-btn--primary mf-btn--sm" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add regular entry</a>
 </div>
 
 <partial name="_PendingTray" />
 
 @if (!Model.Any())
 {
-    <div class="card">
+    <div class="mf-card">
         <div class="empty-state">
             <div class="empty-icon"><i class="bi bi-arrow-repeat" aria-hidden="true"></i></div>
             <div class="empty-title">No regular entries yet</div>
@@ -34,28 +31,28 @@
     return;
 }
 
-<div class="card">
-    <div class="table-responsive">
-        <table class="table table-hover table-stack">
+<section class="mf-card mf-card--flush" aria-label="Regular entries">
+    <div>
+        <table class="mf-table mf-table--stack">
             <thead>
                 <tr>
                     <th>Entry</th>
                     <th>Next</th>
                     <th>Repeats</th>
                     <th>Account</th>
-                    <th class="text-end">Amount</th>
+                    <th class="r">Amount</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var r in Model)
                 {
-                    <tr class="@(r.IsActive ? "" : "opacity-75") @(r.Id == highlight ? "table-active" : "")">
-                        <td data-label="Entry">
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="cat-icon @(r.Type == TransactionType.Income ? "tone-green" : "tone-teal")"><i class="bi bi-@(r.CategoryIcon ?? "arrow-repeat")" aria-hidden="true"></i></span>
+                    <tr class="@(r.IsActive ? "" : "opacity-75") @(r.Id == highlight ? "is-selected" : "")">
+                        <td class="mf-table__main">
+                            <div style="display:flex; align-items:center; gap:10px">
+                                <i class="bi bi-@(r.CategoryIcon ?? "arrow-repeat")" aria-hidden="true" style="color:var(--muted)"></i>
                                 <div>
-                                    <a class="row-title" asp-action="Edit" asp-route-id="@r.Id">@r.Name</a>
-                                    <span class="row-sub">@r.Type.Text()@(r.CategoryName != null ? " · " + r.CategoryName : "")@(r.CounterpartyName != null ? " · " + r.CounterpartyName : "")</span>
+                                    <a class="mf-table__name" asp-action="Edit" asp-route-id="@r.Id">@r.Name</a>
+                                    <small>@r.Type.Text()@(r.CategoryName != null ? " · " + r.CategoryName : "")@(r.CounterpartyName != null ? " · " + r.CounterpartyName : "")</small>
                                 </div>
                             </div>
                         </td>
@@ -75,10 +72,10 @@
                         </td>
                         <td data-label="Repeats">@r.Schedule@(r.EndDate is { } end ? $" until {Preferences.Date(end)}" : "")</td>
                         <td data-label="Account">@r.AccountName@(r.ToAccountName != null ? " → " + r.ToAccountName : "")</td>
-                        <td data-label="Amount" class="text-end amount num">@Money.Format(r.Amount, r.Currency)</td>
+                        <td data-label="Amount" class="r">@Money.Format(r.Amount, r.Currency)</td>
                     </tr>
                 }
             </tbody>
         </table>
     </div>
-</div>
+</section>

@@ -15,24 +15,70 @@
     var categoryId = posted != null ? posted.CategoryId : editing?.CategoryId;
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Rules</h1>
-        <p class="page-lede">"When the description contains this, set the payer or payee and the category." Rules fill in imported rows; the app learns one each time you correct a row. You always review before anything is added.</p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Rules</h1>
+    <span class="mf-help">When a description contains your words, imported rows get the payer or payee and category you set. You always review before anything is added.</span>
 </div>
 
-<div class="card mb-3">
-    <div class="card-header"><span class="panel-title">@(editing != null ? "Change the rule" : "Add a rule")</span></div>
-    <div class="card-body">
-        <form asp-action="Save" asp-route-id="@editing?.Id" method="post">
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-            <div class="row g-2 align-items-end">
-                <div class="col-md-4">
+<div class="mf-split">
+
+    <div>
+        @if (!Model.Any())
+        {
+            <div class="mf-card">
+                <div class="empty-state is-compact">
+                    <div class="empty-icon"><i class="bi bi-signpost-split" aria-hidden="true"></i></div>
+                    <div class="empty-title">No rules yet</div>
+                    <p class="empty-text">Import a statement and correct a few rows: the app remembers each correction as a rule, so the next import fills itself in.</p>
+                    <a class="mf-btn mf-btn--outline" asp-controller="Imports" asp-action="Index">Import a statement</a>
+                </div>
+            </div>
+        }
+        else
+        {
+            <section class="mf-card mf-card--flush" aria-label="Rules">
+                <table class="mf-table mf-table--stack">
+                    <thead>
+                        <tr><th>When it contains</th><th>Payer or payee</th><th>Category</th><th class="r">Used</th><th><span class="visually-hidden">Actions</span></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model)
+                        {
+                            <tr>
+                                <td class="mf-table__main">
+                                    <span class="mf-table__name">"@r.Contains"</span>
+                                    <small>@(r.Learned ? "Learned from your edits" : "Added by you")</small>
+                                </td>
+                                <td data-label="Payer or payee">@(r.CounterpartyName ?? "As it is")</td>
+                                <td data-label="Category">@(r.CategoryName ?? "As it is")</td>
+                                <td class="r" data-label="Used">@(r.Used > 0 ? r.Used.ToString() : "Not yet")</td>
+                                <td data-label="">
+                                    <div style="display:flex; gap:6px; justify-content:flex-end">
+                                        <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Index" asp-route-edit="@r.Id">Change</a>
+                                        <form asp-action="Delete" asp-route-id="@r.Id" method="post">
+                                            <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm" aria-label="Remove the rule for @r.Contains"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        }
+    </div>
+
+    <div>
+        <section class="mf-card" aria-labelledby="rule-form-title">
+            <h2 class="mf-card__title" id="rule-form-title">@(editing != null ? "Change the rule" : "Add a rule")</h2>
+            <form asp-action="Save" asp-route-id="@editing?.Id" method="post" style="margin-top:12px">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <div class="mb-3">
                     <label class="form-label" for="rule-contains">Description contains</label>
                     <input id="rule-contains" name="Contains" class="form-control" maxlength="100" required value="@contains" placeholder="e.g. spar, zesa, netflix" />
                 </div>
-                <div class="col-md-4">
+                <div class="mb-3">
                     <label class="form-label" for="rule-party">Payer or payee</label>
                     <input id="rule-party" name="Counterparty" class="form-control" maxlength="100" list="rule-payers" autocomplete="off" value="@party" />
                     <datalist id="rule-payers">
@@ -42,7 +88,7 @@
                         }
                     </datalist>
                 </div>
-                <div class="col-md-4">
+                <div class="mb-3">
                     <label class="form-label" for="rule-category">Category</label>
                     <select id="rule-category" name="CategoryId" class="form-select">
                         <option value="">Leave as it is</option>
@@ -52,52 +98,16 @@
                         }
                     </select>
                 </div>
-            </div>
-            <div class="form-actions">
-                @if (editing != null)
-                {
-                    <a class="mf-btn mf-btn--outline" asp-action="Index">Cancel</a>
-                }
-                <button type="submit" class="mf-btn mf-btn--primary">@(editing != null ? "Save the rule" : "Add the rule")</button>
-            </div>
-        </form>
-    </div>
-</div>
 
-@if (!Model.Any())
-{
-    <div class="card">
-        <div class="empty-state is-compact">
-            <div class="empty-icon"><i class="bi bi-signpost-split" aria-hidden="true"></i></div>
-            <div class="empty-title">No rules yet</div>
-            <p class="empty-text">Import a statement and correct a few rows: the app remembers each correction as a rule, so the next import fills itself in.</p>
-            <a class="mf-btn mf-btn--outline" asp-controller="Imports" asp-action="Index">Import a statement</a>
-        </div>
+                <div class="form-actions">
+                    @if (editing != null)
+                    {
+                        <a class="mf-btn mf-btn--outline" asp-action="Index">Cancel</a>
+                    }
+                    <button type="submit" class="mf-btn mf-btn--primary">@(editing != null ? "Save the rule" : "Add the rule")</button>
+                </div>
+            </form>
+        </section>
     </div>
-}
-else
-{
-    <div class="card">
-        <ul class="list-rows">
-            @foreach (var r in Model)
-            {
-                <li class="list-row">
-                    <span class="cat-icon tone-slate"><i class="bi bi-signpost-split" aria-hidden="true"></i></span>
-                    <div class="list-row-main">
-                        <span class="list-row-title">"@r.Contains"</span>
-                        <span class="list-row-sub">
-                            @(r.CounterpartyName ?? "payer as it is") · @(r.CategoryName ?? "category as it is")
-                            · @(r.Learned ? "learned from your edits" : "added by you")@(r.Used > 0 ? $" · used {r.Used} time{(r.Used == 1 ? "" : "s")}" : "")
-                        </span>
-                    </div>
-                    <div class="list-row-end d-flex gap-2">
-                        <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Index" asp-route-edit="@r.Id">Change</a>
-                        <form asp-action="Delete" asp-route-id="@r.Id" method="post">
-                            <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm" aria-label="Remove the rule for @r.Contains"><i class="bi bi-trash3" aria-hidden="true"></i></button>
-                        </form>
-                    </div>
-                </li>
-            }
-        </ul>
-    </div>
-}
+
+</div>
