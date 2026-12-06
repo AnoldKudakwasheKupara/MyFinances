@@ -7,19 +7,16 @@
     string M(decimal v) => Money.Format(v, m.Currency);
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Insights</h1>
-        <p class="page-lede">How your spending has moved: each group's share over the last @(m.Basis.StartsWith("Pay") ? "pay cycles" : "months"), the biggest changes, and costs that come at the same time each year.</p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-controller="Reports" asp-action="Show" asp-route-id="insights"><i class="bi bi-download" aria-hidden="true"></i> As a report</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Insights</h1>
+    <span class="mf-help">How your spending has moved over the last @(m.Basis.StartsWith("Pay") ? "pay cycles" : "months"): each group's share, the biggest changes, and costs that come at the same time each year.</span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Reports" asp-action="Show" asp-route-id="insights"><i class="bi bi-download" aria-hidden="true"></i> As a report</a>
 </div>
 
 @if (m.Periods.Count == 0)
 {
-    <div class="card">
+    <div class="mf-card">
         <div class="empty-state">
             <div class="empty-icon"><i class="bi bi-lightning-charge" aria-hidden="true"></i></div>
             <div class="empty-title">Insights show after a whole @(m.Basis.StartsWith("Pay") ? "pay cycle" : "month")</div>
@@ -29,79 +26,77 @@
     return;
 }
 
-<div class="row g-3">
-    <div class="col-xl-8">
-        <div class="card mb-3">
-            <div class="card-header">
-                <span class="panel-title">Share of spending by group</span>
-                <span class="panel-note">@m.Basis · the running one left out</span>
-            </div>
-            <div class="card-body">
-                @if (m.Drift.Count > 0)
-                {
-                    @foreach (var d in m.Drift)
-                    {
-                        <p class="mb-2"><i class="bi bi-graph-up-arrow text-muted" aria-hidden="true"></i> @d</p>
-                    }
-                }
-                else if (m.Periods.Count < Insights.DriftPeriods)
-                {
-                    <p class="small text-muted">Drift is described once there are @Insights.DriftPeriods whole periods (@m.Periods.Count so far).</p>
-                }
-                else
-                {
-                    <p class="small text-muted">No group's share moved by @Insights.DriftPoints.ToString("0") points or more between the first three and the last three periods.</p>
-                }
-            </div>
-            <div class="table-responsive">
-                <table class="table mb-0">
-                    <thead>
-                        <tr>
-                            <th>Group</th>
-                            @foreach (var p in m.Periods)
-                            {
-                                <th class="text-end">@p.Label</th>
-                            }
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var g in m.Groups)
-                        {
-                            <tr>
-                                <td><i class="bi bi-@PlanMath.GroupIcon(g.Group) text-muted" aria-hidden="true"></i> @g.Name</td>
-                                @for (var i = 0; i < m.Periods.Count; i++)
-                                {
-                                    <td class="text-end num" title="@M(g.Amounts[i])">@g.Shares[i].ToString("0")%</td>
-                                }
-                            </tr>
-                        }
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <th>Spent</th>
-                            @foreach (var p in m.Periods)
-                            {
-                                <th class="text-end num">@M(p.Spent)</th>
-                            }
-                        </tr>
-                    </tfoot>
-                </table>
-            </div>
+<div class="mf-split">
+    <section class="mf-card mf-card--flush" aria-labelledby="share-title">
+        <div class="mf-card__head" style="padding:14px 14px 0">
+            <h2 class="mf-card__title" id="share-title">Share of spending by group</h2>
+            <span class="mf-help">@m.Basis · the running one left out</span>
         </div>
-    </div>
+        <div style="padding:12px 14px 0">
+            @if (m.Drift.Count > 0)
+            {
+                @foreach (var d in m.Drift)
+                {
+                    <p class="mb-2"><i class="bi bi-graph-up-arrow text-muted" aria-hidden="true"></i> @d</p>
+                }
+            }
+            else if (m.Periods.Count < Insights.DriftPeriods)
+            {
+                <p class="small text-muted">Drift is described once there are @Insights.DriftPeriods whole periods (@m.Periods.Count so far).</p>
+            }
+            else
+            {
+                <p class="small text-muted">No group's share moved by @Insights.DriftPoints.ToString("0") points or more between the first three and the last three periods.</p>
+            }
+        </div>
+        <div style="overflow-x:auto">
+            <table class="mf-table">
+                <thead>
+                    <tr>
+                        <th>Group</th>
+                        @foreach (var p in m.Periods)
+                        {
+                            <th class="r">@p.Label</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var g in m.Groups)
+                    {
+                        <tr>
+                            <td><i class="bi bi-@PlanMath.GroupIcon(g.Group)" aria-hidden="true" style="color:var(--muted)"></i> @g.Name</td>
+                            @for (var i = 0; i < m.Periods.Count; i++)
+                            {
+                                <td class="r" title="@M(g.Amounts[i])">@g.Shares[i].ToString("0")%</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td>Spent</td>
+                        @foreach (var p in m.Periods)
+                        {
+                            <td class="r">@M(p.Spent)</td>
+                        }
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
 
-    <div class="col-xl-4">
-        <div class="card mb-3">
-            <div class="card-header">
-                <span class="panel-title">Biggest changes</span>
+    <div>
+        <section class="mf-card mf-card--flush" style="margin-bottom:16px" aria-labelledby="changes-title">
+            <div class="mf-card__head" style="padding:14px 14px 0">
+                <h2 class="mf-card__title" id="changes-title">Biggest changes</h2>
                 @if (m.ChangesBetween != null)
                 {
-                    <span class="panel-note">@m.ChangesBetween</span>
+                    <span class="mf-help">@m.ChangesBetween</span>
                 }
             </div>
             @if (m.Changes.Count == 0)
             {
-                <div class="card-body"><p class="text-muted small mb-0">@(m.Periods.Count < 2 ? "Changes show once there are two whole periods." : "Nothing changed between the last two periods.")</p></div>
+                <div style="padding:12px 14px 14px"><p class="text-muted small mb-0">@(m.Periods.Count < 2 ? "Changes show once there are two whole periods." : "Nothing changed between the last two periods.")</p></div>
             }
             else
             {
@@ -119,10 +114,13 @@
                     }
                 </ul>
             }
-        </div>
+        </section>
 
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">The same time each year</span><span class="panel-note">estimates</span></div>
+        <section class="mf-card mf-card--flush" style="margin-bottom:16px" aria-labelledby="patterns-title">
+            <div class="mf-card__head" style="padding:14px 14px 0">
+                <h2 class="mf-card__title" id="patterns-title">The same time each year</h2>
+                <span class="mf-help">estimates</span>
+            </div>
             @if (m.Patterns.Count > 0)
             {
                 <ul class="list-rows">
@@ -140,8 +138,8 @@
                     }
                 </ul>
             }
-            <div class="card-body small text-muted">@m.PatternsNote</div>
-        </div>
+            <div class="small text-muted" style="padding:12px 14px 14px">@m.PatternsNote</div>
+        </section>
 
         @if (m.Unconverted > 0)
         {

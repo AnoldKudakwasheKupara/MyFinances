@@ -6,22 +6,16 @@
     var groups = Model.GroupBy(p => p.Status == ProjectStatus.Done).OrderBy(g => g.Key).ToList();
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Projects</h1>
-        <p class="page-lede">
-            Something with its own budget: building, a wedding, a small business. Tag spending to it in quick add or on the entry form,
-            and it shows what is spent, what is left and what is still to buy. A project that builds an asset adds its spending to that asset's cost.
-        </p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New project</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Projects</h1>
+    <span class="mf-help">Something with its own budget: building, a wedding, a small business. Tag spending to it and it shows what is spent, what is left and what is still to buy.</span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--primary mf-btn--sm" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New project</a>
 </div>
 
 @if (!Model.Any())
 {
-    <div class="card">
+    <div class="mf-card">
         <div class="empty-state">
             <div class="empty-icon"><i class="bi bi-tools" aria-hidden="true"></i></div>
             <div class="empty-title">No projects yet</div>
@@ -33,8 +27,8 @@
 
 @foreach (var g in groups)
 {
-    <div class="card mb-3">
-        <div class="card-header"><span class="panel-title">@(g.Key ? "Done" : "Running and planned")</span><span class="panel-note">@g.Count() project(s)</span></div>
+    <div class="mf-card mf-card--flush" style="margin-bottom:16px">
+        <div class="mf-card__head" style="padding:14px 14px 0"><h2 class="mf-card__title">@(g.Key ? "Done" : "Running and planned")</h2><span class="mf-help">@g.Count() project(s)</span></div>
         <ul class="list-rows">
             @foreach (var p in g)
             {
