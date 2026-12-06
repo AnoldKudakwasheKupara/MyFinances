@@ -47,6 +47,11 @@
 
     var shareJson = JsonSerializer.Serialize(new { labels = shareLabels, values = shareValues, currency = c.ToString() });
 
+    // With a monthly plan Home follows the guide's "Web · Home" example (hero, plan, attention, recent);
+    // the older panels that do not repeat it sit folded under "More on your money".
+    var hasPlan = Model.HasStarted && Model.Month != null;
+    var moreOpen = Context.Request.Query.ContainsKey("period") || Context.Request.Query.ContainsKey("view");
+
     var from = Model.Range.Start.ToString("yyyy-MM-dd");
     var to = Model.Range.End.ToString("yyyy-MM-dd");
 
@@ -89,6 +94,17 @@
 
 <div class="dash">
 
+@if (hasPlan)
+{
+    <div class="mf-topline">
+        <h1 class="page-heading">@greeting@if (!string.IsNullOrEmpty(name)) {<text>, @name</text>}</h1>
+        <span class="mf-kpi__sub">@MyFinances.Services.Clock.Today.ToString("dddd, d MMMM yyyy")</span>
+        <span class="mf-topline__spacer"></span>
+        <a class="mf-btn mf-btn--primary mf-btn--sm" asp-controller="Transactions" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New entry</a>
+    </div>
+}
+else
+{
 <div class="dash-masthead">
     <div>
         <span class="dash-eyebrow"><i class="bi bi-calendar-day" aria-hidden="true"></i> @MyFinances.Services.Clock.Today.ToString("dddd, d MMMM yyyy")</span>
@@ -117,6 +133,7 @@
         </div>
     }
 </div>
+}
 
 @if (!Model.HasTransactions)
 {
@@ -153,6 +170,24 @@ else
 {
     <partial name="_ThisCycle" model="Model.Cycle" />
     <div class="mb-3"><partial name="_WatchList" model="Model.Watch" /></div>
+}
+
+@if (hasPlan)
+{
+    @:<details class="mf-more" style="margin-top:16px" @(moreOpen ? "open" : null)>
+    <summary>More on your money <small>charts, accounts, goals, bills</small></summary>
+    @:<div class="mf-more__body">
+    <form method="get" class="period-picker" style="margin:8px 0 12px" aria-label="Reporting period">
+        <label for="period" class="visually-hidden">Period</label>
+        <select id="period" name="period" class="form-select" onchange="this.form.submit()">
+            @foreach (var p in Enum.GetValues<DashboardPeriod>())
+            {
+                <option value="@p" selected="@(p == Model.Period)">@p.Text()</option>
+            }
+        </select>
+        <input type="hidden" name="view" value="@Model.Grain" />
+        <noscript><button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">Show</button></noscript>
+    </form>
 }
 
 <h2 class="visually-hidden">Key figures</h2>
@@ -241,6 +276,8 @@ if (Model.Flows.Unconverted > 0)
         </div>
     </section>
 
+    @if (!hasPlan)
+    {
     <section class="panel span-7" aria-labelledby="recent-title">
         <div class="panel-header">
             <h2 class="panel-title" id="recent-title"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Recent transactions</h2>
@@ -255,6 +292,7 @@ if (Model.Flows.Unconverted > 0)
             <partial name="_TransactionTable" model="Model.Recent" />
         }
     </section>
+    }
 
     <section class="panel span-5" aria-labelledby="accounts-title">
         <div class="panel-header">
@@ -279,6 +317,8 @@ if (Model.Flows.Unconverted > 0)
         </ul>
     </section>
 
+    @if (!hasPlan)
+    {
     <section class="panel span-4" aria-labelledby="budgets-title">
         <div class="panel-header">
             <h2 class="panel-title" id="budgets-title"><i class="bi bi-sliders" aria-hidden="true"></i>Budgets this month</h2>
@@ -313,6 +353,7 @@ if (Model.Flows.Unconverted > 0)
             }
         </div>
     </section>
+    }
 
     <section class="panel span-4" aria-labelledby="goals-title">
         <div class="panel-header">
@@ -421,6 +462,12 @@ if (Model.Flows.Unconverted > 0)
 
 </div>
 
+@if (hasPlan)
+{
+    @:</div></details>
+}
+else
+{
 <div class="dash-section-head"><h2>Jump to</h2><span class="rule"></span></div>
 
 <nav class="quick-grid" aria-label="Jump to">
@@ -436,6 +483,7 @@ if (Model.Flows.Unconverted > 0)
         </a>
     }
 </nav>
+}
 }
 
 </div>
