@@ -9,20 +9,17 @@
     string D(decimal v) => v > 0 ? "+" + M(v) : v < 0 ? "−" + M(-v) : M(0);
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Review: @Model.CycleStart.ToString("d MMM") to @Model.CycleEnd.ToString("d MMM yyyy")</h1>
-        <p class="page-lede">The plan against what was spent, the biggest overruns and what they cost, and one decision for each. A decision changes the plan from @Model.AppliesFrom.ToString("d MMM yyyy"); this cycle and past ones stay as they were.</p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-action="Month" asp-route-date="@Model.Previous.ToString("yyyy-MM-dd")"><i class="bi bi-chevron-left" aria-hidden="true"></i> Cycle before</a>
-        @if (Model.Next is { } next && next <= UserPreferences.Today)
-        {
-            <a class="mf-btn mf-btn--outline" asp-action="Month" asp-route-date="@next.ToString("yyyy-MM-dd")">Cycle after <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-        }
-        <a class="mf-btn mf-btn--outline" asp-action="Year" asp-route-year="@Model.CycleStart.Year"><i class="bi bi-journal-text" aria-hidden="true"></i> Year-end review</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Review: @Model.CycleStart.ToString("d MMM") to @Model.CycleEnd.ToString("d MMM yyyy")</h1>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Month" asp-route-date="@Model.Previous.ToString("yyyy-MM-dd")"><i class="bi bi-chevron-left" aria-hidden="true"></i> Cycle before</a>
+    @if (Model.Next is { } next && next <= UserPreferences.Today)
+    {
+        <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Month" asp-route-date="@next.ToString("yyyy-MM-dd")">Cycle after <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    }
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Year" asp-route-year="@Model.CycleStart.Year"><i class="bi bi-journal-text" aria-hidden="true"></i> Year-end review</a>
 </div>
+<p class="mf-help" style="margin:-4px 0 16px">The plan against what was spent, the biggest overruns and what they cost, and one decision for each. A decision changes the plan from @Model.AppliesFrom.ToString("d MMM yyyy"); this cycle and past ones stay as they were.</p>
 
 <div class="mf-grid-3">
     <section class="mf-card" aria-labelledby="review-saving">
@@ -43,20 +40,20 @@
 
 @if (!Model.HasPlan)
 {
-    <div class="card"><div class="card-body"><p class="mb-0">@Model.Summary <a asp-controller="Plan" asp-action="Index">Open the plan</a>.</p></div></div>
+    <div class="mf-card"><p class="mb-0">@Model.Summary <a asp-controller="Plan" asp-action="Index">Open the plan</a>.</p></div>
 }
 else
 {
     <div class="mf-grid-2">
-        <section class="card" aria-labelledby="overruns-title">
-            <div class="card-header">
-                <span class="panel-title" id="overruns-title">The biggest overruns</span>
+        <section class="mf-card" aria-labelledby="overruns-title">
+            <div class="mf-card__head">
+                <h2 class="mf-card__title" id="overruns-title">The biggest overruns</h2>
                 @if (Model.DoneAt is { } done)
                 {
                     <span class="mf-badge mf-badge--ok">Reviewed @Clock.ToLocal(done).ToString("d MMM")</span>
                 }
             </div>
-            <div class="card-body">
+            <div style="margin-top:12px">
                 @if (Model.Overruns.Count == 0)
                 {
                     <p class="mb-3">No line went over its plan this cycle.</p>
@@ -88,57 +85,57 @@ else
             </div>
         </section>
 
-        <section class="card" aria-labelledby="intent-title">
-            <div class="card-header"><span class="panel-title" id="intent-title">Planned, unplanned and impulse</span></div>
-            <div class="card-body">
+        <section class="mf-card" aria-labelledby="intent-title">
+            <h2 class="mf-card__title" id="intent-title">Planned, unplanned and impulse</h2>
+            <div style="margin-top:12px">
                 <p>@Model.Intent.Text</p>
-                <table class="table table-sm mb-0">
+                <table class="mf-table">
                     <tbody>
-                        <tr><td>Planned</td><td class="text-end num">@M(Model.Intent.Planned)</td></tr>
-                        <tr><td>Unplanned</td><td class="text-end num">@M(Model.Intent.Unplanned)</td></tr>
-                        <tr><td>Impulse</td><td class="text-end num">@M(Model.Intent.Impulse)</td></tr>
-                        <tr><td>Not tagged</td><td class="text-end num">@M(Model.Intent.NotTagged)</td></tr>
+                        <tr><td>Planned</td><td class="r">@M(Model.Intent.Planned)</td></tr>
+                        <tr><td>Unplanned</td><td class="r">@M(Model.Intent.Unplanned)</td></tr>
+                        <tr><td>Impulse</td><td class="r">@M(Model.Intent.Impulse)</td></tr>
+                        <tr><td>Not tagged</td><td class="r">@M(Model.Intent.NotTagged)</td></tr>
                     </tbody>
                 </table>
             </div>
         </section>
     </div>
 
-    <div class="card mb-3">
-        <div class="card-header"><span class="panel-title">Plan against actual, by group</span><span class="panel-note">largest difference first</span></div>
-        <div class="table-responsive">
-            <table class="table mb-0">
-                <thead><tr><th>Group</th><th class="text-end">Planned</th><th class="text-end">Spent</th><th class="text-end">Difference</th></tr></thead>
+    <section class="mf-card mf-card--flush" style="margin:16px 0" aria-label="Plan against actual, by group">
+        <div class="mf-card__head" style="padding:14px 14px 0"><h2 class="mf-card__title">Plan against actual, by group</h2><span class="mf-help">largest difference first</span></div>
+        <div style="overflow-x:auto">
+            <table class="mf-table">
+                <thead><tr><th>Group</th><th class="r">Planned</th><th class="r">Spent</th><th class="r">Difference</th></tr></thead>
                 <tbody>
                     @foreach (var g in Model.Groups)
                     {
-                        <tr><td>@g.Name</td><td class="text-end num">@M(g.Planned)</td><td class="text-end num">@M(g.Spent)</td><td class="text-end num">@D(g.Difference)</td></tr>
+                        <tr><td>@g.Name</td><td class="r">@M(g.Planned)</td><td class="r">@M(g.Spent)</td><td class="r">@D(g.Difference)</td></tr>
                     }
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 
-    <div class="card mb-3">
-        <div class="card-header"><span class="panel-title">Plan against actual, by line</span><span class="panel-note">largest difference first</span></div>
-        <div class="table-responsive">
-            <table class="table mb-0">
-                <thead><tr><th>Line</th><th class="text-end">Planned</th><th class="text-end">Spent</th><th class="text-end">Difference</th><th>Status</th></tr></thead>
+    <section class="mf-card mf-card--flush" style="margin-bottom:16px" aria-label="Plan against actual, by line">
+        <div class="mf-card__head" style="padding:14px 14px 0"><h2 class="mf-card__title">Plan against actual, by line</h2><span class="mf-help">largest difference first</span></div>
+        <div style="overflow-x:auto">
+            <table class="mf-table">
+                <thead><tr><th>Line</th><th class="r">Planned</th><th class="r">Spent</th><th class="r">Difference</th><th>Status</th></tr></thead>
                 <tbody>
                     @foreach (var l in Model.Lines)
                     {
                         <tr>
-                            <td><i class="bi bi-@l.Icon text-muted" aria-hidden="true"></i> @l.Name</td>
-                            <td class="text-end num">@M(l.Planned)</td>
-                            <td class="text-end num">@M(l.Spent)</td>
-                            <td class="text-end num">@D(l.Difference)</td>
+                            <td><i class="bi bi-@l.Icon" aria-hidden="true" style="color:var(--muted)"></i> @l.Name</td>
+                            <td class="r">@M(l.Planned)</td>
+                            <td class="r">@M(l.Spent)</td>
+                            <td class="r">@D(l.Difference)</td>
                             <td>@Plans.Text(l.Status)</td>
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
 }
 
 @foreach (var note in Model.MissingRates)

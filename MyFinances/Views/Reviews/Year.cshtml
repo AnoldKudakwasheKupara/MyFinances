@@ -8,22 +8,19 @@
     string M(decimal v) => Money.Format(v, c);
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Year-end review</h1>
-        <p class="page-lede">@Model.From.ToString("d MMM yyyy") to @Model.To.ToString("d MMM yyyy"). Every amount is in @c, each at the rate of its own date. The PDF prints exactly these tables.</p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-action="Year" asp-route-year="@(Model.Year - 1)"><i class="bi bi-chevron-left" aria-hidden="true"></i> @(Model.Year - 1)</a>
-        @if (Model.Year < UserPreferences.Today.Year)
-        {
-            <a class="mf-btn mf-btn--outline" asp-action="Year" asp-route-year="@(Model.Year + 1)">@(Model.Year + 1) <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-        }
-        <a class="mf-btn mf-btn--primary" asp-action="YearPdf" asp-route-year="@Model.Year"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> Download PDF</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Year-end review</h1>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Year" asp-route-year="@(Model.Year - 1)"><i class="bi bi-chevron-left" aria-hidden="true"></i> @(Model.Year - 1)</a>
+    @if (Model.Year < UserPreferences.Today.Year)
+    {
+        <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Year" asp-route-year="@(Model.Year + 1)">@(Model.Year + 1) <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    }
+    <a class="mf-btn mf-btn--primary mf-btn--sm" asp-action="YearPdf" asp-route-year="@Model.Year"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> Download PDF</a>
 </div>
+<p class="mf-help" style="margin:-4px 0 16px">@Model.From.ToString("d MMM yyyy") to @Model.To.ToString("d MMM yyyy"). Every amount is in @c, each at the rate of its own date. The PDF prints exactly these tables.</p>
 
-<div class="alert alert-warning small" role="note"><i class="bi bi-shield-lock" aria-hidden="true"></i> @Model.Warning</div>
+<div class="mf-card mf-card--soft" role="note" style="margin-bottom:16px"><p class="small mb-0"><i class="bi bi-shield-lock" aria-hidden="true"></i> @Model.Warning</p></div>
 
 <div class="mf-grid-3">
     <section class="mf-card"><h2 class="mf-card__title">Money in</h2><div class="mf-kpi mf-amt mf-amt--in num">@M(Model.TotalIn)</div></section>
@@ -33,21 +30,21 @@
 
 @foreach (var part in Model.Sections)
 {
-    <div class="card mb-3" id="@part.Key">
-        <div class="card-header"><span class="panel-title">@part.Title</span></div>
+    <section class="mf-card mf-card--flush" style="margin-bottom:16px" id="@part.Key" aria-label="@part.Title">
+        <div class="mf-card__head" style="padding:14px 14px 0"><h2 class="mf-card__title">@part.Title</h2></div>
         @if (part.Rows.Count == 0)
         {
-            <div class="card-body"><p class="text-muted mb-0">Nothing was recorded for this in the year.</p></div>
+            <div style="padding:12px 14px 14px"><p class="text-muted mb-0">Nothing was recorded for this in the year.</p></div>
         }
         else
         {
-            <div class="table-responsive">
-                <table class="table mb-0">
+            <div style="overflow-x:auto">
+                <table class="mf-table">
                     <thead>
                         <tr>
                             @foreach (var col in part.Columns)
                             {
-                                <th class="@(col.Numeric ? "text-end" : "")">@col.Header</th>
+                                <th class="@(col.Numeric ? "r" : "")">@col.Header</th>
                             }
                         </tr>
                     </thead>
@@ -57,7 +54,7 @@
                             <tr>
                                 @for (var i = 0; i < part.Columns.Count; i++)
                                 {
-                                    <td class="@(part.Columns[i].Numeric ? "text-end num" : "")">@(i < row.Count ? row[i].Text : "")</td>
+                                    <td class="@(part.Columns[i].Numeric ? "r" : "")">@(i < row.Count ? row[i].Text : "")</td>
                                 }
                             </tr>
                         }
@@ -65,10 +62,10 @@
                     @if (part.Totals != null)
                     {
                         <tfoot>
-                            <tr class="fw-semibold">
+                            <tr>
                                 @for (var i = 0; i < part.Columns.Count; i++)
                                 {
-                                    <td class="@(part.Columns[i].Numeric ? "text-end num" : "")">@(i < part.Totals.Count ? part.Totals[i].Text : "")</td>
+                                    <td class="@(part.Columns[i].Numeric ? "r" : "")">@(i < part.Totals.Count ? part.Totals[i].Text : "")</td>
                                 }
                             </tr>
                         </tfoot>
@@ -78,9 +75,9 @@
         }
         @foreach (var note in part.Notes)
         {
-            <div class="card-body pt-2 pb-2"><p class="small text-muted mb-0">@note</p></div>
+            <div style="padding:8px 14px"><p class="small text-muted mb-0">@note</p></div>
         }
-    </div>
+    </section>
 }
 
 @foreach (var note in Model.Notes)
