@@ -98,7 +98,22 @@
 {
     <div class="mf-topline">
         <h1 class="page-heading">@greeting@if (!string.IsNullOrEmpty(name)) {<text>, @name</text>}</h1>
-        <span class="mf-kpi__sub">@MyFinances.Services.Clock.Today.ToString("dddd, d MMMM yyyy")</span>
+        @{
+            var cyc = Model.Month!;
+            var cycleText = cyc.CycleStart.Year == cyc.CycleEnd.Year ? $"{cyc.CycleStart:d MMM} – {cyc.CycleEnd:d MMM yyyy}" : $"{cyc.CycleStart:d MMM yyyy} – {cyc.CycleEnd:d MMM yyyy}";
+        }
+        <nav class="mf-topline" style="margin:0" aria-label="Cycle">
+            <a class="mf-btn mf-btn--outline mf-btn--sm" asp-route-date="@cyc.Previous.ToString("yyyy-MM-dd")" aria-label="Previous cycle"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+            <strong>@cycleText</strong>
+            @if (cyc.Next is { } nextCycle)
+            {
+                <a class="mf-btn mf-btn--outline mf-btn--sm" asp-route-date="@nextCycle.ToString("yyyy-MM-dd")" aria-label="Next cycle"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+            }
+            @if (!cyc.IsCurrent)
+            {
+                <a class="mf-btn mf-btn--ghost mf-btn--sm" asp-route-date="">This cycle</a>
+            }
+        </nav>
         <span class="mf-topline__spacer"></span>
         <a class="mf-btn mf-btn--primary mf-btn--sm" asp-controller="Transactions" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New entry</a>
     </div>
