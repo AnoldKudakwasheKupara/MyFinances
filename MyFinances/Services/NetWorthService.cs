@@ -4,7 +4,11 @@ using MyFinances.Entities;
 
 namespace MyFinances.Services
 {
-    public record NetWorthLine(string Group, string Name, Currency Currency, decimal Original, decimal? Converted, bool IsLiability, string? Url = null);
+    /// <param name="Current">
+    /// For the statement of financial position: expected to turn into cash, or
+    /// fall due, within a year of the day (see <see cref="NetWorthService.StatementAsync"/>).
+    /// </param>
+    public record NetWorthLine(string Group, string Name, Currency Currency, decimal Original, decimal? Converted, bool IsLiability, string? Url = null, bool Current = true);
 
     public class NetWorthStatement
     {
@@ -71,11 +75,16 @@ namespace MyFinances.Services
 
             var statement = new NetWorthStatement { AsOf = day, Currency = settings.ReportingCurrency };
 
-            void Add(string group, string name, Currency currency, decimal amount, bool liability, string? url = null) =>
+            void Add(string group, string name, Currency currency, decimal amount, bool liability, string? url = null, bool current = true) =>
                 statement.Lines.Add(new NetWorthLine(
                     group, name, currency, amount,
                     rates.Convert(amount, currency, settings.ReportingCurrency, day),
-                    liability, url));
+                    liability, url, current));
+
+            // Current means within a year of the day: money in accounts, and debts
+            // due by then (or with no due date and no repayment plan). Debts paid
+            // off over time, loans and possessions are non-current.
+            var yearOn = day.AddYears(1);
 
             foreach (var b in await _balances.BalancesAsync(includeArchived: true, asOf: day))
             {
@@ -95,6 +104,8 @@ namespace MyFinances.Services
                     d.Direction,
                     d.Currency,
                     d.OriginalAmount,
+                    d.DueDate,
+                    d.RepaymentFrequency,
                     Repaid = d.Payments.Where(p => p.Date <= day).Sum(p => (decimal?)p.Principal) ?? 0
                 })
                 .ToListAsync();
@@ -108,7 +119,9 @@ namespace MyFinances.Services
 
                 var iOwe = d.Direction == DebtDirection.IOwe;
 
-                Add(iOwe ? IOweGroup : OwedToMeGroup, $"{d.Description} ({d.Counterparty})", d.Currency, outstanding, iOwe, $"/Debts/Details/{d.Id}");
+                var current = d.DueDate is { } due ? due <= yearOn : d.RepaymentFrequency == null;
+
+                Add(iOwe ? IOweGroup : OwedToMeGroup, $"{d.Description} ({d.Counterparty})", d.Currency, outstanding, iOwe, $"/Debts/Details/{d.Id}", current);
             }
 
             var holdings = await _context.Holdings.AsNoTracking()
@@ -118,6 +131,7 @@ namespace MyFinances.Services
                     h.Id,
                     h.Name,
                     h.Kind,
+                    h.Category,
                     h.Currency,
                     Latest = h.Valuations
                         .Where(v => v.Date <= day)
@@ -132,7 +146,10 @@ namespace MyFinances.Services
             {
                 var liability = h.Kind == HoldingKind.Liability;
 
-                Add(liability ? LiabilitiesGroup : AssetsGroup, h.Name, h.Currency, h.Latest!.Value, liability, $"/Holdings/Details/{h.Id}");
+                // Possessions and loans run for years; other obligations are due sooner.
+                var current = liability && h.Category != HoldingCategory.Loan;
+
+                Add(liability ? LiabilitiesGroup : AssetsGroup, h.Name, h.Currency, h.Latest!.Value, liability, $"/Holdings/Details/{h.Id}", current);
             }
 
             return statement;

@@ -41,5 +41,8 @@ namespace MyFinances.Contracts
         IReadOnlyList<ReportCellResponse>? Totals,
         IReadOnlyList<string> Notes,
         ReportChartResponse? Chart,
-        IReadOnlyList<ReportPreset> Presets);
+        IReadOnlyList<ReportPreset> Presets,
+        // One per row, when the report has any: "Line", "Heading" (a group
+        // header; only its first cell) or "Subtotal". Empty: every row is a line.
+        IReadOnlyList<string>? RowStyles = null);
 }

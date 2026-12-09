@@ -103,7 +103,10 @@ namespace MyFinances.Controllers.Api
                 report.Rows.Any() ? Chart(report) : null,
                 ReportService.Presets(UserPreferences.Today)
                     .Select(p => new ReportPreset(p.Label, p.Range.Start, p.Range.End))
-                    .ToList());
+                    .ToList(),
+                report.HasRowStyles
+                    ? Enumerable.Range(0, report.Rows.Count).Select(i => report.StyleOf(i).ToString()).ToList()
+                    : null);
         }
 
         /// <summary>

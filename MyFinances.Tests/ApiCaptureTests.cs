@@ -44,6 +44,22 @@ namespace MyFinances.Tests
         private static DateOnly Today => UserPreferences.Today;
 
         [Fact]
+        public async Task A_regular_entry_with_no_account_says_so_rather_than_naming_the_hidden_account()
+        {
+            var (client, _) = await SignedInAsync();
+
+            var created = await client.PostAsJsonAsync("/api/v1/recurring", new RecurringEntryRequest
+            {
+                Name = "Rent", Type = TransactionType.Expense, Amount = 350, AccountId = 0, CategoryId = await CategoryIdAsync(client, "Food and Groceries"),
+                Frequency = Frequency.Monthly, Every = 1, NextDate = Today.AddDays(10)
+            }, Json);
+            Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+
+            var entry = Assert.Single((await client.GetFromJsonAsync<List<RecurringEntryResponse>>("/api/v1/recurring", Json))!);
+            Assert.Equal("No account", entry.AccountName);
+        }
+
+        [Fact]
         public async Task A_regular_entry_waits_on_the_dashboard_until_it_is_confirmed_once()
         {
             var (client, _) = await SignedInAsync();

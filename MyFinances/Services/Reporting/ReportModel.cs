@@ -30,6 +30,12 @@ namespace MyFinances.Services.Reporting
 
     public record ReportDefinition(string Key, string Title, string Icon, string Description, bool UsesRange = true);
 
+    /// <summary>
+    /// How a row prints: an ordinary line, a heading that groups the lines
+    /// under it (only its first cell), or a subtotal of the lines above it.
+    /// </summary>
+    public enum ReportRowStyle { Line, Heading, Subtotal }
+
     public class Report
     {
         public ReportDefinition Definition { get; init; } = default!;
@@ -53,5 +59,26 @@ namespace MyFinances.Services.Reporting
             : $"As of {Range.End:d MMM yyyy}";
 
         public void Add(params ReportCell[] cells) => Rows.Add(cells.ToList());
+
+        private readonly Dictionary<int, ReportRowStyle> _styles = new();
+
+        /// <summary>A heading over the lines that follow, such as "Current assets".</summary>
+        public void AddHeading(string text)
+        {
+            _styles[Rows.Count] = ReportRowStyle.Heading;
+            Rows.Add([text]);
+        }
+
+        /// <summary>A subtotal of the lines above it, such as "Total current assets".</summary>
+        public void AddSubtotal(params ReportCell[] cells)
+        {
+            _styles[Rows.Count] = ReportRowStyle.Subtotal;
+            Rows.Add(cells.ToList());
+        }
+
+        public ReportRowStyle StyleOf(int row) => _styles.GetValueOrDefault(row);
+
+        /// <summary>True when any row is a heading or subtotal; most reports have none.</summary>
+        public bool HasRowStyles => _styles.Count > 0;
     }
 }

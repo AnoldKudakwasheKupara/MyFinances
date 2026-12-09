@@ -429,10 +429,27 @@ public sealed class ReportPage : ContentPage, IQueryAttributable
 		}
 		else
 		{
-			foreach (var row in r.Rows)
+			for (var i = 0; i < r.Rows.Count; i++)
 			{
+				var style = r.RowStyles is { } styles && i < styles.Count ? styles[i] : "Line";
 				card.Children.Add(new BoxView { Style = Parts.Style("Rule") });
-				card.Children.Add(Row(r.Columns, row, bold: false));
+
+				// A statement's group header (Assets, Current assets): small muted capitals, as on the website.
+				if (style == "Heading")
+				{
+					card.Children.Add(new Label
+					{
+						Text = (r.Rows[i].Count > 0 ? r.Rows[i][0].Text : string.Empty).ToUpperInvariant(),
+						Style = Parts.Style("Muted"),
+						FontFamily = "MontserratBold",
+						FontSize = 11,
+						CharacterSpacing = 1,
+						Padding = new Thickness(16, 10, 16, 6)
+					});
+					continue;
+				}
+
+				card.Children.Add(Row(r.Columns, r.Rows[i], bold: style == "Subtotal"));
 			}
 
 			if (r.Totals != null)

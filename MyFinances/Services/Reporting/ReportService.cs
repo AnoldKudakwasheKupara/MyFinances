@@ -36,7 +36,8 @@ namespace MyFinances.Services.Reporting
             new("people", "People", "person", "Who owes whom on a day, per person and currency, from your debts and loans.", UsesRange: false),
             new("projects", "Projects", "tools", "Spent on each project month by month against its budget, with a business project's sales."),
             new("investments", "Investments", "bar-chart-line", "Money put into each asset over time, from the amount put in and its projects, against what it is worth."),
-            new("net-worth", "Net worth", "graph-up-arrow", "Everything you own less everything you owe, and how it has moved.", UsesRange: false)
+            new("net-worth", "Net worth", "graph-up-arrow", "Everything you own less everything you owe, and how it has moved.", UsesRange: false),
+            new("financial-position", "Statement of financial position", "journal-text", "What you own and owe on a day, current and non-current, beside the same day a year before.", UsesRange: false)
         ];
 
         private readonly ApplicationDbContext _context;
@@ -165,6 +166,7 @@ namespace MyFinances.Services.Reporting
                 case "projects": await ProjectsAsync(report); break;
                 case "investments": await InvestmentsAsync(report); break;
                 case "net-worth": await NetWorthAsync(report); break;
+                case "financial-position": await FinancialPositionAsync(report); break;
             }
 
             return report;
@@ -1206,6 +1208,107 @@ namespace MyFinances.Services.Reporting
 
             report.Notes.Add("Put in is the amount put in, counted in the month the asset was acquired (or first valued), plus the spending of the projects that build it. " +
                 "Each asset is in its own currency. Value is the latest valuation on or before the month end; gain or loss is the value less what was invested to date.");
+        }
+
+        /// <summary>
+        /// The net worth statement laid out as a statement of financial position:
+        /// assets, then liabilities, each split into current and non-current with
+        /// subtotals, and the same day a year before beside it.
+        /// </summary>
+        private async Task FinancialPositionAsync(Report report)
+        {
+            var day = report.Range.End;
+            var before = day.AddYears(-1);
+            var now = await _netWorth.StatementAsync(day);
+            var then = await _netWorth.StatementAsync(before);
+            var c = report.Currency;
+
+            report.Columns.AddRange([
+                new("Item"), new("Currency"), new("Value", true),
+                new($"{day:d MMM yyyy}", true), new($"{before:d MMM yyyy}", true)]);
+
+            // An overdrawn account is money owed, so it sits with the current liabilities.
+            static (bool Liability, bool Current, decimal Amount, decimal? Converted) Place(NetWorthLine l) =>
+                !l.IsLiability && l.Original < 0
+                    ? (true, true, -l.Original, -l.Converted)
+                    : (l.IsLiability, l.Current, l.Original, l.Converted);
+
+            // Lines are matched across the two days by the record they come from.
+            var lines = now.Lines.Select(l => (Line: l, Now: true))
+                .Concat(then.Lines.Where(t => !now.Lines.Any(n => Key(n) == Key(t))).Select(l => (Line: l, Now: false)))
+                .Select(x => (x.Line, x.Now, Place: Place(x.Line)))
+                .ToList();
+
+            string Key(NetWorthLine l) => l.Url ?? l.Group + "|" + l.Name;
+
+            decimal? Earlier(NetWorthLine l)
+            {
+                var match = then.Lines.FirstOrDefault(t => Key(t) == Key(l));
+                return match == null ? null : Place(match).Converted;
+            }
+
+            ReportCell Converted(decimal? value) => value == null ? "—" : ReportCell.Money(value.Value, c);
+
+            (decimal Now, decimal Then) Section(bool liability, bool current, string heading)
+            {
+                var items = lines.Where(x => x.Place.Liability == liability && x.Place.Current == current)
+                    .OrderBy(x => x.Line.Group).ThenBy(x => x.Line.Name)
+                    .ToList();
+
+                if (items.Count == 0)
+                    return (0, 0);
+
+                report.AddHeading(heading);
+
+                decimal totalNow = 0, totalThen = 0;
+
+                foreach (var (line, isNow, place) in items)
+                {
+                    var earlier = Earlier(line);
+                    var shownNow = isNow ? place.Converted : null;
+
+                    totalNow += shownNow ?? 0;
+                    totalThen += earlier ?? 0;
+
+                    report.Add(
+                        $"{line.Name}",
+                        line.Currency.ToString(),
+                        isNow ? ReportCell.Money(place.Amount, line.Currency) : "—",
+                        isNow ? (shownNow == null ? "no rate" : ReportCell.Money(shownNow.Value, c)) : "—",
+                        Converted(earlier));
+                }
+
+                report.AddSubtotal($"Total {heading.ToLowerInvariant()}", "", "", ReportCell.Money(totalNow, c), ReportCell.Money(totalThen, c));
+
+                return (totalNow, totalThen);
+            }
+
+            report.AddHeading("Assets");
+            var currentAssets = Section(false, true, "Current assets");
+            var otherAssets = Section(false, false, "Non-current assets");
+            var assets = (Now: currentAssets.Now + otherAssets.Now, Then: currentAssets.Then + otherAssets.Then);
+            report.AddSubtotal("Total assets", "", "", ReportCell.Money(assets.Now, c), ReportCell.Money(assets.Then, c));
+
+            report.AddHeading("Liabilities");
+            var currentOwed = Section(true, true, "Current liabilities");
+            var otherOwed = Section(true, false, "Non-current liabilities");
+            var owed = (Now: currentOwed.Now + otherOwed.Now, Then: currentOwed.Then + otherOwed.Then);
+            report.AddSubtotal("Total liabilities", "", "", ReportCell.Money(owed.Now, c), ReportCell.Money(owed.Then, c));
+
+            report.Totals = ["Net worth", "", "", ReportCell.Money(assets.Now - owed.Now, c), ReportCell.Money(assets.Then - owed.Then, c)];
+
+            if (now.Lines.Count == 0 && then.Lines.Count == 0)
+            {
+                report.Rows.Clear();
+                report.Totals = null;
+            }
+
+            foreach (var line in now.Unconverted)
+                report.Notes.Add($"{line.Name} ({Money.Format(line.Original, line.Currency)}) is left out of the totals: no rate to {c}.");
+
+            report.Notes.Add($"Values are on {day:d MMM yyyy}, beside {before:d MMM yyyy}, in {c} at the rates recorded for each day. Value is in the item's own currency.");
+            report.Notes.Add("Current means within a year: money in accounts, money owed that is due within a year (or has no due date and no repayment plan), and other obligations. " +
+                "Possessions, loans and debts repaid over time are non-current. An overdrawn account counts as a current liability.");
         }
 
         private async Task NetWorthAsync(Report report)

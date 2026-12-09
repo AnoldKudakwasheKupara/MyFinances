@@ -173,6 +173,7 @@ public static class ReportIcons
 		"projects" => ProjectsRoutes.Hammer,
 		"investments" => HoldingsParts.ChartLine,
 		"net-worth" => Icons.TrendUp,
+		"financial-position" => "",
 		"insights" => Icons.Lightbulb,
 		"intent" => Icons.SignsPost,
 		_ => Icons.Reports

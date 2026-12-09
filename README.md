@@ -100,7 +100,7 @@ The architecture, schema and money rules are in
   on how each group's share of spending has moved, the biggest changes
   and costs that come at the same time each year; and an Android widget
   with what is left to spend this cycle.
-- **Reports** — twenty-three reports, including spending insights, including planned, unplanned and impulse spending, plan vs actual, project spending, investments (put in, value, gain or loss), family support and giving, spending by group (needs, family
+- **Reports** — twenty-four reports, including a statement of financial position (assets and liabilities, current and non-current, beside a year before), spending insights, including planned, unplanned and impulse spending, plan vs actual, project spending, investments (put in, value, gain or loss), family support and giving, spending by group (needs, family
   support, giving…), income by source, spending by recipient, spending by
   household member, habit spending, the saving rate and who owes whom, each exportable to CSV and PDF with exactly
   the figures shown.

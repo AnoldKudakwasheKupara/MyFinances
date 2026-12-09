@@ -137,8 +137,17 @@ namespace MyFinances.Services.Reporting
                         }
                     }
 
-                    foreach (var row in report.Rows)
-                        Row(row, false);
+                    for (var r = 0; r < report.Rows.Count; r++)
+                    {
+                        if (report.StyleOf(r) == ReportRowStyle.Heading)
+                        {
+                            table.Cell().ColumnSpan((uint)report.Columns.Count).Background("#f4f6f9").PaddingVertical(4).PaddingHorizontal(4)
+                                .Text(report.Rows[r][0].Text.ToUpperInvariant()).FontSize(7).SemiBold().FontColor(muted);
+                            continue;
+                        }
+
+                        Row(report.Rows[r], report.StyleOf(r) == ReportRowStyle.Subtotal);
+                    }
 
                     if (report.Totals != null)
                         Row(report.Totals, true);

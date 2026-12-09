@@ -12,6 +12,8 @@ namespace MyFinances.Services
     /// </summary>
     internal static class AutomaticAccount
     {
+        public const string Name = "No account";
+
         public static async Task<Account> GetAsync(ApplicationDbContext context)
         {
             var account = await context.Accounts.FirstOrDefaultAsync(a => a.IsAutomatic);
@@ -23,7 +25,8 @@ namespace MyFinances.Services
 
             account = new Account
             {
-                Name = "Cash",
+                // Its name is shown wherever an entry's account is (regular entries, bills, exports), so it says what it is.
+                Name = Name,
                 Type = AccountType.Cash,
                 Currency = settings?.ReportingCurrency ?? Currency.USD,
                 OpeningBalance = 0,

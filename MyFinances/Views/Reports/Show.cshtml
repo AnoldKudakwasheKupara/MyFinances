@@ -1,6 +1,7 @@
 @model MyFinances.Services.Reporting.Report
 @using System.Text.Json
 @using MyFinances.Services
+@using MyFinances.Services.Reporting
 @{
     var d = Model.Definition;
     ViewData["Title"] = d.Title;
@@ -94,7 +95,7 @@
     else
     {
         <div class="table-responsive">
-            <table class="table table-hover table-stack">
+            <table class="table table-hover table-stack report-table">
                 <thead>
                     <tr>
                         @foreach (var c in Model.Columns)
@@ -104,9 +105,18 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var row in Model.Rows)
+                    @for (var r = 0; r < Model.Rows.Count; r++)
                     {
-                        <tr>
+                        var row = Model.Rows[r];
+                        var style = Model.StyleOf(r);
+
+                        if (style == ReportRowStyle.Heading)
+                        {
+                            <tr class="day"><td colspan="@Model.Columns.Count">@row[0].Text</td></tr>
+                            continue;
+                        }
+
+                        <tr class="@(style == ReportRowStyle.Subtotal ? "subtotal" : "")">
                             @for (var i = 0; i < Model.Columns.Count; i++)
                             {
                                 <td data-label="@Model.Columns[i].Header" class="@(Model.Columns[i].Numeric ? "text-end num" : "")">@(i < row.Count ? row[i].Text : "")</td>
