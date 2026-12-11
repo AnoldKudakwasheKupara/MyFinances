@@ -12,19 +12,16 @@
     var exportUrl = Url.Action("Export", f.RouteValues(page: 1).Where(v => v.Value != null && v.Key != "page").ToDictionary(v => v.Key, v => (object?)v.Value));
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Transactions</h1>
-        <p class="page-lede">Everything that came in, went out or moved between your accounts.</p>
-    </div>
-    <div class="page-actions">
+<div class="mf-topline">
+    <h1 class="page-heading">Transactions</h1>
+    <span class="mf-help">Money in, money out and moves between accounts.</span>
+    <span class="mf-topline__spacer"></span>
         @if (results.TotalCount > 0)
         {
-            <a class="mf-btn mf-btn--outline" href="@exportUrl"><i class="bi bi-download" aria-hidden="true"></i> Export CSV</a>
+            <a class="mf-btn mf-btn--outline mf-btn--sm" href="@exportUrl"><i class="bi bi-download" aria-hidden="true"></i> Export CSV</a>
         }
-        <a class="mf-btn mf-btn--outline" asp-controller="Imports" asp-action="Index"><i class="bi bi-box-arrow-in-down-left" aria-hidden="true"></i> Import</a>
-        <a class="mf-btn mf-btn--primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</a>
-    </div>
+        <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Imports" asp-action="Index"><i class="bi bi-box-arrow-in-down-left" aria-hidden="true"></i> Import</a>
+        <a class="mf-btn mf-btn--primary mf-btn--sm" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</a>
 </div>
 
 <partial name="_PendingTray" />
@@ -175,7 +172,7 @@
     }
 }
 
-<div class="card">
+<div class="mf-card">
     @if (results.TotalCount == 0)
     {
         <div class="empty-state">
@@ -200,9 +197,9 @@
 
         @if (results.IsPaged)
         {
-            <div class="card-footer pager">
+            <div class="mf-pager">
                 <span>Page @results.Page of @results.TotalPages · @results.TotalCount.ToString("N0") transactions</span>
-                <div class="d-flex gap-2">
+                <div class="mf-pager__steps">
                     @if (results.HasPrevious)
                     {
                         <a class="mf-btn mf-btn--sm mf-btn--outline" href="@PageUrl(results.Page - 1)"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</a>

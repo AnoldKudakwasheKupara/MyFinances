@@ -9,14 +9,9 @@
     string When(DateTime utc) => MyFinances.Services.Clock.ToLocal(utc).ToString("d MMM yyyy");
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Sharing</h1>
-        <p class="page-lede">
-            Let a partner see your household plan with their own MyFinances account: the lines and goals you choose, read-only.
-            Nothing is shared until you share it, and you can stop at any time.
-        </p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Sharing</h1>
+    <span class="mf-help">Let a partner see the plan lines and goals you choose, read-only.</span>
 </div>
 
 <div class="alert alert-light d-flex align-items-start gap-2" role="status">
@@ -26,9 +21,9 @@
 
 @if (inviteLink != null)
 {
-    <div class="card mb-3">
-        <div class="card-header"><span class="panel-title">Send this link yourself</span></div>
-        <div class="card-body">
+    <div class="mf-card mb-3">
+        <div class="mf-card__head"><span class="mf-card__title">Send this link yourself</span></div>
+        <div class="mf-card__body">
             <p class="small text-muted">Email is not set up here, so no email went out. Send this link to them by message. It works once, for @Sharing.InviteDays days, and only for an account with the address you invited. It is shown this once.</p>
             <input class="form-control" type="text" readonly value="@inviteLink" aria-label="Invite link" onclick="this.select()" />
         </div>
@@ -39,14 +34,14 @@
 
     <div class="col-xl-7">
 
-        <div class="card mb-3">
-            <div class="card-header">
-                <span class="panel-title">People you share with</span>
-                <span class="panel-note">@open.Count of @Sharing.MaxOpen</span>
+        <div class="mf-card mb-3">
+            <div class="mf-card__head">
+                <span class="mf-card__title">People you share with</span>
+                <span class="mf-kpi__sub">@open.Count of @Sharing.MaxOpen</span>
             </div>
             @if (open.Count == 0)
             {
-                <div class="card-body"><p class="text-muted mb-0">No one yet.</p></div>
+                <div class="mf-card__body"><p class="text-muted mb-0">No one yet.</p></div>
             }
             else
             {
@@ -83,7 +78,7 @@
                     }
                 </ul>
             }
-            <div class="card-body border-top">
+            <div class="border-top mt-2 pt-3">
                 <form asp-action="Invite" method="post" class="row g-2 align-items-end">
                     <div class="col-sm-6">
                         <label class="form-label" for="invite-email">Their email</label>
@@ -109,9 +104,9 @@
             </div>
         </div>
 
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">What is shared</span></div>
-            <div class="card-body">
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">What is shared</span></div>
+            <div class="mf-card__body">
                 <p class="small text-muted">Each line and goal is private until you share it. A shared line shows its planned amount, what was spent, what is left and where the money went. A personal allowance can be shared as one total, never what it went on.</p>
                 <h2 class="h6 fw-bold mt-3">Plan lines this cycle</h2>
                 @if (Model.Lines.Count == 0)
@@ -197,9 +192,9 @@
     </div>
 
     <div class="col-xl-5">
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">What they see</span></div>
-            <ul class="list-unstyled card-body mb-0 small">
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">What they see</span></div>
+            <ul class="list-unstyled mb-0 small">
                 @foreach (var item in Model.Shared)
                 {
                     <li class="mb-2"><i class="bi bi-eye text-muted" aria-hidden="true"></i> @item</li>
@@ -207,25 +202,25 @@
             </ul>
         </div>
 
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Never shared</span></div>
-            <ul class="list-unstyled card-body mb-0 small">
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">Never shared</span></div>
+            <ul class="list-unstyled mb-0 small">
                 @foreach (var item in Model.NeverShared)
                 {
                     <li class="mb-2"><i class="bi bi-eye-slash text-muted" aria-hidden="true"></i> @item</li>
                 }
             </ul>
-            <div class="card-body pt-0 small text-muted">
+            <div class="mf-help">
                 Sharing is open on both sides: they see the same figures you do, and the shared page tells them you can see that they have it.
                 MyFinances does not support tracking another adult in secret.
             </div>
         </div>
 
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Shared with you</span></div>
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">Shared with you</span></div>
             @if (Model.SharedWithMe.Count == 0)
             {
-                <div class="card-body"><p class="text-muted small mb-0">No one shares a household with you. When someone does, open their invite link to accept.</p></div>
+                <div class="mf-card__body"><p class="text-muted small mb-0">No one shares a household with you. When someone does, open their invite link to accept.</p></div>
             }
             else
             {
@@ -252,8 +247,8 @@
 
         @if (past.Count > 0)
         {
-            <div class="card">
-                <div class="card-header"><span class="panel-title">Ended</span></div>
+            <div class="mf-card">
+                <div class="mf-card__head"><span class="mf-card__title">Ended</span></div>
                 <ul class="list-rows">
                     @foreach (var s in past)
                     {

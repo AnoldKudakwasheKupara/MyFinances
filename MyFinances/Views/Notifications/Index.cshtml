@@ -4,17 +4,14 @@
     ViewData["Title"] = "Notifications";
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Notifications</h1>
-        <p class="page-lede">What needs your attention, worked out from your records. Each one clears itself once it is dealt with.</p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-controller="Settings" asp-action="Index"><i class="bi bi-sliders" aria-hidden="true"></i> Reminder settings</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Notifications</h1>
+    <span class="mf-help">What needs your attention. Each one clears itself once dealt with.</span>
+    <span class="mf-topline__spacer"></span>
+        <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Settings" asp-action="Index"><i class="bi bi-sliders" aria-hidden="true"></i> Reminder settings</a>
 </div>
 
-<div class="card">
+<div class="mf-card">
     @if (!Model.Any())
     {
         <div class="empty-state">

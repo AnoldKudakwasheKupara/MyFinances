@@ -401,3 +401,6 @@ a.mf-chip { text-decoration: none; }
 .mf-diverge__bar { position: absolute; top: 0; bottom: 0; }
 .mf-diverge__bar--under { right: 50%; background: var(--c1); border-radius: var(--r-pill) 0 0 var(--r-pill); }
 .mf-diverge__bar--over { left: 50%; background: var(--over); border-radius: 0 var(--r-pill) var(--r-pill) 0; }
+
+/* A list inside a padded card sits flush with the card's own edges. */
+.mf-card:not(.mf-card--flush) .list-rows > .list-row { padding-left: 0; padding-right: 0; }

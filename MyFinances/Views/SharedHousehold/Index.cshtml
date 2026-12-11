@@ -12,14 +12,12 @@
 
 @if (m == null)
 {
-    <div class="page-head">
-        <div>
-            <h1 class="page-heading">Shared household</h1>
-            <p class="page-lede">A household plan someone shares with you, read-only.</p>
-        </div>
+    <div class="mf-topline">
+        <h1 class="page-heading">Shared household</h1>
+        <span class="mf-help">A household plan someone shares with you, read-only.</span>
     </div>
 
-    <div class="card">
+    <div class="mf-card">
         <div class="empty-state">
             <div class="empty-icon"><i class="bi bi-house-heart" aria-hidden="true"></i></div>
             <div class="empty-title">No one shares a household with you</div>
@@ -32,25 +30,22 @@
     return;
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@m.OwnerName's household</h1>
-        <p class="page-lede">@m.Statement</p>
-    </div>
-    <div class="page-actions">
+<div class="mf-topline">
+    <h1 class="page-heading">@m.OwnerName's household</h1>
+    <span class="mf-help">@m.Statement</span>
+    <span class="mf-topline__spacer"></span>
         <form asp-controller="Sharing" asp-action="Leave" method="post" data-confirm="Stop seeing @m.OwnerName's household?">
             <input type="hidden" name="id" value="@m.ShareId" />
-            <button class="mf-btn mf-btn--outline" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Leave</button>
+            <button class="mf-btn mf-btn--outline mf-btn--sm" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Leave</button>
         </form>
-    </div>
 </div>
 
 @if (shares.Count > 1)
 {
-    <nav class="d-flex gap-2 flex-wrap mb-3" aria-label="Households shared with you">
+    <nav class="mf-chips mb-3" aria-label="Households shared with you">
         @foreach (var s in shares)
         {
-            <a class="btn btn-sm @(s.ShareId == m.ShareId ? "btn-primary" : "btn-light")" asp-route-id="@s.ShareId">@s.OwnerName</a>
+            <a class="mf-chip @(s.ShareId == m.ShareId ? "is-on" : "")" asp-route-id="@s.ShareId">@s.OwnerName</a>
         }
     </nav>
 }
@@ -59,37 +54,37 @@
     @(m.HasPlan ? Window(m.CycleStart, m.CycleEnd) : "No plan is running") · @m.DaysLeft @(m.DaysLeft == 1 ? "day" : "days") to go · read-only
 </p>
 
-<div class="stat-grid">
-    <div class="stat-card is-hero">
-        <div class="stat-top"><span class="stat-label">Left on the shared lines</span><span class="stat-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@M(m.Left)</div>
-        <div class="stat-note">of @M(m.Planned) planned</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Spent on them</span><span class="stat-icon"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@M(m.Spent)</div>
-        <div class="stat-note">this cycle</div>
-    </div>
+<div class="mf-tiles">
+    <section class="mf-hero" aria-label="Left on the shared lines">
+        <div class="mf-hero__label">Left on the shared lines</div>
+        <div class="mf-hero__figure num">@M(m.Left)</div>
+        <div class="mf-hero__meta"><span>of @M(m.Planned) planned</span></div>
+    </section>
+    <section class="mf-card" aria-label="Spent on them">
+        <h2 class="mf-card__title">Spent on them</h2>
+        <div class="mf-kpi num">@M(m.Spent)</div>
+        <div class="mf-kpi__sub">this cycle</div>
+    </section>
 </div>
 
 <div class="row g-3 mt-1">
     <div class="col-xl-8">
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Shared lines</span><span class="panel-note">in @m.Currency</span></div>
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">Shared lines</span><span class="mf-kpi__sub">in @m.Currency</span></div>
             @if (m.Lines.Count == 0)
             {
-                <div class="card-body"><p class="text-muted mb-0">No line is shared yet.</p></div>
+                <div class="mf-card__body"><p class="text-muted mb-0">No line is shared yet.</p></div>
             }
             else
             {
                 <div class="table-responsive">
-                    <table class="table table-stack mb-0">
+                    <table class="mf-table mf-table--stack">
                         <thead>
                             <tr>
                                 <th>Line</th>
-                                <th class="text-end">Planned</th>
-                                <th class="text-end">Spent</th>
-                                <th class="text-end">Left</th>
+                                <th class="r">Planned</th>
+                                <th class="r">Spent</th>
+                                <th class="r">Left</th>
                                 <th>Status</th>
                             </tr>
                         </thead>
@@ -121,9 +116,9 @@
                                             <div class="small text-muted">may stretch to @M(ceiling)</div>
                                         }
                                     </td>
-                                    <td data-label="Planned" class="text-end num">@M(line.Planned)</td>
-                                    <td data-label="Spent" class="text-end num">@M(line.Spent)</td>
-                                    <td data-label="Left" class="text-end num">@M(line.Left)</td>
+                                    <td data-label="Planned" class="r">@M(line.Planned)</td>
+                                    <td data-label="Spent" class="r">@M(line.Spent)</td>
+                                    <td data-label="Left" class="r">@M(line.Left)</td>
                                     <td data-label="Status">
                                         <span class="status-pill @PlanLook.Tone(line.Status, null)"><i class="bi bi-@PlanLook.Icon(line.Status, null)" aria-hidden="true"></i> @line.StatusText</span>
                                     </td>
@@ -137,8 +132,8 @@
 
         @if (m.Limits.Count > 0)
         {
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">Agreed limits</span></div>
+            <div class="mf-card mb-3">
+                <div class="mf-card__head"><span class="mf-card__title">Agreed limits</span></div>
                 <ul class="list-rows">
                     @foreach (var l in m.Limits)
                     {
@@ -158,11 +153,11 @@
     </div>
 
     <div class="col-xl-4">
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Spent by each person</span></div>
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">Spent by each person</span></div>
             @if (m.Members.Count == 0)
             {
-                <div class="card-body"><p class="text-muted small mb-0">Nothing spent on the shared lines yet.</p></div>
+                <div class="mf-card__body"><p class="text-muted small mb-0">Nothing spent on the shared lines yet.</p></div>
             }
             else
             {
@@ -182,11 +177,11 @@
             }
         </div>
 
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Shared goals</span></div>
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">Shared goals</span></div>
             @if (m.Goals.Count == 0)
             {
-                <div class="card-body"><p class="text-muted small mb-0">No goal is shared.</p></div>
+                <div class="mf-card__body"><p class="text-muted small mb-0">No goal is shared.</p></div>
             }
             else
             {
@@ -211,9 +206,9 @@
             }
         </div>
 
-        <div class="card">
-            <div class="card-header"><span class="panel-title">What is shared with you</span></div>
-            <ul class="list-unstyled card-body mb-0 small">
+        <div class="mf-card">
+            <div class="mf-card__head"><span class="mf-card__title">What is shared with you</span></div>
+            <ul class="list-unstyled mb-0 small">
                 @foreach (var item in m.Shared)
                 {
                     <li class="mb-2"><i class="bi bi-eye text-muted" aria-hidden="true"></i> @item</li>
