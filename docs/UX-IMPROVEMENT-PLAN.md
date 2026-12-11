@@ -1,6 +1,6 @@
 # MyFinances: UI/UX Improvement Plan
 
-Status: in progress. The web is being built first (work now lands on `master`); the phone app has not been started. Last updated 5 December 2026.
+Status: in progress. The web is being built first; the phone app has the features but not the new design. Last updated 11 December 2026 (progress checked against the code, not in a browser).
 
 ### Build progress
 
@@ -8,15 +8,17 @@ Status: in progress. The web is being built first (work now lands on `master`); 
 |---|---|---|---|
 | UX-0 Baseline | Not done | | Five-person test, tap counts, before screenshots |
 | UX-1 Foundations (web) | Done, light theme checked | Tokens (`wwwroot/css/myfinances.tokens.css`), Manrope and Bricolage self-hosted, ivory and indigo theme, spend shown in ink not red, one line-icon set (Lucide, built by `scripts/build-icons.py`, also added to the style guide), copper used only for the "+" actions, charts read their palette from the tokens, FontAwesome and Bootstrap Icons removed; the Montserrat web font removed but the three Montserrat TTF files are kept because the PDF reports load them (`Services/Reporting/ReportExport.cs`) | Dark theme not walked through page by page; remaining one-off colours in `app.css`; the rest of the pages still use Bootstrap cards and tables |
-| UX-1 Foundations (phone) | Not started | | Tokens XAML, fonts, `Icon` component |
+| UX-1 Foundations (phone) | Not started | The tokens file exists in `docs/design-tokens/MyFinances.Tokens.xaml` | The app still uses the old green theme, Montserrat and FontAwesome; no `Icon` component |
 | UX-2a Account and sign in (web screens) | Partly done | One door (email first, then password or create), Google first when configured, other providers as outline pills, show/hide eye, no confirm box, left panel as in W1 | Leaked-password check and the 10-character rule, emailed sign-in code, Google linking with a code, email confirmation no longer blocking, devices list, new-device alerts, lockout wording, error banners with an icon, the other Identity pages (forgot, reset, two-step) still use the old forms |
-| UX-2b Security settings | Not started | | |
-| UX-3 Onboarding | Not started | | |
-| UX-2 Shell and navigation (web) | Built, not fully checked | Light sidebar with the copper New entry button, Home, Activity, Plan, People, then Accounts, Bills, Reports, Settings; top line with search and the avatar menu; selector pill for Plan (Month, Save, Invest) and People (Payers and payees, Debts and loans); icon rail under 1024 px; bottom bar with a docked "+" under 600 px; keyboard shortcuts (N, /, G then H, A, P or L, ?) | Wide layout checked in a browser; the icon rail and the phone bar were not seen on a real viewport; cycle selector and hide-amounts eye not built (the monthly plan they need now exists, see the handover); New entry opens the full form, not a dialog; search covers entries only; Plan now opens on Month (the monthly plan, built in feature Phase 2) and People has a Household tab (Phase 1), but those new pages, and the "This cycle" card on Home, were built on master by the app work and have not been checked against the style guide; the Save and Invest tabs and the rest of People still hold the older pages |
-| UX-4 Home (web) | Started | New top copied from the guide's "Web · Home" example, drawn from the monthly plan: hero with left to spend, days left, per-day figure and verdict; Income and Saving cards; Plan this cycle (top four lines by risk, with bars and the stretch tick); Needs attention; Recent (five). Shown when a plan exists; with none, the "Set up your monthly plan" card stays. New styles are in the tokens and the guide (`.mf-hero`, `.mf-kpi`, `.mf-attn`, `.mf-recent`, `.mf-grid-3`, `.mf-grid-2`, `.mf-btn--sm`) | Home with a plan now follows the guide: a title line with New entry, then the new top; Recent is no longer shown twice, and the Budgets panel and "Jump to" are gone from it (the plan covers them); key figures, charts, accounts, goals, bills, habits and the summary sit folded under "More on your money" (built, not yet seen in a browser). The title line has a cycle selector (previous, next, "This cycle"; `Home?date=` shows an earlier cycle's cards, built, not yet seen in a browser), and the hide-amounts eye was already in the top bar (App 2.9). Still open: "Coming up" row (bills) in the main view; Needs attention and Recent always show today, not the chosen cycle; the phone Home; the dark theme and narrow widths of the new top not yet seen |
-| UX-5 Quick add | Started | "Who spent it" chips with "+ New" on the web entry form | Payer chips, docked Save, effect toast with Undo, repeat last, the W4 dialog; the phone |
-| UX-6 to UX-8 | Not started | | |
-| UX-9 Web | Started | The shell above | Tables with bulk actions, master and detail, dialogs, print and export, web onboarding split view |
+| UX-2b Security settings | Not started (web); the phone has its own | Phone: app lock with a PIN or fingerprint, hide amounts, a Security settings screen | The plan's Security screen, devices list, new-device emails, step-up |
+| UX-3 Onboarding | Not started | The phone has an older three-step welcome (currency, first account, first budget) | The five-step journey on phone and web |
+| UX-2 Shell and navigation (web) | Built, not fully checked | Light sidebar with the copper New entry button, Home, Activity, Plan, People, then Accounts, Bills, Reports, Settings; top line with search, the hide-amounts eye and the avatar menu; selector pill for Plan (Month, Save, Invest) and People; New entry opens as a dialog; icon rail under 1024 px; bottom bar with a docked "+" under 600 px; keyboard shortcuts (N, /, G then H, A, P or L, ?) | The icon rail and the phone bar not seen on a real viewport; search covers entries only. Phone app: tabs are still Home, Transactions, Budgets, Reports, More with a floating "+" |
+| UX-4 Home (web) | Mostly built | Title line with the cycle selector and New entry; hero with left to spend, days left, per-day figure and verdict; Income and Saving cards; Plan this cycle; Needs attention; Recent. Older panels fold under "More on your money". With no plan, the "Set up your monthly plan" card stays | "Coming up" row (bills) in the main view; Needs attention and Recent always show today, not the chosen cycle; the phone Home; dark theme and narrow widths not seen |
+| UX-5 Quick add | Mostly built | Web: the entry dialog, category tiles, payee and "Who spent it" chips, planned or impulse chips, Undo in the save notice. Phone: its own quick add with a number pad, repeat last, spender and intent chips, Undo | Web repeat last; docked Save and the effect line in the toast to be compared with example W4; the phone screen in the new design |
+| UX-6 Activity and forms | Started | Web: day-grouped Activity table, filters folded under "More filters", optional fields under "More details", long forms in steps. Phone: swipe actions on transactions | Title line on Activity; most form and detail pages; sheets and sticky action bars on the phone |
+| UX-7 Plan and People | Started | Month plan and People ledger work on web and phone; web Plan > Month follows example W3 | Save, Invest and People pages in the new design; the phone |
+| UX-8 Polish | Not started | | |
+| UX-9 Web | Started | The shell, dialogs, keyboard shortcuts, the guide's table on several list pages | Bulk actions, master and detail, print and export, web onboarding split view |
 
 ### Progress on `master`, 5 December 2026 (web)
 
@@ -35,7 +37,11 @@ The feature work from the app plan (phases 1 to 9) is built. This is where the l
 
 **Still open (nothing below has been restyled or stepped)**
 - Phone width of the new screens has not been seen in a browser (the app refuses to be framed, and the test window would not resize). The stacking rules are written but unchecked.
-- Pages with no guide example yet, to add to the guide first: Imports, Sharing, Insights, Projects, People ledger, Start (starting position), Watch list, Reviews, Rules, Recurring list, Counterparties, Budgets, Exchange rates, Reports, Settings. Categories is rebuilt from existing components (title line, DataTable beside a side form, MoreDetails for habit, limit and icon); built, not yet seen in a browser. Rules (table beside the form) and the Regular entries list (title line, guide table) follow the same recipe, built, not yet seen in a browser. Payers and payees, Exchange rates and Budget history are done the same way (Budgets keeps its card grid, with a title line and soft notice). Imports (list page), Watch list and the Reports index have a title line and guide cards (their inner grids are unchanged). Projects (list) and Insights have the title line, guide cards and table (Insights beside a side column). The monthly and year-end reviews have the title line, guide cards and tables. Still to do: Sharing, People ledger, Start, the project pages (Details, Form), the import review screens, and each report's own page.
+- Restyled with the guide's title line: Home, Plan > Month, Categories, Rules, Regular entries list, Payers and payees, Exchange rates, Budget history, Imports list, Watch list, Reports index, Projects list, Insights, Monthly and year-end reviews. Several were built without being seen in a browser.
+- No title line yet (they have the new buttons and badges only):
+  - Lists: Accounts, Activity, Bills, Debts, Goals, Holdings, Household, People ledger, Sharing, Shared household, Start, Notifications, Settings.
+  - Detail pages: Accounts, Bills, Budgets, Counterparties, Debts, Goals, Holdings, Projects, Transactions.
+  - Forms and others: Accounts, Bills, Budgets, Debts, Goals, Holdings, Projects, Recurring, Transactions, the plan editor, the import review screens, each report's own page.
 - Checked: Bills, Debts, Goals, Imports and the starting position only check an account when one is given, so they were already optional; a posted entry with none goes to the hidden account.
 - The phone no longer asks for an account (App 3.2, on `master`). Its screens have not been restyled to the guide, and its first-run guide is unchanged.
 - Dark theme not walked through page by page; UX-0, UX-3, UX-2b and the backend side of UX-2a are not started.
@@ -63,12 +69,12 @@ The feature work from the app plan (phases 1 to 9) is built. This is where the l
 **Icons.** `scripts/build-icons.py <path to lucide-static/icons>` regenerates `wwwroot/css/icons.css`, `docs/design-tokens/myfinances.icons.json` and the style guide's symbols. Get the Lucide files with `npm pack lucide-static` and unpack it. Views keep using `<i class="bi bi-name">`; add a new name to the `MAP` in the script.
 
 **Suggested next steps, in order**
-1. Fix whatever the live check turns up.
-2. Rebuild Home against the web example in the style guide. The monthly plan now exists, so the hero card can use the real plan (the "This cycle" card on Home is the starting point) instead of an interim version on budgets; also build the cycle selector and the hide-amounts eye (UX-4, UX-2).
-3. The remaining backend side of sign in (UX-2a): leaked-password check and 10-character rule, emailed sign-in code, Google linking with a code, email confirmation not blocking, devices list. This touches the database and production sign in, so it needs its own testing.
-4. Restyle the monthly plan screens (Plan > Month, the plan editor) and the Household page against the style guide. The feature work is done (feature plan Phase 2, built on `master`); what is left is the look. Migrations run on production at startup, so keep every change additive and keep older phone app versions working.
-5. The phone app: tokens XAML, fonts, `Icon` component, then the docked-"+" tab bar spike (UX-1 phone, UX-2).
-6. Rebuild the other pages one at a time against the guide: Activity, forms and dialogs (UX-6), then tables with bulk actions and master and detail (UX-9).
+1. Give the remaining list pages the guide's layout, starting with the ones in the sidebar: Accounts, Bills, then Goals, Holdings, Debts, People, Household, Activity, Settings.
+2. Then the detail pages and forms.
+3. Walk every page in a browser at desktop and narrow widths, light and dark.
+4. Home: the "Coming up" bills row.
+5. The remaining backend side of sign in (UX-2a): leaked-password check and 10-character rule, emailed sign-in code, Google linking with a code, email confirmation not blocking, devices list. This touches the database and production sign in, so it needs its own testing.
+6. The phone app: tokens XAML, fonts, `Icon` component, then the docked-"+" tab bar spike (UX-1 phone, UX-2).
 
 Differences from this plan that are deliberate for now: Plan opens on Month (the monthly plan) but Budgets remain as "Budget history", and People opens on the people ledger (feature Phase 5), with Payers and payees, Debts and loans and Household as its other tabs; the avatar menu also holds Notifications and the shortcuts list.
 Companion documents:
