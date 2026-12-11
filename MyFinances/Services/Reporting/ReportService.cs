@@ -126,6 +126,55 @@ namespace MyFinances.Services.Reporting
             ("Last 12 months", new DateRange(Periods.MonthStart(today).AddMonths(-11), today))
         ];
 
+        /// <summary>
+        /// The headline figures and charts for the top of the Reports page,
+        /// from the same ledger the reports themselves are built from.
+        /// </summary>
+        public async Task<ReportOverview> OverviewAsync(DateRange range)
+        {
+            var settings = await _preferences.GetAsync();
+            var today = UserPreferences.Today;
+
+            var flows = await _analytics.FlowsAsync(range);
+            var before = await _analytics.FlowsAsync(Periods.Previous(range));
+
+            var categories = Analytics.ByCategory(flows, TransactionType.Expense)
+                .Where(t => t.Amount > 0)
+                .OrderByDescending(t => t.Amount)
+                .ToList();
+            var top = categories.Take(5).Select(t => (t.Name, t.Amount)).ToList();
+            var rest = categories.Skip(5).Sum(t => t.Amount);
+
+            if (rest > 0)
+                top.Add(("Other", rest));
+
+            var sixMonths = new DateRange(Periods.MonthStart(today).AddMonths(-5), today);
+            var months = await BuildAsync(Find("income-vs-expenses")!, sixMonths);
+
+            var cycle = (await _plans.CyclesAsync(new DateRange(today, today), today))
+                .FirstOrDefault(c => c.HasPlan && c.IsCurrent);
+
+            return new ReportOverview
+            {
+                Range = range,
+                Currency = settings.ReportingCurrency,
+                Income = flows.Income,
+                Spent = flows.Expenses,
+                IncomeBefore = before.Income,
+                SpentBefore = before.Expenses,
+                Categories = top,
+                Flows = months.Chart,
+                Plan = cycle?.Lines
+                    .Select(l => new PlanGap(l.Name, l.Amount, l.Spent))
+                    .OrderByDescending(g => Math.Abs(g.Over))
+                    .Take(6)
+                    .OrderByDescending(g => g.Over)
+                    .ToList() ?? new(),
+                PlanCurrency = cycle?.Currency ?? settings.ReportingCurrency,
+                Unconverted = flows.Unconverted
+            };
+        }
+
         /// <summary>The file name the website's export gives, without the extension.</summary>
         public static string ExportName(Report report) =>
             $"{report.Definition.Key}-{(report.Definition.UsesRange ? report.Range.Start.ToString("yyyy-MM-dd") + "-to-" : "")}{report.Range.End:yyyy-MM-dd}";

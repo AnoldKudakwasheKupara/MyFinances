@@ -1,31 +1,199 @@
-@model IReadOnlyList<MyFinances.Services.Reporting.ReportDefinition>
+@model MyFinances.Services.Reporting.ReportOverview
+@using System.Text.Json
+@using MyFinances.Services
+@using MyFinances.Services.Reporting
 @{
-    ViewData["Title"] = "Reports & analytics";
+    ViewData["Title"] = "Reports";
+    var today = UserPreferences.Today;
+    var c = Model.Currency;
+
+    var ranges = new List<(string Label, DateRange Range)>
+    {
+        ("This month", Periods.Month(today)),
+        ("Last month", Periods.Month(today.AddMonths(-1))),
+        ("Last 3 months", new DateRange(Periods.MonthStart(today).AddMonths(-2), today)),
+        ("This year", Periods.Year(today))
+    };
+
+    var from = Model.Range.Start.ToString("yyyy-MM-dd");
+    var to = Model.Range.End.ToString("yyyy-MM-dd");
+
+    // The change on the period before: an arrow and a signed figure, so colour is never the only sign.
+    (string Icon, string Tone, string Text) Change(decimal now, decimal before, bool higherIsGood)
+    {
+        var change = now - before;
+
+        if (change == 0)
+        {
+            return ("dash", "", "Same as the period before");
+        }
+
+        return (change > 0 ? "arrow-up-short" : "arrow-down-short",
+            (change > 0) == higherIsGood ? "mf-delta--good" : "mf-delta--bad",
+            (change > 0 ? "+" : "-") + Money.Format(Math.Abs(change), c) + " on the period before");
+    }
+
+    var tiles = new[]
+    {
+        (Label: "Saved", Value: Money.Format(Model.Saved, c), Change: Change(Model.Saved, Model.SavedBefore, true)),
+        (Label: "Money in", Value: Money.Format(Model.Income, c), Change: Change(Model.Income, Model.IncomeBefore, true)),
+        (Label: "Spent", Value: Money.Format(Model.Spent, c), Change: Change(Model.Spent, Model.SpentBefore, false))
+    };
+
+    var spendingTotal = Model.Categories.Sum(x => x.Amount);
+    var spendingTop = Model.Categories.Count > 0 ? Model.Categories.Max(x => x.Amount) : 0;
+    var gapTop = Model.Plan.Count > 0 ? Model.Plan.Max(g => Math.Abs(g.Over)) : 0;
+
+    string Percent(decimal part, decimal whole) =>
+        (whole == 0 ? 0 : part / whole * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    // Every report, under the question it answers.
+    var groups = new (string Title, string[] Keys)[]
+    {
+        ("Spending", ["spending-by-category", "spending-by-group", "spending-by-recipient", "spending-by-member", "family-support-and-giving", "habit-spending", "intent", "insights", "expenses"]),
+        ("Money coming in", ["income", "income-by-source", "income-vs-expenses", "cash-flow"]),
+        ("Plan and saving", ["plan-vs-actual", "budget-performance", "savings", "savings-goals", "projects"]),
+        ("What you own and owe", ["financial-position", "net-worth", "account-balances", "debt-summary", "people", "investments"])
+    };
+    var grouped = groups.SelectMany(g => g.Keys).ToHashSet();
+    var others = ReportService.All.Where(r => !grouped.Contains(r.Key)).Select(r => r.Key).ToArray();
 }
 
 <div class="mf-topline">
-    <h1 class="page-heading">Reports &amp; analytics</h1>
-    <span class="mf-help">Worked out from your own records, filtered by date, and downloaded as CSV or PDF with the figures shown.</span>
+    <h1 class="page-heading">Reports</h1>
+    <span class="mf-help">@Model.Range.Start.ToString("d MMM yyyy") to @Model.Range.End.ToString("d MMM yyyy")</span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Reviews" asp-action="Year"><i class="bi bi-journal-text" aria-hidden="true"></i> Year-end review</a>
 </div>
 
-<div class="settings-grid">
-    <a class="settings-item" asp-controller="Reviews" asp-action="Year">
-        <span class="settings-icon"><i class="bi bi-journal-text" aria-hidden="true"></i></span>
-        <span class="settings-text">
-            <span class="settings-title">Year-end review</span>
-            <span class="settings-note">The year in and out by source, group and recipient, giving per person, goals against their first dates. With a PDF.</span>
-        </span>
-        <i class="bi bi-chevron-right settings-chevron" aria-hidden="true"></i>
-    </a>
-    @foreach (var r in Model)
+<nav class="mf-chips mb-3" aria-label="Date range">
+    @foreach (var (label, range) in ranges)
     {
-        <a class="settings-item" asp-action="Show" asp-route-id="@r.Key">
-            <span class="settings-icon"><i class="bi bi-@r.Icon" aria-hidden="true"></i></span>
-            <span class="settings-text">
-                <span class="settings-title">@r.Title</span>
-                <span class="settings-note">@r.Description</span>
-            </span>
-            <i class="bi bi-chevron-right settings-chevron" aria-hidden="true"></i>
-        </a>
+        var on = range.Start == Model.Range.Start && range.End == Model.Range.End;
+        <a class="mf-chip @(on ? "is-on" : "")" aria-current="@(on ? "true" : null)"
+           asp-route-from="@range.Start.ToString("yyyy-MM-dd")" asp-route-to="@range.End.ToString("yyyy-MM-dd")">@label</a>
     }
+</nav>
+
+<div class="mf-tiles">
+    @foreach (var tile in tiles)
+    {
+        <section class="mf-card" aria-label="@tile.Label">
+            <h2 class="mf-card__title">@tile.Label</h2>
+            <div class="mf-kpi num">@tile.Value</div>
+            <div class="mf-delta @tile.Change.Tone"><i class="bi bi-@tile.Change.Icon" aria-hidden="true"></i>@tile.Change.Text</div>
+        </section>
+    }
+    <section class="mf-card" aria-label="Saving rate">
+        <h2 class="mf-card__title">Saving rate</h2>
+        <div class="mf-kpi num">@(Model.Rate is { } rate ? $"{rate:0}%" : "—")</div>
+        <div class="mf-kpi__sub">@(Model.Rate == null ? "Nothing has come in for these dates" : Model.RateBefore is { } was ? $"{was:0}% the period before" : "of the money that came in")</div>
+    </section>
 </div>
+
+<div class="mf-charts">
+    <section class="mf-card" aria-labelledby="reports-spending">
+        <div class="mf-card__head">
+            <h2 class="mf-card__title" id="reports-spending">Spending by category</h2>
+            <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Show" asp-route-id="spending-by-category" asp-route-from="@from" asp-route-to="@to">Open</a>
+        </div>
+        @if (Model.Categories.Any())
+        {
+            <ol class="mf-rank">
+                @foreach (var (name, amount) in Model.Categories)
+                {
+                    <li>
+                        <div class="mf-rank__head">
+                            <span class="mf-rank__name">@name</span>
+                            <span class="mf-rank__figure">@Money.Format(amount, c)<small>@((amount / spendingTotal * 100).ToString("0"))%</small></span>
+                        </div>
+                        <div class="mf-rank__track" aria-hidden="true"><span class="mf-rank__bar @(name == "Other" ? "mf-rank__bar--other" : "")" style="width:@(Percent(amount, spendingTop))%"></span></div>
+                    </li>
+                }
+            </ol>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-title">No spending for these dates</div>
+                <p class="empty-text">Add an entry and the chart appears here.</p>
+                <a class="mf-btn mf-btn--primary mf-btn--sm" asp-controller="Transactions" asp-action="Create">Add entry</a>
+            </div>
+        }
+    </section>
+
+    <section class="mf-card" aria-labelledby="reports-plan">
+        <div class="mf-card__head">
+            <h2 class="mf-card__title" id="reports-plan">Against plan, this cycle</h2>
+            <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Show" asp-route-id="plan-vs-actual">Open</a>
+        </div>
+        @if (Model.Plan.Any())
+        {
+            <p class="mf-help mb-3">Over plan to the right, money left to the left.</p>
+            <ul class="mf-rank">
+                @foreach (var gap in Model.Plan)
+                {
+                    var over = gap.Over > 0;
+                    <li>
+                        <div class="mf-rank__head">
+                            <span class="mf-rank__name">@gap.Name</span>
+                            <span class="mf-rank__figure">@Money.Format(Math.Abs(gap.Over), Model.PlanCurrency) @(over ? "over" : "left")</span>
+                        </div>
+                        <div class="mf-diverge" aria-hidden="true"><span class="mf-diverge__bar @(over ? "mf-diverge__bar--over" : "mf-diverge__bar--under")" style="width:@(Percent(Math.Abs(gap.Over), gapTop * 2))%"></span></div>
+                    </li>
+                }
+            </ul>
+        }
+        else
+        {
+            <div class="empty-state">
+                <div class="empty-title">No plan for this cycle</div>
+                <p class="empty-text">Set up your monthly plan to see where you are over and under.</p>
+                <a class="mf-btn mf-btn--primary mf-btn--sm" asp-controller="Plan" asp-action="Index">Open Plan</a>
+            </div>
+        }
+    </section>
+</div>
+
+@if (Model.Flows != null)
+{
+    <section class="mf-card mb-3" aria-labelledby="reports-flows">
+        <div class="mf-card__head">
+            <h2 class="mf-card__title" id="reports-flows">Money in and out, last 6 months</h2>
+            <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Show" asp-route-id="income-vs-expenses">Open</a>
+        </div>
+        <div class="chart-box">
+            <canvas id="reports-flows-chart" data-chart="@Model.Flows.Kind" data-values="@JsonSerializer.Serialize(Model.Flows.Data)" role="img" aria-label="Money in and out for the last six months; open the report for the figures"></canvas>
+        </div>
+    </section>
+}
+
+@if (Model.Unconverted > 0)
+{
+    <p class="mf-help mb-3"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>@Model.Unconverted entries in these dates have no exchange rate to @c and are left out.</p>
+}
+
+<h2 class="page-heading h5 mt-4 mb-3">All reports</h2>
+@foreach (var (title, keys) in others.Length > 0 ? groups.Append(("Other", others)) : groups)
+{
+    <h3 class="mf-card__title">@title</h3>
+    <div class="settings-grid mb-4">
+        @foreach (var key in keys)
+        {
+            var r = ReportService.Find(key)!;
+            <a class="settings-item" asp-action="Show" asp-route-id="@r.Key">
+                <span class="settings-icon"><i class="bi bi-@r.Icon" aria-hidden="true"></i></span>
+                <span class="settings-text">
+                    <span class="settings-title">@r.Title</span>
+                    <span class="settings-note">@r.Description</span>
+                </span>
+                <i class="bi bi-chevron-right settings-chevron" aria-hidden="true"></i>
+            </a>
+        }
+    </div>
+}
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script src="~/js/charts.js" asp-append-version="true"></script>
+}

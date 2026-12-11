@@ -15,7 +15,13 @@ namespace MyFinances.Controllers
             _preferences = preferences;
         }
 
-        public IActionResult Index() => View(ReportService.All);
+        public async Task<IActionResult> Index(DateOnly? from = null, DateOnly? to = null)
+        {
+            var month = Periods.Month(UserPreferences.Today);
+            var range = from == null && to == null ? month : await RangeAsync(from, to);
+
+            return View(await _reports.OverviewAsync(range));
+        }
 
         public async Task<IActionResult> Show(string id, DateOnly? from = null, DateOnly? to = null)
         {

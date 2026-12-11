@@ -386,3 +386,16 @@ a.mf-btn, a.mf-btn:hover, a.mf-btn:focus { text-decoration: none; }
 a.mf-chip { text-decoration: none; }
 /* The pager as links, where the page is in the address. */
 .mf-pager a.mf-btn { min-height: 44px; }
+
+/* A tile's change on the period before: an arrow and a signed figure; colour only where it is clearly good or bad. */
+.mf-delta { display: flex; align-items: center; gap: 2px; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.mf-delta--good { color: var(--in); }
+.mf-delta--bad { color: var(--over); }
+/* Chart cards side by side, one column when narrow. */
+.mf-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 16px; margin-bottom: 16px; align-items: start; }
+/* Against plan: a bar from the middle, over to the right in red, money left to the left. */
+.mf-diverge { position: relative; height: 10px; margin-top: 5px; border-radius: var(--r-pill); background: var(--surface-2); }
+.mf-diverge::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--muted); }
+.mf-diverge__bar { position: absolute; top: 0; bottom: 0; }
+.mf-diverge__bar--under { right: 50%; background: var(--c1); border-radius: var(--r-pill) 0 0 var(--r-pill); }
+.mf-diverge__bar--over { left: 50%; background: var(--over); border-radius: 0 var(--r-pill) var(--r-pill) 0; }
