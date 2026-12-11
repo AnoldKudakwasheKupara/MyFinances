@@ -878,6 +878,7 @@ namespace MyFinances.Services.Reporting
             foreach (var budget in budgets)
             {
                 var window = Periods.BudgetWindow(budget, report.Range.Start);
+                ReportMeter? latest = null;
 
                 while (window.Start <= report.Range.End)
                 {
@@ -899,12 +900,24 @@ namespace MyFinances.Services.Reporting
                             ReportCell.Percent(status.Percent),
                             status.State switch { BudgetState.Over => "Over", BudgetState.Warning => "Near limit", _ => "On track" });
 
+                        var left = budget.Amount - spent;
+                        latest = new ReportMeter(
+                            budget.Name,
+                            $"{Money.Format(spent, budget.Currency)} of {Money.Format(budget.Amount, budget.Currency)} · " +
+                                $"{Money.Format(Math.Abs(left), budget.Currency)} {(left < 0 ? "over" : "left")}",
+                            status.Percent,
+                            left < 0);
+
                         if (unconverted > 0)
                             report.Notes.Add($"{budget.Name}, {window.Start:MMM yyyy}: {unconverted} expense(s) had no rate to {budget.Currency} and are not counted.");
                     }
 
                     window = Periods.BudgetWindow(budget, window.End.AddDays(1));
                 }
+
+                // The meter shows each budget's latest period in the dates chosen.
+                if (latest != null)
+                    report.Meters.Add(latest);
             }
 
             report.Notes.Add($"Near limit from {settings.BudgetWarningPercent}%, over from {settings.BudgetLimitPercent}%. Amounts are in each budget's own currency.");
@@ -987,6 +1000,15 @@ namespace MyFinances.Services.Reporting
                     ReportCell.Percent(g.Percent),
                     ReportCell.Money(inPeriod.GetValueOrDefault(g.Goal.Id), g.Goal.Currency),
                     g.Goal.TargetDate?.ToString("d MMM yyyy") ?? "—");
+
+                if (g.Goal.Status != GoalStatus.Cancelled)
+                {
+                    report.Meters.Add(new ReportMeter(
+                        g.Goal.Name,
+                        $"{Money.Format(g.Saved, g.Goal.Currency)} of {Money.Format(g.Goal.TargetAmount, g.Goal.Currency)}",
+                        g.Percent,
+                        false));
+                }
             }
 
             report.Notes.Add("Saved is everything put towards the goal to date; each goal is in its own currency.");

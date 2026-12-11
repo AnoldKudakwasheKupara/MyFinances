@@ -28,6 +28,9 @@ namespace MyFinances.Services.Reporting
 
     public record ReportChart(string Kind, object Data);
 
+    /// <summary>One amount against one target, such as a budget or a goal. Percent may pass 100.</summary>
+    public record ReportMeter(string Name, string Figures, decimal Percent, bool IsOver);
+
     public record ReportDefinition(string Key, string Title, string Icon, string Description, bool UsesRange = true);
 
     /// <summary>
@@ -53,6 +56,9 @@ namespace MyFinances.Services.Reporting
         public List<string> Notes { get; } = new();
 
         public ReportChart? Chart { get; set; }
+
+        /// <summary>Progress bars the web page draws above the table; empty for most reports.</summary>
+        public List<ReportMeter> Meters { get; } = new();
 
         public string Period => Definition.UsesRange
             ? $"{Range.Start:d MMM yyyy} – {Range.End:d MMM yyyy}"

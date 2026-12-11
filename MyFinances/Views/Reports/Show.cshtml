@@ -127,6 +127,26 @@ else
         </div>
     }
 
+    @if (Model.Meters.Any())
+    {
+        <section class="mf-card mb-3" aria-labelledby="report-meters-title">
+            <h2 class="mf-card__title" id="report-meters-title">Progress</h2>
+            <ul class="mf-rank">
+                @foreach (var meter in Model.Meters)
+                {
+                    var width = Math.Clamp(meter.Percent, 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+                    <li>
+                        <div class="mf-rank__head">
+                            <span class="mf-rank__name">@meter.Name</span>
+                            <span class="mf-rank__figure">@meter.Figures<small>@meter.Percent.ToString("0")%</small></span>
+                        </div>
+                        <div class="mf-rank__track" aria-hidden="true"><span class="mf-rank__bar @(meter.IsOver ? "mf-rank__bar--over" : "")" style="width:@(width)%"></span></div>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
     @if (ranked.Any())
     {
         <section class="mf-card mb-3" aria-labelledby="report-ranked-title">
