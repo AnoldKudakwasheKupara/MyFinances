@@ -5,19 +5,16 @@
     var total = Model.Total;
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Accounts</h1>
-        <p class="page-lede">Every place you keep money. Balances are worked out from the opening balance and every transaction since.</p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add account</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Accounts</h1>
+    <span class="mf-help">Every place you keep money. Balances are worked out from the opening balance and every entry since.</span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--primary mf-btn--sm" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add account</a>
 </div>
 
 @if (!Model.Active.Any() && !Model.Archived.Any())
 {
-    <div class="card">
+    <div class="mf-card">
         <div class="empty-state">
             <div class="empty-icon"><i class="bi bi-bank" aria-hidden="true"></i></div>
             <div class="empty-title">Add your first account</div>
@@ -31,15 +28,11 @@
     return;
 }
 
-<div class="stat-grid">
-
-    <div class="stat-card is-hero">
-        <div class="stat-top">
-            <span class="stat-label">Total available</span>
-            <span class="stat-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span>
-        </div>
-        <div class="stat-value num">@Money.Format(total.Amount, total.Currency)</div>
-        <div class="stat-note">
+<div class="mf-grid-3">
+    <section class="mf-hero" aria-labelledby="accounts-total-label">
+        <div class="mf-hero__label" id="accounts-total-label">Total available</div>
+        <div class="mf-hero__figure num">@Money.Format(total.Amount, total.Currency)</div>
+        <div class="mf-hero__meta">
             @if (total.IsComplete)
             {
                 <span>Active accounts, in @total.Currency at today's recorded rates</span>
@@ -52,45 +45,40 @@
                 </span>
             }
         </div>
-    </div>
+    </section>
 
     @foreach (var (currency, amount) in Model.ByCurrency)
     {
-        <div class="stat-card">
-            <div class="stat-top">
-                <span class="stat-label">Held in @currency</span>
-                <span class="currency-tag">@currency</span>
-            </div>
-            <div class="stat-value num">@Money.Format(amount, currency)</div>
-            <div class="stat-note">@Model.Active.Count(a => a.Currency == currency) active account(s), original currency</div>
-        </div>
-    }
-
-</div>
-
-<div class="account-grid">
-    @foreach (var item in Model.Active)
-    {
-        <partial name="_AccountCard" model="item" />
+        var count = Model.Active.Count(a => a.Currency == currency);
+        <section class="mf-card" aria-label="Held in @currency">
+            <h2 class="mf-card__title">Held in @currency</h2>
+            <div class="mf-kpi num">@Money.Format(amount, currency)</div>
+            <div class="mf-kpi__sub">@count active @(count == 1 ? "account" : "accounts")</div>
+        </section>
     }
 </div>
+
+@if (Model.Active.Any())
+{
+    <section class="mf-card mf-card--flush" aria-label="Accounts">
+        <partial name="_AccountTable" model="Model.Active" />
+    </section>
+}
 
 @if (Model.Archived.Any())
 {
-    <div class="d-flex align-items-center justify-content-between mt-4 mb-3">
-        <h2 class="h6 fw-bold mb-0">Archived (@Model.Archived.Count)</h2>
-        <a class="panel-link" asp-route-archived="@(!Model.ShowArchived)">
+    <div class="mf-topline mt-4">
+        <h2 class="mf-card__title mb-0">Archived (@Model.Archived.Count)</h2>
+        <span class="mf-topline__spacer"></span>
+        <a class="mf-btn mf-btn--outline mf-btn--sm" asp-route-archived="@(!Model.ShowArchived)">
             @(Model.ShowArchived ? "Hide" : "Show")
         </a>
     </div>
 
     @if (Model.ShowArchived)
     {
-        <div class="account-grid">
-            @foreach (var item in Model.Archived)
-            {
-                <partial name="_AccountCard" model="item" />
-            }
-        </div>
+        <section class="mf-card mf-card--flush" aria-label="Archived accounts">
+            <partial name="_AccountTable" model="Model.Archived" />
+        </section>
     }
 }
