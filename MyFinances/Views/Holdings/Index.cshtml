@@ -15,54 +15,50 @@
     };
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Assets &amp; liabilities</h1>
-        <p class="page-lede">
-            Your net worth: what you have less what you owe. Accounts and debts are counted from their own pages;
-            add here only what is not tracked there, such as a house, a car or a store account.
-        </p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-action="Create" asp-route-kind="Liability"><i class="bi bi-dash-circle" aria-hidden="true"></i> Add liability</a>
-        <a class="mf-btn mf-btn--primary" asp-action="Create" asp-route-kind="Asset"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add asset</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Assets &amp; liabilities</h1>
+    <span class="mf-help">What you have less what you owe.</span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Create" asp-route-kind="Liability"><i class="bi bi-dash-circle" aria-hidden="true"></i> Add liability</a>
+    <a class="mf-btn mf-btn--primary mf-btn--sm" asp-action="Create" asp-route-kind="Asset"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add asset</a>
 </div>
 
-<div class="stat-grid">
-    <div class="stat-card is-hero">
-        <div class="stat-top"><span class="stat-label">Net worth</span><span class="stat-icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(s.NetWorth, s.Currency)</div>
-        <div class="stat-note">On @Preferences.Date(s.AsOf), in @s.Currency</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Total assets</span><span class="stat-icon tone-green"><i class="bi bi-plus-lg" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(s.Assets, s.Currency)</div>
-        <div class="stat-note">Accounts, money owed to you and other assets</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Total liabilities</span><span class="stat-icon tone-rose"><i class="bi bi-dash-lg" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(s.Liabilities, s.Currency)</div>
-        <div class="stat-note">Debts you owe and other liabilities</div>
-    </div>
+<div class="mf-grid-3">
+    <section class="mf-hero" aria-label="Net worth">
+        <div class="mf-hero__label">Net worth</div>
+        <div class="mf-hero__figure num">@Money.Format(s.NetWorth, s.Currency)</div>
+        <div class="mf-hero__meta"><span>On @Preferences.Date(s.AsOf), in @s.Currency</span></div>
+    </section>
+    <section class="mf-card" aria-label="Total assets">
+        <h2 class="mf-card__title">Total assets</h2>
+        <div class="mf-kpi num">@Money.Format(s.Assets, s.Currency)</div>
+        <div class="mf-kpi__sub">Accounts, money owed to you and other assets</div>
+    </section>
+    <section class="mf-card" aria-label="Total liabilities">
+        <h2 class="mf-card__title">Total liabilities</h2>
+        <div class="mf-kpi num">@Money.Format(s.Liabilities, s.Currency)</div>
+        <div class="mf-kpi__sub">Debts you owe and other liabilities</div>
+    </section>
 </div>
 
 @if (s.Unconverted.Any())
 {
-    <div class="alert alert-warning" role="status">
-        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-        <span>
-            Left out for want of an exchange rate to @s.Currency:
-            @string.Join(", ", s.Unconverted.Select(u => $"{u.Name} ({Money.Format(u.Original, u.Currency)})")).
-            <a asp-controller="ExchangeRates" asp-action="Index">Record a rate</a>.
-        </span>
+    <div class="mf-card mb-3" role="status">
+        <div class="mf-attn">
+            <span class="mf-attn__dot mf-attn__dot--stretch"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i></span>
+            <span class="mf-attn__body">
+                Left out for want of an exchange rate to @s.Currency:
+                @string.Join(", ", s.Unconverted.Select(u => $"{u.Name} ({Money.Format(u.Original, u.Currency)})")).
+                <a asp-controller="ExchangeRates" asp-action="Index">Record a rate</a>.
+            </span>
+        </div>
     </div>
 }
 
-<div class="row g-3">
-    <div class="col-xl-7">
-        <div class="card">
-            <div class="card-header"><span class="panel-title">What makes up your net worth</span></div>
+<div class="mf-split mb-3">
+    <div>
+        <section class="mf-card">
+            <h2 class="mf-card__title">What makes up your net worth</h2>
             @foreach (var (group, liability, icon) in groups)
             {
                 var lines = s.Lines.Where(l => l.Group == group).ToList();
@@ -71,45 +67,45 @@
                     continue;
                 }
 
-                <div class="px-3 pt-3 d-flex justify-content-between align-items-center">
-                    <span class="eyebrow"><i class="bi bi-@icon me-1" aria-hidden="true"></i>@group</span>
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <span class="mf-card__title mb-0"><i class="bi bi-@icon me-1" aria-hidden="true"></i>@group</span>
                     <span class="fw-bold num @(liability ? "text-danger" : "")">@(liability ? "−" : "")@Money.Format(s.GroupTotal(group), s.Currency)</span>
                 </div>
-                <ul class="list-rows">
+                <table class="mf-recent">
                     @foreach (var l in lines)
                     {
-                        <li class="list-row py-2">
-                            <div class="list-row-main">
+                        <tr>
+                            <td>
                                 @if (l.Url != null)
                                 {
-                                    <a class="list-row-title" href="@l.Url">@l.Name</a>
+                                    <a class="mf-recent__title" href="@l.Url">@l.Name</a>
                                 }
                                 else
                                 {
-                                    <span class="list-row-title">@l.Name</span>
+                                    <span class="mf-recent__title">@l.Name</span>
                                 }
-                            </div>
-                            <div class="list-row-end">
-                                <span class="num">@Money.Format(l.Original, l.Currency)</span>
+                            </td>
+                            <td class="text-end num">
+                                @Money.Format(l.Original, l.Currency)
                                 @if (l.Currency != s.Currency)
                                 {
-                                    <span class="amount-sub">@(l.Converted == null ? "no rate" : "≈ " + Money.Format(l.Converted.Value, s.Currency))</span>
+                                    <span class="mf-kpi__sub d-block">@(l.Converted == null ? "no rate" : "≈ " + Money.Format(l.Converted.Value, s.Currency))</span>
                                 }
-                            </div>
-                        </li>
+                            </td>
+                        </tr>
                     }
-                </ul>
+                </table>
             }
             @if (!s.Lines.Any())
             {
                 <div class="empty-state is-compact"><div class="empty-title">Nothing to count yet</div><p class="empty-text">Add accounts, debts or assets and your net worth appears here.</p></div>
             }
-        </div>
+        </section>
     </div>
 
-    <div class="col-xl-5">
-        <div class="card">
-            <div class="card-header"><span class="panel-title">Your other assets &amp; liabilities</span><span class="panel-note">@Model.Holdings.Count item(s)</span></div>
+    <div>
+        <section class="mf-card">
+            <div class="mf-card__head"><h2 class="mf-card__title">Your other assets &amp; liabilities</h2><span class="mf-kpi__sub">@Model.Holdings.Count @(Model.Holdings.Count == 1 ? "item" : "items")</span></div>
             @if (!Model.Holdings.Any())
             {
                 <div class="empty-state is-compact">
@@ -118,33 +114,32 @@
                     <p class="empty-text">Property, vehicles, electronics, business interests and investments not held in an account.</p>
                 </div>
             }
-            <ul class="list-rows">
+            <table class="mf-recent">
                 @foreach (var (h, latest) in Model.Holdings)
                 {
                     var cost = Model.Costs.GetValueOrDefault(h.Id);
-                    <li class="list-row @(h.IsClosed ? "opacity-75" : "")">
-                        <span class="cat-icon @(h.Kind == HoldingKind.Asset ? "tone-green" : "tone-rose")"><i class="bi bi-@(h.Kind == HoldingKind.Asset ? "box-seam" : "credit-card")" aria-hidden="true"></i></span>
-                        <div class="list-row-main">
-                            <a class="list-row-title" asp-action="Details" asp-route-id="@h.Id">@h.Name</a>
-                            <span class="list-row-sub">@h.Category.Text()@(h.IsClosed ? " · sold or settled" : "") · valued @Preferences.Date(latest?.Date)</span>
+                    <tr class="@(h.IsClosed ? "opacity-75" : "")">
+                        <td>
+                            <a class="mf-recent__title" asp-action="Details" asp-route-id="@h.Id">@h.Name</a>
+                            <span class="mf-kpi__sub d-block">@(h.Kind == HoldingKind.Asset ? "" : "Liability · ")@h.Category.Text()@(h.IsClosed ? " · sold or settled" : "") · valued @Preferences.Date(latest?.Date)</span>
                             @if (cost?.Cost is { } total)
                             {
-                                <span class="list-row-sub">Cost <span class="num">@Money.Format(total, h.Currency)</span>@if (cost.Gain is { } gain)
+                                <span class="mf-kpi__sub d-block">Cost <span class="num">@Money.Format(total, h.Currency)</span>@if (cost.Gain is { } gain)
                                 {
                                     <text> · </text><span class="num @(gain < 0 ? "text-danger" : "")">@Money.Signed(gain, h.Currency)@(cost.GainPercent is { } pct ? $" ({pct.ToString("+0.0;-0.0")}%)" : "")</span> @(gain < 0 ? "lost" : "gained")
                                 }</span>
                             }
-                        </div>
-                        <div class="list-row-end num fw-semibold">@Money.Format(latest?.Value ?? 0, h.Currency)</div>
-                    </li>
+                        </td>
+                        <td class="text-end num fw-semibold">@Money.Format(latest?.Value ?? 0, h.Currency)</td>
+                    </tr>
                 }
-            </ul>
-        </div>
+            </table>
+        </section>
     </div>
 </div>
 
-<div class="row g-3 mt-0">
-    <div class="col-xl-7">
+<div class="mf-split">
+    <div>
         @{
             var trend = Model.Trend;
             var trendJson = System.Text.Json.JsonSerializer.Serialize(new
@@ -156,24 +151,24 @@
             });
             var gaps = trend.Where(t => t.Statement.Unconverted.Any()).ToList();
         }
-        <section class="card" aria-labelledby="trend-title">
-            <div class="card-header"><h2 class="panel-title" id="trend-title">Net worth by month</h2><span class="panel-note">At each month end, in @s.Currency</span></div>
-            <div class="card-body">
+        <section class="mf-card" aria-labelledby="trend-title">
+            <div class="mf-card__head"><h2 class="mf-card__title" id="trend-title">Net worth by month</h2><span class="mf-kpi__sub">At each month end, in @s.Currency</span></div>
+            <div>
                 <div class="chart-box is-small">
                     <canvas id="net-worth-chart" data-chart="line" data-values="@trendJson" role="img" aria-label="Net worth at the end of each month; the same figures are in the table below"></canvas>
                 </div>
                 <details class="mt-2 small">
                     <summary class="text-muted">Show as a table</summary>
-                    <table class="table table-sm mt-2">
-                        <thead><tr><th>Month end</th><th class="text-end">Assets</th><th class="text-end">Liabilities</th><th class="text-end">Net worth</th></tr></thead>
+                    <table class="mf-table mt-2">
+                        <thead><tr><th>Month end</th><th class="r">Assets</th><th class="r">Liabilities</th><th class="r">Net worth</th></tr></thead>
                         <tbody>
                             @foreach (var (month, st) in trend.AsEnumerable().Reverse())
                             {
                                 <tr>
                                     <td>@Preferences.Date(st.AsOf)@(st.AsOf == UserPreferences.Today ? " (today)" : "")@(st.Unconverted.Any() ? " *" : "")</td>
-                                    <td class="text-end num">@Money.Format(st.Assets, s.Currency)</td>
-                                    <td class="text-end num">@Money.Format(st.Liabilities, s.Currency)</td>
-                                    <td class="text-end num">@Money.Format(st.NetWorth, s.Currency)</td>
+                                    <td class="r">@Money.Format(st.Assets, s.Currency)</td>
+                                    <td class="r">@Money.Format(st.Liabilities, s.Currency)</td>
+                                    <td class="r">@Money.Format(st.NetWorth, s.Currency)</td>
                                 </tr>
                             }
                         </tbody>
@@ -192,11 +187,11 @@
         </section>
     </div>
 
-    <div class="col-xl-5">
-        <section class="card" aria-labelledby="projects-title">
-            <div class="card-header">
-                <h2 class="panel-title" id="projects-title">Projects</h2>
-                <a class="panel-note" asp-controller="Projects" asp-action="Index">All @Model.ProjectCount</a>
+    <div>
+        <section class="mf-card" aria-labelledby="projects-title">
+            <div class="mf-card__head">
+                <h2 class="mf-card__title" id="projects-title">Projects</h2>
+                <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Projects" asp-action="Index">All @Model.ProjectCount</a>
             </div>
             @if (!Model.Projects.Any())
             {
@@ -207,23 +202,24 @@
                     <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Projects" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New project</a>
                 </div>
             }
-            <ul class="list-rows">
+            <ul class="mf-rank">
                 @foreach (var p in Model.Projects)
                 {
                     var over = p.Budget > 0 && p.Left < 0;
-                    <li class="list-row d-block">
-                        <div class="d-flex justify-content-between gap-2">
-                            <a class="list-row-title" asp-controller="Projects" asp-action="Details" asp-route-id="@p.Id">@p.Name</a>
-                            <span class="list-row-sub">@p.Status</span>
+                    var width = Math.Min(100, p.Percent ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    <li>
+                        <div class="mf-rank__head">
+                            <a class="mf-rank__name" asp-controller="Projects" asp-action="Details" asp-route-id="@p.Id">@p.Name</a>
+                            <span class="mf-kpi__sub">@p.Status</span>
                         </div>
                         @if (p.Budget > 0)
                         {
-                            <div class="meter mt-2 @(over ? "is-over" : "")" role="progressbar" aria-valuenow="@((int)Math.Min(100, p.Percent ?? 0))" aria-valuemin="0" aria-valuemax="100" aria-label="@p.Name: @Money.Format(p.Spent, p.Currency) of @Money.Format(p.Budget, p.Currency)"><span style="width:@(Math.Min(100, p.Percent ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span></div>
-                            <div class="meter-row"><span class="num">@Money.Format(p.Spent, p.Currency) of @Money.Format(p.Budget, p.Currency)</span><span class="num @(over ? "text-danger" : "")">@(over ? Money.Format(-p.Left, p.Currency) + " over" : Money.Format(p.Left, p.Currency) + " left")</span></div>
+                            <div class="mf-rank__track" role="progressbar" aria-valuenow="@((int)Math.Min(100, p.Percent ?? 0))" aria-valuemin="0" aria-valuemax="100" aria-label="@p.Name: @Money.Format(p.Spent, p.Currency) of @Money.Format(p.Budget, p.Currency)"><span class="mf-rank__bar @(over ? "mf-rank__bar--over" : "")" style="width:@(width)%"></span></div>
+                            <div class="mf-help">@Money.Format(p.Spent, p.Currency) of @Money.Format(p.Budget, p.Currency) · @(over ? Money.Format(-p.Left, p.Currency) + " over" : Money.Format(p.Left, p.Currency) + " left")</div>
                         }
                         else
                         {
-                            <div class="meter-row"><span class="num">@Money.Format(p.Spent, p.Currency) spent</span><span>No budget set</span></div>
+                            <div class="mf-help">@Money.Format(p.Spent, p.Currency) spent · no budget set</div>
                         }
                     </li>
                 }

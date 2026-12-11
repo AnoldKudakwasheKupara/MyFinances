@@ -37,9 +37,9 @@ The feature work from the app plan (phases 1 to 9) is built. This is where the l
 
 **Still open (nothing below has been restyled or stepped)**
 - Phone width of the new screens has not been seen in a browser (the app refuses to be framed, and the test window would not resize). The stacking rules are written but unchecked.
-- Restyled with the guide's title line: Home, Plan > Month, Categories, Rules, Regular entries list, Payers and payees, Exchange rates, Budget history, Imports list, Watch list, Reports index, Projects list, Insights, Monthly and year-end reviews, Accounts, Bills, Savings (Goals list), and each report's own page. Several were built without being seen in a browser.
+- Restyled with the guide's title line: Home, Plan > Month, Categories, Rules, Regular entries list, Payers and payees, Exchange rates, Budget history, Imports list, Watch list, Reports index, Projects list, Insights, Monthly and year-end reviews, Accounts, Bills, Savings (Goals list), Assets and liabilities, Debts and loans, People ledger, and each report's own page. Several were built without being seen in a browser.
 - No title line yet (they have the new buttons and badges only):
-  - Lists: Activity, Debts, Holdings, Household, People ledger, Sharing, Shared household, Start, Notifications, Settings.
+  - Lists: Activity, Household, Sharing, Shared household, Start, Notifications, Settings.
   - Detail pages: Accounts, Bills, Budgets, Counterparties, Debts, Goals, Holdings, Projects, Transactions.
   - Forms and others: Accounts, Bills, Budgets, Debts, Goals, Holdings, Projects, Recurring, Transactions, the plan editor, the import review screens.
 - Checked: Bills, Debts, Goals, Imports and the starting position only check an account when one is given, so they were already optional; a posted entry with none goes to the hidden account.
@@ -70,7 +70,7 @@ The feature work from the app plan (phases 1 to 9) is built. This is where the l
 
 **Suggested next steps, in order**
 0. Reports (the user's priority, 11 December 2026), against the guide's chart catalogue and "Report pages". Done: the single report page (title line, date chips, totals as tiles, ranked bars instead of the unlabelled doughnut, guide table, 25 rows a page, unsmoothed lines). Also done: the Reports page itself (date chips, Saved, Money in, Spent and Saving rate with the change on the period before, spending by category, against plan, six months in and out, then every report grouped by topic), and progress meters on the budget and savings goal reports. Still to do: filters by category, account and person; a Chart and Table switch on each card; chart types the reports do not use yet (donut only for a few parts); tooltips and the loading and error states; the Home doughnut; the phone report screens.
-1. Give the remaining list pages the guide's layout: Holdings, Debts, People, Household, Activity, Settings.
+1. Give the remaining list pages the guide's layout: Household, Activity, Settings.
 2. Then the detail pages and forms.
 3. Walk every page in a browser at desktop and narrow widths, light and dark.
 4. Home: the "Coming up" bills row.
