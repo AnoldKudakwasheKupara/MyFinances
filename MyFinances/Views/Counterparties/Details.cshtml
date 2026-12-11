@@ -7,49 +7,50 @@
     ViewData["Crumbs"] = new List<(string, string)> { ("Payers & payees", Url.Action("Index")!) };
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@c.Name</h1>
-        <p class="page-lede">
-            @c.Kind.Text()@(c.Relationship != null ? " · " + c.Relationship : "")
-            @if (!c.IsActive)
-            {
-                <span class="mf-badge mf-badge--info ms-1">Hidden from the pickers</span>
-            }
-        </p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-controller="Transactions" asp-action="Index" asp-route-counterpartyId="@c.Id"><i class="bi bi-list-ul" aria-hidden="true"></i> All their entries</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">@c.Name</h1>
+    <span class="mf-help">
+        @c.Kind.Text()@(c.Relationship != null ? " · " + c.Relationship : "")
+        @if (!c.IsActive)
+        {
+            <span class="mf-badge mf-badge--info ms-1">Hidden from the pickers</span>
+        }
+
+    </span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Transactions" asp-action="Index" asp-route-counterpartyId="@c.Id"><i class="bi bi-list-ul" aria-hidden="true"></i> All their entries</a>
 </div>
 
-<div class="stat-grid">
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Received from them</span><span class="stat-icon tone-green"><i class="bi bi-arrow-down-left" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(c.Received, c.ReportingCurrency)</div>
-        <div class="stat-note">@(c.IncomeCount == 1 ? "1 income entry" : $"{c.IncomeCount} income entries")</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Paid to them</span><span class="stat-icon tone-rose"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(c.Paid, c.ReportingCurrency)</div>
-        <div class="stat-note">@(c.ExpenseCount == 1 ? "1 expense" : $"{c.ExpenseCount} expenses")</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Debts</span><span class="stat-icon tone-amber"><i class="bi bi-cash-coin" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@c.DebtCount</div>
-        <div class="stat-note">Lending and borrowing are not counted as income or spending</div>
-    </div>
+<div class="mf-tiles">
+    <section class="mf-card">
+        <h2 class="mf-card__title">Received from them</h2>
+        <div class="mf-kpi num">@Money.Format(c.Received, c.ReportingCurrency)</div>
+        <div class="mf-kpi__sub">@(c.IncomeCount == 1 ? "1 income entry" : $"{c.IncomeCount} income entries")</div>
+
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">Paid to them</h2>
+        <div class="mf-kpi num">@Money.Format(c.Paid, c.ReportingCurrency)</div>
+        <div class="mf-kpi__sub">@(c.ExpenseCount == 1 ? "1 expense" : $"{c.ExpenseCount} expenses")</div>
+
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">Debts</h2>
+        <div class="mf-kpi num">@c.DebtCount</div>
+        <div class="mf-kpi__sub">Lending and borrowing are not counted as income or spending</div>
+
+    </section>
 </div>
 
 <div class="row g-3 mt-1">
 
     <div class="col-xl-8">
-        <div class="card mb-3">
-            <div class="card-header">
-                <span class="panel-title">Latest entries</span>
+        <div class="mf-card mb-3">
+            <div class="mf-card__head">
+                <span class="mf-card__title">Latest entries</span>
                 @if (Model.Recent.Count == 10)
                 {
-                    <a class="panel-note" asp-controller="Transactions" asp-action="Index" asp-route-counterpartyId="@c.Id">See all</a>
+                    <a class="mf-kpi__sub" asp-controller="Transactions" asp-action="Index" asp-route-counterpartyId="@c.Id">See all</a>
                 }
             </div>
             @if (Model.Recent.Any())
@@ -66,8 +67,8 @@
 
         @if (Model.Debts.Any())
         {
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">Debts</span></div>
+            <div class="mf-card mb-3">
+                <div class="mf-card__head"><span class="mf-card__title">Debts</span></div>
                 <ul class="list-rows">
                     @foreach (var d in Model.Debts)
                     {
@@ -85,19 +86,19 @@
     </div>
 
     <div class="col-xl-4">
-        <div class="card mb-3" id="arrangement">
-            <div class="card-header">
-                <span class="panel-title">Standing arrangement</span>
+        <div class="mf-card mb-3" id="arrangement">
+            <div class="mf-card__head">
+                <span class="mf-card__title">Standing arrangement</span>
                 @if (Model.Arrangement != null)
                 {
-                    <span class="panel-note">@Model.Arrangement.Summary</span>
+                    <span class="mf-kpi__sub">@Model.Arrangement.Summary</span>
                 }
             </div>
             @if (Model.Arrangement is { } a)
             {
                 var p = a.ThisPeriod;
                 string A(decimal v) => Money.Format(v, a.Currency);
-                <div class="card-body border-bottom">
+                <div class="border-bottom">
                     <dl class="row mb-0 small">
                         <dt class="col-7">@(a.Frequency == ArrangementFrequency.CaseByCase ? "Paid this cycle" : $"Paid, {p.Label}")</dt>
                         <dd class="col-5 text-end num">@A(p.Paid)@(a.Frequency == ArrangementFrequency.CaseByCase ? "" : $" of {A(p.Agreed)}")</dd>
@@ -122,7 +123,7 @@
                     }
                 </div>
             }
-            <div class="card-body">
+            <div class="mf-card__body">
                 @if (Model.Arrangement == null)
                 {
                     <p class="small text-muted">An agreed amount you give @c.Name, such as a monthly allowance or school fees each term. Payments beyond it count as outside the arrangement, so the year shows the real total.</p>
@@ -166,9 +167,9 @@
             </div>
         </div>
 
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Details</span></div>
-            <div class="card-body">
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">Details</span></div>
+            <div class="mf-card__body">
                 <form asp-action="Edit" asp-route-id="@c.Id" method="post">
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
                     <partial name="_Form" for="Form" />
@@ -185,9 +186,9 @@
 
         @if (Model.Others.Any())
         {
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">Entered twice?</span></div>
-                <div class="card-body">
+            <div class="mf-card mb-3">
+                <div class="mf-card__head"><span class="mf-card__title">Entered twice?</span></div>
+                <div class="mf-card__body">
                     <form asp-action="Merge" asp-route-id="@c.Id" method="post" data-confirm="Move everything of @c.Name to the one you picked, and remove @c.Name?">
                         <label class="form-label" for="intoId">Merge into</label>
                         <select class="form-select mb-2" id="intoId" name="intoId" required>

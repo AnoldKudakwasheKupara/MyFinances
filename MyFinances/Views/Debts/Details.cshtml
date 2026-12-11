@@ -10,57 +10,59 @@
     await Preferences.GetAsync();
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@d.Description</h1>
-        <p class="page-lede mt-1">
-            <span class="status-pill @(iOwe ? "tone-rose" : "tone-green")">@d.Direction.Text()</span>
-            @d.Counterparty · @d.Type.Text()
-            @if (s.IsOverdue)
-            {
-                <span class="mf-badge mf-badge--over ms-1">Overdue</span>
-            }
-            else if (d.Status != DebtStatus.Active)
-            {
-                <span class="mf-badge mf-badge--info ms-1">@d.Status.Text()</span>
-            }
-        </p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-action="Edit" asp-route-id="@d.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-        <form asp-action="Delete" asp-route-id="@d.Id" method="post" class="d-inline" data-confirm="Delete this debt, its payments and any ledger entries they made?">
-            <button type="submit" class="mf-btn mf-btn--danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
-        </form>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">@d.Description</h1>
+    <span class="mf-help">
+        <span class="status-pill @(iOwe ? "tone-rose" : "tone-green")">@d.Direction.Text()</span>
+        @d.Counterparty · @d.Type.Text()
+        @if (s.IsOverdue)
+        {
+            <span class="mf-badge mf-badge--over ms-1">Overdue</span>
+        }
+        else if (d.Status != DebtStatus.Active)
+        {
+            <span class="mf-badge mf-badge--info ms-1">@d.Status.Text()</span>
+        }
+
+    </span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Edit" asp-route-id="@d.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+    <form asp-action="Delete" asp-route-id="@d.Id" method="post" class="d-inline" data-confirm="Delete this debt, its payments and any ledger entries they made?">
+        <button type="submit" class="mf-btn mf-btn--danger mf-btn--sm"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+    </form>
 </div>
 
-<div class="stat-grid">
-    <div class="stat-card is-hero">
-        <div class="stat-top"><span class="stat-label">Outstanding</span><span class="stat-icon"><i class="bi bi-cash-coin" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(s.Outstanding, d.Currency)</div>
-        <div class="stat-note">of @Money.Format(d.OriginalAmount, d.Currency) · @s.Percent.ToString("0")% repaid</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Principal repaid</span></div>
-        <div class="stat-value num">@Money.Format(s.PrincipalPaid, d.Currency)</div>
-        <div class="stat-note">reduces what is owed</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Interest @(iOwe ? "paid" : "received")</span></div>
-        <div class="stat-value num">@Money.Format(s.InterestPaid, d.Currency)</div>
-        <div class="stat-note">@(d.InterestRate == null ? "No rate recorded" : $"{d.InterestRate:0.##}% a year")</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Due</span></div>
-        <div class="stat-value num" style="font-size:1.25rem">@Preferences.Date(d.DueDate, "No date")</div>
-        <div class="stat-note">@(d.RepaymentFrequency == null ? "No fixed schedule" : $"{d.RepaymentFrequency} · {(d.RepaymentAmount == null ? "amount not set" : Money.Format(d.RepaymentAmount.Value, d.Currency))}")</div>
-    </div>
+<div class="mf-tiles">
+    <section class="mf-hero">
+        <div class="mf-hero__label">Outstanding</div>
+        <div class="mf-hero__figure num">@Money.Format(s.Outstanding, d.Currency)</div>
+        <div class="mf-hero__meta">of @Money.Format(d.OriginalAmount, d.Currency) · @s.Percent.ToString("0")% repaid</div>
+
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">Principal repaid</h2>
+        <div class="mf-kpi num">@Money.Format(s.PrincipalPaid, d.Currency)</div>
+        <div class="mf-kpi__sub">reduces what is owed</div>
+
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">Interest @(iOwe ? "paid" : "received")</h2>
+        <div class="mf-kpi num">@Money.Format(s.InterestPaid, d.Currency)</div>
+        <div class="mf-kpi__sub">@(d.InterestRate == null ? "No rate recorded" : $"{d.InterestRate:0.##}% a year")</div>
+
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">Due</h2>
+        <div class="mf-kpi num">@Preferences.Date(d.DueDate, "No date")</div>
+        <div class="mf-kpi__sub">@(d.RepaymentFrequency == null ? "No fixed schedule" : $"{d.RepaymentFrequency} · {(d.RepaymentAmount == null ? "amount not set" : Money.Format(d.RepaymentAmount.Value, d.Currency))}")</div>
+
+    </section>
 </div>
 
 <div class="row g-3">
     <div class="col-xl-7">
-        <div class="card">
-            <div class="card-header"><span class="panel-title">Payment history</span><span class="panel-note">Started @Preferences.Date(d.StartDate)</span></div>
+        <div class="mf-card">
+            <div class="mf-card__head"><span class="mf-card__title">Payment history</span><span class="mf-kpi__sub">Started @Preferences.Date(d.StartDate)</span></div>
             @if (!Model.Payments.Any() && !Model.Opening.Any())
             {
                 <div class="empty-state is-compact"><div class="empty-title">No payments yet</div></div>
@@ -108,9 +110,9 @@
     </div>
 
     <div class="col-xl-5">
-        <div class="card">
-            <div class="card-header"><span class="panel-title">Record a @(iOwe ? "repayment" : "payment received")</span></div>
-            <div class="card-body">
+        <div class="mf-card">
+            <div class="mf-card__head"><span class="mf-card__title">Record a @(iOwe ? "repayment" : "payment received")</span></div>
+            <div class="mf-card__body">
                 @if (s.Outstanding <= 0 && d.Status != DebtStatus.Active)
                 {
                     <p class="text-muted small mb-0">This debt is settled. Interest-only payments can still be recorded below if needed.</p>

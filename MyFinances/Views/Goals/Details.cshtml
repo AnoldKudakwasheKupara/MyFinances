@@ -11,37 +11,32 @@
     var here = Url.Action("Details", new { id = g.Id })!;
 }
 
-<div class="page-head">
-    <div class="d-flex align-items-center gap-3">
-        <span class="page-head-tile"><i class="bi bi-@g.Icon" aria-hidden="true"></i></span>
-        <div>
-            <h1 class="page-heading">@g.Name</h1>
-            <p class="page-lede mt-1">
-                <span class="status-pill @(g.Status == GoalStatus.Achieved ? "tone-green" : g.Status == GoalStatus.Active ? "tone-teal" : "tone-slate")">@g.Status</span>
-                @if (g.Kind != GoalKind.Standard)
-                {
-                    <span class="mf-badge mf-badge--info">@Savings.Text(g.Kind)</span>
-                }
-                @if (g.Account != null)
-                {
-                    <span class="ms-1">Kept in <a asp-controller="Accounts" asp-action="Details" asp-route-id="@g.AccountId">@g.Account.Name</a></span>
-                }
-            </p>
-        </div>
-    </div>
-    <div class="page-actions">
-        @if (g.Status is GoalStatus.Active or GoalStatus.Paused)
+<div class="mf-topline">
+    <h1 class="page-heading">@g.Name</h1>
+    <span class="mf-help">
+        <span class="status-pill @(g.Status == GoalStatus.Achieved ? "tone-green" : g.Status == GoalStatus.Active ? "tone-teal" : "tone-slate")">@g.Status</span>
+        @if (g.Kind != GoalKind.Standard)
         {
-            <form asp-action="Pause" asp-route-id="@g.Id" method="post" class="d-inline">
-                <input type="hidden" name="pause" value="@(g.Status == GoalStatus.Active ? "true" : "false")" />
-                <button type="submit" class="mf-btn mf-btn--outline">@(g.Status == GoalStatus.Active ? "Pause" : "Resume")</button>
-            </form>
+            <span class="mf-badge mf-badge--info">@Savings.Text(g.Kind)</span>
         }
-        <a class="mf-btn mf-btn--outline" asp-action="Edit" asp-route-id="@g.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-        <form asp-action="Delete" asp-route-id="@g.Id" method="post" class="d-inline" data-confirm="Delete the @g.Name goal and its history?">
-            <button type="submit" class="mf-btn mf-btn--danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+        @if (g.Account != null)
+        {
+            <span class="ms-1">Kept in <a asp-controller="Accounts" asp-action="Details" asp-route-id="@g.AccountId">@g.Account.Name</a></span>
+        }
+
+    </span>
+    <span class="mf-topline__spacer"></span>
+    @if (g.Status is GoalStatus.Active or GoalStatus.Paused)
+    {
+        <form asp-action="Pause" asp-route-id="@g.Id" method="post" class="d-inline">
+            <input type="hidden" name="pause" value="@(g.Status == GoalStatus.Active ? "true" : "false")" />
+            <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm">@(g.Status == GoalStatus.Active ? "Pause" : "Resume")</button>
         </form>
-    </div>
+    }
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Edit" asp-route-id="@g.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+    <form asp-action="Delete" asp-route-id="@g.Id" method="post" class="d-inline" data-confirm="Delete the @g.Name goal and its history?">
+        <button type="submit" class="mf-btn mf-btn--danger mf-btn--sm"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+    </form>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(g.Description))
@@ -59,53 +54,60 @@
     </div>
 }
 
-<div class="stat-grid">
-    <div class="stat-card is-hero">
-        <div class="stat-top"><span class="stat-label">Saved</span><span class="stat-icon"><i class="bi bi-piggy-bank" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(p.Saved, g.Currency)</div>
-        <div class="stat-note">@p.Percent.ToString("0.#")% of @Money.Format(g.TargetAmount, g.Currency)</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Still to save</span></div>
-        <div class="stat-value num">@Money.Format(p.Remaining, g.Currency)</div>
-        <div class="stat-note">@(g.TargetDate == null ? "No target date" : "Target " + Preferences.Date(g.TargetDate))</div>
-    </div>
+<div class="mf-tiles">
+    <section class="mf-hero">
+        <div class="mf-hero__label">Saved</div>
+        <div class="mf-hero__figure num">@Money.Format(p.Saved, g.Currency)</div>
+        <div class="mf-hero__meta">@p.Percent.ToString("0.#")% of @Money.Format(g.TargetAmount, g.Currency)</div>
+
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">Still to save</h2>
+        <div class="mf-kpi num">@Money.Format(p.Remaining, g.Currency)</div>
+        <div class="mf-kpi__sub">@(g.TargetDate == null ? "No target date" : "Target " + Preferences.Date(g.TargetDate))</div>
+
+    </section>
     @if (g.Kind == GoalKind.SinkingFund)
     {
-        <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Set aside each month</span></div>
-            <div class="stat-value num">@Money.Format(Model.MonthlySetAside ?? 0, g.Currency)</div>
-            <div class="stat-note">@(g.DueDate is { } due && due < UserPreferences.Today && p.Remaining > 0 ? $"Was due {Preferences.Date(due)}: the rest is needed now" : $"to be ready by {Preferences.Date(g.DueDate)}")</div>
-        </div>
+        <section class="mf-card">
+            <h2 class="mf-card__title">Set aside each month</h2>
+            <div class="mf-kpi num">@Money.Format(Model.MonthlySetAside ?? 0, g.Currency)</div>
+            <div class="mf-kpi__sub">@(g.DueDate is { } due && due < UserPreferences.Today && p.Remaining > 0 ? $"Was due {Preferences.Date(due)}: the rest is needed now" : $"to be ready by {Preferences.Date(g.DueDate)}")</div>
+
+        </section>
     }
     else if (Model.Timeline is { } t && g.Status == GoalStatus.Active && p.Remaining > 0)
     {
-        <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Plan date</span><span class="stat-icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span></div>
-            <div class="stat-value">@t.PlanText</div>
-            <div class="stat-note">an estimate, at the planned saving</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Pace date</span><span class="stat-icon"><i class="bi bi-speedometer" aria-hidden="true"></i></span></div>
-            <div class="stat-value">@t.PaceText</div>
-            <div class="stat-note">an estimate, at the pace of recent cycles</div>
-        </div>
+        <section class="mf-card">
+            <h2 class="mf-card__title">Plan date</h2>
+            <div class="mf-kpi ">@t.PlanText</div>
+            <div class="mf-kpi__sub">an estimate, at the planned saving</div>
+
+        </section>
+        <section class="mf-card">
+            <h2 class="mf-card__title">Pace date</h2>
+            <div class="mf-kpi ">@t.PaceText</div>
+            <div class="mf-kpi__sub">an estimate, at the pace of recent cycles</div>
+
+        </section>
     }
     else if (p.MonthlyNeeded != null)
     {
-        <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Needed each month</span></div>
-            <div class="stat-value num">@Money.Format(p.MonthlyNeeded.Value, g.Currency)</div>
-            <div class="stat-note">to reach it on time</div>
-        </div>
+        <section class="mf-card">
+            <h2 class="mf-card__title">Needed each month</h2>
+            <div class="mf-kpi num">@Money.Format(p.MonthlyNeeded.Value, g.Currency)</div>
+            <div class="mf-kpi__sub">to reach it on time</div>
+
+        </section>
     }
     @if (g.Kind == GoalKind.Emergency && Model.MonthsOfCover is { } months)
     {
-        <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Months of cover</span><span class="stat-icon"><i class="bi bi-shield-check" aria-hidden="true"></i></span></div>
-            <div class="stat-value num">@months.ToString("0.#")</div>
-            <div class="stat-note">an estimate, of your essential spending</div>
-        </div>
+        <section class="mf-card">
+            <h2 class="mf-card__title">Months of cover</h2>
+            <div class="mf-kpi num">@months.ToString("0.#")</div>
+            <div class="mf-kpi__sub">an estimate, of your essential spending</div>
+
+        </section>
     }
 </div>
 
@@ -117,8 +119,8 @@
 
 <div class="row g-3">
     <div class="col-xl-7">
-        <div class="card">
-            <div class="card-header"><span class="panel-title">History</span><span class="panel-note">@Model.Contributions.Count entr@(Model.Contributions.Count == 1 ? "y" : "ies")</span></div>
+        <div class="mf-card">
+            <div class="mf-card__head"><span class="mf-card__title">History</span><span class="mf-kpi__sub">@Model.Contributions.Count entr@(Model.Contributions.Count == 1 ? "y" : "ies")</span></div>
             @if (!Model.Contributions.Any())
             {
                 <div class="empty-state is-compact"><div class="empty-title">Nothing put aside yet</div><p class="empty-text">Add your first contribution alongside.</p></div>
@@ -169,10 +171,10 @@
 
         @if (Model.Drawdowns.Any())
         {
-            <div class="card mt-3">
-                <div class="card-header">
-                    <span class="panel-title">Used to cover spending</span>
-                    <span class="panel-note">@Money.Format(Model.Drawdowns.Where(d => d.RepaidOn == null).Sum(d => d.Amount), g.Currency) not put back</span>
+            <div class="mf-card mt-3">
+                <div class="mf-card__head">
+                    <span class="mf-card__title">Used to cover spending</span>
+                    <span class="mf-kpi__sub">@Money.Format(Model.Drawdowns.Where(d => d.RepaidOn == null).Sum(d => d.Amount), g.Currency) not put back</span>
                 </div>
                 <partial name="_Drawdowns" model="((IReadOnlyList<DrawdownResponse>)Model.Drawdowns, here, true)" />
             </div>
@@ -180,9 +182,9 @@
     </div>
 
     <div class="col-xl-5">
-        <div class="card">
-            <div class="card-header"><span class="panel-title">Add or withdraw</span></div>
-            <div class="card-body">
+        <div class="mf-card">
+            <div class="mf-card__head"><span class="mf-card__title">Add or withdraw</span></div>
+            <div class="mf-card__body">
                 <form asp-action="Contribute" asp-route-id="@g.Id" method="post">
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
@@ -236,9 +238,9 @@
 
         @if (g.Status is GoalStatus.Active or GoalStatus.Paused)
         {
-            <div class="card mt-3">
-                <div class="card-header"><span class="panel-title">Pay yourself first</span></div>
-                <div class="card-body">
+            <div class="mf-card mt-3">
+                <div class="mf-card__head"><span class="mf-card__title">Pay yourself first</span></div>
+                <div class="mf-card__body">
                     @if (Model.PaydayBill is { } bill)
                     {
                         <p class="small">
@@ -287,8 +289,8 @@
 
         @if (Model.TargetChanges.Any())
         {
-            <div class="card mt-3">
-                <div class="card-header"><span class="panel-title">Earlier targets</span></div>
+            <div class="mf-card mt-3">
+                <div class="mf-card__head"><span class="mf-card__title">Earlier targets</span></div>
                 <ul class="list-rows">
                     @foreach (var ch in Model.TargetChanges)
                     {

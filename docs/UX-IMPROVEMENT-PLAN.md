@@ -39,9 +39,7 @@ The feature work from the app plan (phases 1 to 9) is built. This is where the l
 - Phone width of the new screens has not been seen in a browser (the app refuses to be framed, and the test window would not resize). The stacking rules are written but unchecked.
 - Restyled with the guide's title line: Home, Plan > Month, Categories, Rules, Regular entries list, Payers and payees, Exchange rates, Budget history, Imports list, Watch list, Reports index, Projects list, Insights, Monthly and year-end reviews, Accounts, Bills, Savings (Goals list), Assets and liabilities, Debts and loans, People ledger, and each report's own page. Several were built without being seen in a browser.
 - Also restyled: Activity, Household, Sharing, Shared household, Starting position, Notifications, Settings.
-- No title line yet (they have the new buttons and badges only):
-  - Detail pages: Accounts, Bills, Budgets, Counterparties, Debts, Goals, Holdings, Projects, Transactions.
-  - Forms and others: Accounts, Bills, Budgets, Debts, Goals, Holdings, Projects, Recurring, Transactions, the plan editor, the import review screens.
+- Also restyled: every detail page and form (title line, headline tiles, guide cards and tables), including the plan editor and the import review screens.
 - Checked: Bills, Debts, Goals, Imports and the starting position only check an account when one is given, so they were already optional; a posted entry with none goes to the hidden account.
 - The phone no longer asks for an account (App 3.2, on `master`). Its screens have not been restyled to the guide, and its first-run guide is unchanged.
 - Dark theme not walked through page by page; UX-0, UX-3, UX-2b and the backend side of UX-2a are not started.
@@ -70,11 +68,10 @@ The feature work from the app plan (phases 1 to 9) is built. This is where the l
 
 **Suggested next steps, in order**
 0. Reports (the user's priority, 11 December 2026), against the guide's chart catalogue and "Report pages". Done: the single report page (title line, date chips, totals as tiles, ranked bars instead of the unlabelled doughnut, guide table, 25 rows a page, unsmoothed lines). Also done: the Reports page itself (date chips, Saved, Money in, Spent and Saving rate with the change on the period before, spending by category, against plan, six months in and out, then every report grouped by topic), and progress meters on the budget and savings goal reports. Still to do: filters by category, account and person; a Chart and Table switch on each card; chart types the reports do not use yet (donut only for a few parts); tooltips and the loading and error states; the Home doughnut; the phone report screens.
-1. Give the detail pages and forms the guide's layout.
-2. Walk every page in a browser at desktop and narrow widths, light and dark.
-3. Home: the "Coming up" bills row.
-4. The remaining backend side of sign in (UX-2a): leaked-password check and 10-character rule, emailed sign-in code, Google linking with a code, email confirmation not blocking, devices list. This touches the database and production sign in, so it needs its own testing.
-5. The phone app: tokens XAML, fonts, `Icon` component, then the docked-"+" tab bar spike (UX-1 phone, UX-2).
+1. Walk every page in a browser at desktop and narrow widths, light and dark.
+2. Home: the "Coming up" bills row.
+3. The remaining backend side of sign in (UX-2a): leaked-password check and 10-character rule, emailed sign-in code, Google linking with a code, email confirmation not blocking, devices list. This touches the database and production sign in, so it needs its own testing.
+4. The phone app: tokens XAML, fonts, `Icon` component, then the docked-"+" tab bar spike (UX-1 phone, UX-2).
 
 Differences from this plan that are deliberate for now: Plan opens on Month (the monthly plan) but Budgets remain as "Budget history", and People opens on the people ledger (feature Phase 5), with Payers and payees, Debts and loans and Household as its other tabs; the avatar menu also holds Notifications and the shortcuts list.
 Companion documents:

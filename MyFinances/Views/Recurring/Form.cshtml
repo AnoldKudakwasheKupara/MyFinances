@@ -14,15 +14,13 @@
     string Day(DateOnly? d) => d?.ToString("yyyy-MM-dd") ?? "";
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@ViewData["Title"]</h1>
-        <p class="page-lede">It waits for you on each date. Nothing is recorded until you confirm it, and you can change the amount when you do.</p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">@ViewData["Title"]</h1>
+    <span class="mf-help">It waits for you on each date. Nothing is recorded until you confirm it, and you can change the amount when you do.</span>
 </div>
 
-<div class="card form-card">
-    <div class="card-body">
+<div class="mf-card form-card">
+    <div class="mf-card__body">
         <form method="post" data-recurring-form data-steps>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 

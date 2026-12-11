@@ -5,19 +5,17 @@
     var token = ViewBag.Token as string;
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">An invite to a shared household</h1>
-        <p class="page-lede">See someone's household plan with your own account, read-only.</p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">An invite to a shared household</h1>
+    <span class="mf-help">See someone's household plan with your own account, read-only.</span>
 </div>
 
 <div class="row g-3">
     <div class="col-lg-7">
-        <div class="card">
+        <div class="mf-card">
             @if (Model.Usable)
             {
-                <div class="card-body">
+                <div class="mf-card__body">
                     <p><strong>@Model.OwnerName</strong> invited @Model.SentTo to see their household plan.</p>
                     <p class="small text-muted">
                         You will see what @Model.OwnerName chose to share: plan lines with what was planned, spent and left, goals and how far each has come,

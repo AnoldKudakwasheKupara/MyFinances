@@ -20,15 +20,13 @@
     var payer = posted != null ? posted.Counterparty : Model.CounterpartyName;
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Row @Model.Line</h1>
-        <p class="page-lede">As read: <span class="text-muted">@Model.Raw</span></p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Row @Model.Line</h1>
+    <span class="mf-help">As read: <span class="text-muted">@Model.Raw</span></span>
 </div>
 
-<div class="card form-card">
-    <div class="card-body">
+<div class="mf-card form-card">
+    <div class="mf-card__body">
         <form method="post" asp-action="Row" asp-route-id="@batch.Id" asp-route-rowId="@Model.Id">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
             @if (Model.Problem != null && posted == null)
