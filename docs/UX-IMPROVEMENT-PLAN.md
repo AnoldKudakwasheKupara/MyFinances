@@ -37,11 +37,11 @@ The feature work from the app plan (phases 1 to 9) is built. This is where the l
 
 **Still open (nothing below has been restyled or stepped)**
 - Phone width of the new screens has not been seen in a browser (the app refuses to be framed, and the test window would not resize). The stacking rules are written but unchecked.
-- Restyled with the guide's title line: Home, Plan > Month, Categories, Rules, Regular entries list, Payers and payees, Exchange rates, Budget history, Imports list, Watch list, Reports index, Projects list, Insights, Monthly and year-end reviews. Several were built without being seen in a browser.
+- Restyled with the guide's title line: Home, Plan > Month, Categories, Rules, Regular entries list, Payers and payees, Exchange rates, Budget history, Imports list, Watch list, Reports index, Projects list, Insights, Monthly and year-end reviews, Accounts, Bills, and each report's own page. Several were built without being seen in a browser.
 - No title line yet (they have the new buttons and badges only):
-  - Lists: Accounts, Activity, Bills, Debts, Goals, Holdings, Household, People ledger, Sharing, Shared household, Start, Notifications, Settings.
+  - Lists: Activity, Debts, Goals, Holdings, Household, People ledger, Sharing, Shared household, Start, Notifications, Settings.
   - Detail pages: Accounts, Bills, Budgets, Counterparties, Debts, Goals, Holdings, Projects, Transactions.
-  - Forms and others: Accounts, Bills, Budgets, Debts, Goals, Holdings, Projects, Recurring, Transactions, the plan editor, the import review screens, each report's own page.
+  - Forms and others: Accounts, Bills, Budgets, Debts, Goals, Holdings, Projects, Recurring, Transactions, the plan editor, the import review screens.
 - Checked: Bills, Debts, Goals, Imports and the starting position only check an account when one is given, so they were already optional; a posted entry with none goes to the hidden account.
 - The phone no longer asks for an account (App 3.2, on `master`). Its screens have not been restyled to the guide, and its first-run guide is unchanged.
 - Dark theme not walked through page by page; UX-0, UX-3, UX-2b and the backend side of UX-2a are not started.
@@ -69,7 +69,8 @@ The feature work from the app plan (phases 1 to 9) is built. This is where the l
 **Icons.** `scripts/build-icons.py <path to lucide-static/icons>` regenerates `wwwroot/css/icons.css`, `docs/design-tokens/myfinances.icons.json` and the style guide's symbols. Get the Lucide files with `npm pack lucide-static` and unpack it. Views keep using `<i class="bi bi-name">`; add a new name to the `MAP` in the script.
 
 **Suggested next steps, in order**
-1. Give the remaining list pages the guide's layout, starting with the ones in the sidebar: Accounts, Bills, then Goals, Holdings, Debts, People, Household, Activity, Settings.
+0. Reports (the user's priority, 11 December 2026), against the guide's chart catalogue and "Report pages". Done: the single report page (title line, date chips, totals as tiles, ranked bars instead of the unlabelled doughnut, guide table, 25 rows a page, unsmoothed lines). Still to do: the Reports index as the guide's Reports page (headline tiles and charts, not a list of links); filters by category, account and person, and compare with the period before; a Chart and Table switch on each card; chart types the reports do not use yet (meters for budgets and goals, over and under plan bars, donut only for a few parts); tooltips and the loading and error states; the Home doughnut; the phone report screens.
+1. Give the remaining list pages the guide's layout: Goals, Holdings, Debts, People, Household, Activity, Settings.
 2. Then the detail pages and forms.
 3. Walk every page in a browser at desktop and narrow widths, light and dark.
 4. Home: the "Coming up" bills row.

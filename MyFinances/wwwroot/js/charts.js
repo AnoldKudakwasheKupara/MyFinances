@@ -73,7 +73,7 @@
                             borderSkipped: "bottom",
                             borderColor: surface,
                             borderWidth: { left: 1, right: 1 },
-                            maxBarThickness: 28,
+                            maxBarThickness: 24,
                             categoryPercentage: 0.7,
                             barPercentage: 0.9
                         }
@@ -150,7 +150,7 @@
                         pointHoverRadius: 6,
                         pointBorderColor: surface,
                         pointBorderWidth: 2,
-                        tension: 0.25
+                        tension: 0
                     }]
                 },
                 options: {

@@ -1,4 +1,4 @@
-@model MyFinances.Services.Reporting.Report
+﻿@model MyFinances.Services.Reporting.Report
 @using System.Text.Json
 @using MyFinances.Services
 @using MyFinances.Services.Reporting
@@ -19,21 +19,64 @@
         ("This year", Periods.Year(today)),
         ("Last 12 months", new DateRange(Periods.MonthStart(today).AddMonths(-11), today))
     };
+
+    var onPreset = presets.Any(p => p.Range.Start == Model.Range.Start && p.Range.End == Model.Range.End);
+
+    // The figures first: up to four of the totals, each under its column's name.
+    var figures = Model.Totals == null
+        ? new List<(string Label, string Value, string Note)>()
+        : Model.Columns.Select((column, i) => (Column: column, Index: i))
+            .Where(x => x.Index > 0 && x.Index < Model.Totals.Count && Model.Totals[x.Index].Value != null && x.Column.Header != "Share")
+            .Take(4)
+            .Select(x => (Label: x.Column.Header, Value: Model.Totals[x.Index].Text, Note: Model.Totals[0].Text == "Total" ? "" : Model.Totals[0].Text))
+            .ToList();
+
+    // Parts of a whole are drawn as ranked bars, so every part is named beside its amount.
+    var ranked = new List<(string Name, decimal Amount)>();
+    if (Model.Chart?.Kind == "share")
+    {
+        var data = JsonSerializer.SerializeToElement(Model.Chart.Data);
+        var names = data.GetProperty("labels").EnumerateArray().Select(x => x.GetString() ?? "");
+        var amounts = data.GetProperty("values").EnumerateArray().Select(x => x.GetDecimal());
+        ranked = names.Zip(amounts).Where(x => x.Second > 0)
+            .OrderBy(x => x.First == "Other").ThenByDescending(x => x.Second)
+            .Select(x => (x.First, x.Second)).ToList();
+    }
+    var rankedTotal = ranked.Sum(x => x.Amount);
+    var rankedTop = ranked.Count > 0 ? ranked.Max(x => x.Amount) : 0;
+    var drawn = Model.Chart != null && Model.Chart.Kind != "share" && Model.Rows.Any();
+
+    // Long tables come in pages. A grouped statement stays whole, so no group is cut in two.
+    const int PageSize = 25;
+    var pages = Model.HasRowStyles ? 1 : Math.Max(1, (int)Math.Ceiling(Model.Rows.Count / (double)PageSize));
+    var current = int.TryParse(Context.Request.Query["page"], out var asked) ? Math.Clamp(asked, 1, pages) : 1;
+    var first = pages == 1 ? 0 : (current - 1) * PageSize;
+    var last = pages == 1 ? Model.Rows.Count : Math.Min(first + PageSize, Model.Rows.Count);
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@d.Title</h1>
-        <p class="page-lede">@d.Description</p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-action="Export" asp-route-id="@d.Key" asp-route-format="csv" asp-route-from="@from" asp-route-to="@to"><i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV</a>
-        <a class="mf-btn mf-btn--outline" asp-action="Export" asp-route-id="@d.Key" asp-route-format="pdf" asp-route-from="@from" asp-route-to="@to"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">@d.Title</h1>
+    <span class="mf-help">@d.Description</span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Export" asp-route-id="@d.Key" asp-route-format="csv" asp-route-from="@from" asp-route-to="@to"><i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV</a>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Export" asp-route-id="@d.Key" asp-route-format="pdf" asp-route-from="@from" asp-route-to="@to"><i class="bi bi-filetype-pdf" aria-hidden="true"></i> PDF</a>
 </div>
 
-<div class="card mb-3">
-    <div class="card-body">
+@if (d.UsesRange)
+{
+    <nav class="mf-chips mb-2" aria-label="Date range">
+        @foreach (var (label, range) in presets)
+        {
+            var on = range.Start == Model.Range.Start && range.End == Model.Range.End;
+            <a class="mf-chip @(on ? "is-on" : "")" aria-current="@(on ? "true" : null)"
+               asp-route-id="@d.Key" asp-route-from="@range.Start.ToString("yyyy-MM-dd")" asp-route-to="@range.End.ToString("yyyy-MM-dd")">@label</a>
+        }
+    </nav>
+}
+
+<details class="mf-more mb-3" open="@(d.UsesRange && !onPreset)">
+    <summary>@(d.UsesRange ? "Other dates" : "Another day") <small>@Model.Period</small></summary>
+    <div class="mf-more__body">
         <form method="get" class="filter-bar" aria-label="Report dates">
             @if (d.UsesRange)
             {
@@ -53,102 +96,137 @@
             <div class="filter-actions">
                 <button class="mf-btn mf-btn--primary" type="submit">Update</button>
             </div>
-            @if (d.UsesRange)
-            {
-                <div class="d-flex flex-wrap gap-1 align-items-end" style="grid-column: 1 / -1">
-                    @foreach (var (label, range) in presets)
-                    {
-                        <a class="btn btn-sm btn-light @(range.Start == Model.Range.Start && range.End == Model.Range.End ? "active" : "")"
-                           asp-route-id="@d.Key" asp-route-from="@range.Start.ToString("yyyy-MM-dd")" asp-route-to="@range.End.ToString("yyyy-MM-dd")">@label</a>
-                    }
-                </div>
-            }
         </form>
     </div>
-</div>
+</details>
 
-@if (Model.Chart != null && Model.Rows.Any())
+@if (!Model.Rows.Any())
 {
-    <div class="card mb-3">
-        <div class="card-body">
-            <div class="chart-box">
-                <canvas id="report-chart" data-chart="@Model.Chart.Kind" data-values="@JsonSerializer.Serialize(Model.Chart.Data)" role="img" aria-label="@d.Title chart; the same figures are in the table below"></canvas>
-            </div>
-        </div>
-    </div>
-}
-
-<div class="card">
-    <div class="card-header">
-        <span class="panel-title">@Model.Period</span>
-        <span class="panel-note">Amounts in @Model.Currency unless a currency is shown</span>
-    </div>
-
-    @if (!Model.Rows.Any())
-    {
+    <div class="mf-card">
         <div class="empty-state">
             <div class="empty-icon"><i class="bi bi-@d.Icon" aria-hidden="true"></i></div>
             <div class="empty-title">Nothing to report for these dates</div>
             <p class="empty-text">Try a wider range, or add the records this report is built from.</p>
+            <a class="mf-btn mf-btn--primary" asp-controller="Transactions" asp-action="Create">Add entry</a>
         </div>
-    }
-    else
+    </div>
+}
+else
+{
+    @if (figures.Any())
     {
-        <div class="table-responsive">
-            <table class="table table-hover table-stack report-table">
-                <thead>
-                    <tr>
-                        @foreach (var c in Model.Columns)
-                        {
-                            <th class="@(c.Numeric ? "text-end" : "")">@c.Header</th>
-                        }
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (var r = 0; r < Model.Rows.Count; r++)
-                    {
-                        var row = Model.Rows[r];
-                        var style = Model.StyleOf(r);
-
-                        if (style == ReportRowStyle.Heading)
-                        {
-                            <tr class="day"><td colspan="@Model.Columns.Count">@row[0].Text</td></tr>
-                            continue;
-                        }
-
-                        <tr class="@(style == ReportRowStyle.Subtotal ? "subtotal" : "")">
-                            @for (var i = 0; i < Model.Columns.Count; i++)
-                            {
-                                <td data-label="@Model.Columns[i].Header" class="@(Model.Columns[i].Numeric ? "text-end num" : "")">@(i < row.Count ? row[i].Text : "")</td>
-                            }
-                        </tr>
-                    }
-                </tbody>
-                @if (Model.Totals != null)
-                {
-                    <tfoot>
-                        <tr class="fw-bold">
-                            @for (var i = 0; i < Model.Columns.Count; i++)
-                            {
-                                <td data-label="@Model.Columns[i].Header" class="@(Model.Columns[i].Numeric ? "text-end num" : "")">@(i < Model.Totals.Count ? Model.Totals[i].Text : "")</td>
-                            }
-                        </tr>
-                    </tfoot>
-                }
-            </table>
-        </div>
-    }
-
-    @if (Model.Notes.Any())
-    {
-        <div class="card-footer">
-            @foreach (var note in Model.Notes)
+        <div class="mf-tiles">
+            @foreach (var figure in figures)
             {
-                <p class="small text-muted mb-1"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>@note</p>
+                <section class="mf-card" aria-label="@figure.Label">
+                    <h2 class="mf-card__title">@figure.Label</h2>
+                    <div class="mf-kpi num">@figure.Value</div>
+                    <div class="mf-kpi__sub">@figure.Note</div>
+                </section>
             }
         </div>
     }
-</div>
+
+    @if (ranked.Any())
+    {
+        <section class="mf-card mb-3" aria-labelledby="report-ranked-title">
+            <h2 class="mf-card__title" id="report-ranked-title">Biggest first</h2>
+            <ol class="mf-rank">
+                @foreach (var (name, amount) in ranked)
+                {
+                    var width = (amount / rankedTop * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+                    <li>
+                        <div class="mf-rank__head">
+                            <span class="mf-rank__name">@name</span>
+                            <span class="mf-rank__figure">@Money.Format(amount, Model.Currency)<small>@((amount / rankedTotal * 100).ToString("0"))%</small></span>
+                        </div>
+                        <div class="mf-rank__track" aria-hidden="true"><span class="mf-rank__bar @(name == "Other" ? "mf-rank__bar--other" : "")" style="width:@(width)%"></span></div>
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+    else if (drawn)
+    {
+        <section class="mf-card mb-3" aria-label="Chart">
+            <div class="chart-box">
+                <canvas id="report-chart" data-chart="@Model.Chart!.Kind" data-values="@JsonSerializer.Serialize(Model.Chart.Data)" role="img" aria-label="@d.Title chart; the same figures are in the table below"></canvas>
+            </div>
+        </section>
+    }
+
+    <section class="mf-card mf-card--flush" id="report-table" aria-label="@d.Title, @Model.Period">
+        <table class="mf-table mf-table--stack">
+            <thead>
+                <tr>
+                    @foreach (var c in Model.Columns)
+                    {
+                        <th class="@(c.Numeric ? "r" : "")">@c.Header</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @for (var r = first; r < last; r++)
+                {
+                    var row = Model.Rows[r];
+                    var style = Model.StyleOf(r);
+
+                    if (style == ReportRowStyle.Heading)
+                    {
+                        <tr class="day"><td colspan="@Model.Columns.Count">@row[0].Text</td></tr>
+                        continue;
+                    }
+
+                    <tr class="@(style == ReportRowStyle.Subtotal ? "subtotal" : "")">
+                        @for (var i = 0; i < Model.Columns.Count; i++)
+                        {
+                            <td data-label="@Model.Columns[i].Header" class="@(Model.Columns[i].Numeric ? "r" : "")">@(i < row.Count ? row[i].Text : "")</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+            @if (Model.Totals != null)
+            {
+                <tfoot>
+                    <tr>
+                        @for (var i = 0; i < Model.Columns.Count; i++)
+                        {
+                            <td data-label="@Model.Columns[i].Header" class="@(Model.Columns[i].Numeric ? "r" : "")">@(i < Model.Totals.Count ? Model.Totals[i].Text : "")</td>
+                        }
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    </section>
+
+    @if (pages > 1)
+    {
+        <nav class="mf-pager" aria-label="Table pages">
+            <span>Showing @(first + 1) to @last of @Model.Rows.Count</span>
+            <span class="mf-pager__steps">
+                @if (current > 1)
+                {
+                    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-route-id="@d.Key" asp-route-from="@from" asp-route-to="@to" asp-route-page="@(current - 1)" asp-fragment="report-table">Previous</a>
+                }
+                <b>Page @current of @pages</b>
+                @if (current < pages)
+                {
+                    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-route-id="@d.Key" asp-route-from="@from" asp-route-to="@to" asp-route-page="@(current + 1)" asp-fragment="report-table">Next</a>
+                }
+            </span>
+        </nav>
+    }
+}
+
+@if (Model.Notes.Any())
+{
+    <div class="mt-3">
+        @foreach (var note in Model.Notes)
+        {
+            <p class="mf-help"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>@note</p>
+        }
+    </div>
+}
 
 @section Scripts {
     <script src="~/lib/chartjs/chart.umd.min.js"></script>
