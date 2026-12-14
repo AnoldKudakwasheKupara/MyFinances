@@ -1,8 +1,8 @@
 {
     "android":  {
-                    "versionCode":  38,
-                    "version":  "3.3",
+                    "versionCode":  39,
+                    "version":  "3.4",
                     "path":  "MyFinances.apk",
-                    "sha256":  "63e521ee143a4952abb21a4f8079a3bdd8db46f9520c54d2fd0af3347de9bf47"
+                    "sha256":  "b3c6e979b3ef4690e0ea13f35f3db8d81607753eab030e5767c7f437cb404832"
                 }
 }
