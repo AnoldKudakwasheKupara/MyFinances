@@ -60,7 +60,7 @@ public sealed class PayersPage : ContentPage
 		_sync = sync;
 		_changes = changes;
 
-		Title = "Payers & payees";
+		Title = "Payers and payees";
 		Kit.AddSyncSign(this, sync);
 		Kit.AddInfo(this, "Who your money comes from and goes to: employers, relatives, your church, shops. " +
 			"Pick or type a name when you add an entry and the totals add up per person here and in the reports. " +
@@ -128,7 +128,7 @@ public sealed class PayersPage : ContentPage
 
 		if (all.Count == 0)
 		{
-			_lists.Children.Add(HoldingsParts.Panel(Icons.Users, "Payers & payees", null,
+			_lists.Children.Add(HoldingsParts.Panel(Icons.Users, "Payers and payees", null,
 				HoldingsParts.Empty(Icons.Users, "Nobody here yet",
 					"Type a name under \"Paid to\" or \"Received from\" when you add an entry, or add someone with the + button.")));
 			return;

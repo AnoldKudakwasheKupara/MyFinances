@@ -41,7 +41,7 @@
     <section class="mf-card mf-card--flush" aria-label="Recorded rates">
         <div class="mf-card__head" style="padding:14px 14px 0">
             <h2 class="mf-card__title">Recorded rates</h2>
-            <span class="mf-help">@Model.Rates.Count rate(s)</span>
+            <span class="mf-help">@Model.Rates.Count @(Model.Rates.Count == 1 ? "rate" : "rates")</span>
         </div>
 
         @if (!Model.Rates.Any())

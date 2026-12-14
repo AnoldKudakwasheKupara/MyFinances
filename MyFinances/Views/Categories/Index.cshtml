@@ -72,7 +72,7 @@
                                         </div>
                                     </div>
                                 </td>
-                                <td class="r" data-label="Used">@(row.TransactionCount == 0 ? "Not used yet" : row.TransactionCount.ToString())</td>
+                                <td class="r text-nowrap" data-label="Used">@(row.TransactionCount == 0 ? "Not used yet" : row.TransactionCount.ToString())</td>
                                 <td data-label="">
                                     <div style="display:flex; gap:6px; justify-content:flex-end">
                                         <a class="mf-btn mf-btn--sm mf-btn--outline" asp-route-edit="@c.Id" aria-label="Edit @c.Name"><i class="bi bi-pencil" aria-hidden="true"></i></a>

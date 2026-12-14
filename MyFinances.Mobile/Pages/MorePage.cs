@@ -74,7 +74,7 @@ public sealed class MorePage : ContentPage
 						Row(Icons.Lightbulb, "Insights", "How your spending has moved, and costs that come each year", SharingRoutes.Insights),
 						Row(Icons.Flag, "Starting position", "Where your money stood when you began", AppShell.Routes.Start)),
 					Group("Organise",
-						Row(Icons.Users, "Payers & payees", "Who your money comes from and goes to", PayerRoutes.Payers),
+						Row(Icons.Users, "Payers and payees", "Who your money comes from and goes to", PayerRoutes.Payers),
 						Row(Icons.HouseUser, "Household", "Who spent it: you and the people you record for", HouseholdRoutes.Household),
 						Row(Icons.Eye, "Shared household", "A plan someone shares with you, read-only", SharingRoutes.Shared),
 						Row(Icons.Tags, "Categories", "Income and expense categories, groups and habits", AppShell.Routes.Categories),

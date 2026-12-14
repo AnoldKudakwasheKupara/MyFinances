@@ -9,7 +9,9 @@ namespace MyFinances.Mobile.Pages;
 /// <summary>
 /// Putting money towards a goal or taking it back out, as the form on
 /// the website's goal page. When the goal has an account of its own,
-/// picking another account records a transfer between the two.
+/// picking another account records a transfer between the two. When it
+/// has none, picking the account the money comes from gives the goal a
+/// savings account and moves the money there (the website does that).
 /// </summary>
 public sealed class GoalContributionPage : ContentPage, IQueryAttributable
 {
@@ -24,7 +26,7 @@ public sealed class GoalContributionPage : ContentPage, IQueryAttributable
 	private readonly Label _amountLabel = new() { Text = "Amount", Style = Parts.Style("FieldLabel") };
 	private readonly DatePicker _date = new() { Format = "dd MMM yyyy" };
 	private readonly Picker _move = new() { Title = "Move the money" };
-	private readonly VerticalStackLayout _moveField;
+	private readonly VerticalStackLayout _moveField = new() { IsVisible = false };
 	private readonly Label _noAccount = new() { IsVisible = false, Margin = new Thickness(0, 12, 0, 0) };
 	private readonly Entry _notes = new() { Placeholder = "Optional", MaxLength = 500 };
 	private readonly Label _amountError = Parts.ErrorLabel();
@@ -52,9 +54,6 @@ public sealed class GoalContributionPage : ContentPage, IQueryAttributable
 		_noAccount.Style = Parts.Style("Secondary");
 		_noAccount.Text = "This goal has no account of its own, so contributions earmark money you already have; no money moves.";
 
-		_moveField = Parts.Field("Move the money", _move,
-			"Picking an account records a transfer, so balances follow and nothing counts as income.");
-		_moveField.IsVisible = false;
 
 		_save.Clicked += async (_, _) => await SaveAsync();
 
@@ -149,23 +148,52 @@ public sealed class GoalContributionPage : ContentPage, IQueryAttributable
 		Title = _goal.Name;
 		_amountLabel.Text = $"Amount ({_goal.Currency})";
 
-		if (_goal.AccountId == null)
-		{
-			_noAccount.IsVisible = true;
-			return;
-		}
-
 		var accounts = (await _data.LoadAsync("accounts", () => _api.GetAsync<List<AccountResponse>>("accounts"))).Value ?? [];
 		_choices = GoalParts.MoveChoices(_goal, accounts);
 
 		_move.Items.Clear();
-		_move.Items.Add($"Already in {_goal.AccountName} — just earmark it");
 
-		foreach (var a in _choices)
-			_move.Items.Add($"Between {a.Name} and {_goal.AccountName}");
+		if (_goal.AccountId == null)
+		{
+			_move.Items.Add("No account: just set aside money I already have");
+
+			foreach (var a in _choices)
+				_move.Items.Add(a.Name);
+
+			var already = _goal.Saved > 0 ? $", with the {Amounts.Format(_goal.Saved, _goal.Currency)} already set aside" : "";
+			_moveField.Children.Add(Parts.Field("Take the money from", _move,
+				$"Picking an account moves the money out of it into a savings account for this goal{already}. That account goes down, your net worth stays the same and nothing counts as spending."));
+		}
+		else
+		{
+			_move.Items.Add($"Already in {_goal.AccountName} — just earmark it");
+
+			foreach (var a in _choices)
+				_move.Items.Add($"Between {a.Name} and {_goal.AccountName}");
+
+			_moveField.Children.Add(Parts.Field("Move the money", _move,
+				"Picking an account records a transfer, so balances follow and nothing counts as income."));
+		}
 
 		_move.SelectedIndex = 0;
-		_moveField.IsVisible = true;
+		ShowMove();
+	}
+
+	/// <summary>
+	/// A goal with no account can only have money moved in: what it holds
+	/// never left the person's accounts, so a withdrawal just releases it.
+	/// </summary>
+	private void ShowMove()
+	{
+		if (_goal == null)
+			return;
+
+		var noAccount = _goal.AccountId == null;
+		_moveField.IsVisible = _choices.Count > 0 && !(noAccount && _withdrawing);
+		_noAccount.IsVisible = noAccount && !_moveField.IsVisible;
+		_noAccount.Text = _withdrawing
+			? "This goal's money is still in your accounts, so withdrawing just releases it; no money moves."
+			: "This goal has no account of its own, so contributions earmark money you already have; no money moves. Add an account in " + _goal.Currency + " to move money into it.";
 	}
 
 	private void SetWithdraw(bool withdraw)
@@ -174,6 +202,7 @@ public sealed class GoalContributionPage : ContentPage, IQueryAttributable
 
 		Paint(_add, !withdraw, Palette.Income);
 		Paint(_withdraw, withdraw, Palette.Expense);
+		ShowMove();
 	}
 
 	private static void Paint(Button button, bool on, Color color)
@@ -199,7 +228,7 @@ public sealed class GoalContributionPage : ContentPage, IQueryAttributable
 			Date = DateOnly.FromDateTime(_date.Date ?? DateTime.Today),
 			Amount = amount,
 			Withdraw = _withdrawing,
-			OtherAccountId = _move.SelectedIndex > 0 ? _choices[_move.SelectedIndex - 1].Id : null,
+			OtherAccountId = _moveField.IsVisible && _move.SelectedIndex > 0 ? _choices[_move.SelectedIndex - 1].Id : null,
 			Notes = string.IsNullOrWhiteSpace(_notes.Text) ? null : _notes.Text.Trim()
 		};
 

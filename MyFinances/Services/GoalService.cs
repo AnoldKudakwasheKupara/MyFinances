@@ -277,13 +277,10 @@ namespace MyFinances.Services
 
             if (form.OtherAccountId != null)
             {
-                if (goal.AccountId == null)
-                    return (null, "Link the goal to the account its money is kept in before moving money into it.");
-
                 if (form.OtherAccountId == goal.AccountId)
                     return (null, "Pick a different account from the goal's own.");
 
-                var other = await _context.Accounts.FirstOrDefaultAsync(a => a.Id == form.OtherAccountId);
+                var other = await _context.Accounts.FirstOrDefaultAsync(a => a.Id == form.OtherAccountId && !a.IsAutomatic);
 
                 if (other == null)
                     return (null, "Pick one of your accounts.");
@@ -293,6 +290,20 @@ namespace MyFinances.Services
                     return (null,
                         $"{other.Name} is in {other.Currency} and the goal is in {goal.Currency}. " +
                         "Record the exchange as a transfer first, then add the contribution.");
+                }
+
+                if (goal.AccountId == null)
+                {
+                    // Money set aside so far never left the person's accounts, so there is nothing to move back.
+                    if (form.Withdraw)
+                        return (null, "This goal's money is still in your accounts, so nothing moves back. Withdraw without picking an account.");
+
+                    // Checked here, before the goal's account is opened, so a refused date leaves nothing behind.
+                    if (form.Date < other.OpeningDate)
+                        return (null, $"{other.Name} was opened on {other.OpeningDate:d MMM yyyy}; the date cannot be earlier.");
+
+                    if (await OpenOwnAccountAsync(goal, other, form.Date, saved) is { } refused)
+                        return (null, refused);
                 }
 
                 move = new TransactionInput
@@ -338,6 +349,59 @@ namespace MyFinances.Services
                 goal.Status = GoalStatus.Active;
 
             return (contribution, null);
+        }
+
+        /// <summary>
+        /// The first time money is moved into a goal that has no account,
+        /// the goal gets a savings account of its own, so the account the
+        /// money left goes down while net worth and saving stay right (a
+        /// move, not spending). What was set aside before moves with it,
+        /// from the same account, so the goal's account holds all it has
+        /// saved. The account is saved now so the transfers can point at
+        /// it; anything refused after that takes it away again.
+        /// </summary>
+        private async Task<string?> OpenOwnAccountAsync(SavingsGoal goal, Account from, DateOnly date, decimal saved)
+        {
+            var name = goal.Name.Trim() + " savings";
+
+            var own = new Account
+            {
+                Name = name.Length > 80 ? name[..80] : name,
+                Type = AccountType.Savings,
+                Currency = goal.Currency,
+                OpeningBalance = 0,
+                OpeningDate = date
+            };
+
+            _context.Accounts.Add(own);
+            goal.Account = own;
+            await _context.SaveChangesAsync();
+
+            if (saved <= 0)
+                return null;
+
+            var earlier = await _ledger.BuildAsync(new TransactionInput
+            {
+                Type = TransactionType.Transfer,
+                Date = own.OpeningDate,
+                Amount = saved,
+                AccountId = from.Id,
+                ToAccountId = own.Id,
+                Description = "To goal: " + goal.Name + " (set aside before)"
+            });
+
+            if (earlier.Succeeded)
+            {
+                _context.Transactions.Add(earlier.Transaction!);
+                return null;
+            }
+
+            goal.AccountId = null;
+            goal.Account = null;
+            _context.Accounts.Remove(own);
+            await _context.SaveChangesAsync();
+
+            return earlier.Error;
         }
 
         // ---------- Earmarks ----------

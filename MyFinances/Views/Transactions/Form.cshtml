@@ -129,7 +129,7 @@
                             <option value="@name"></option>
                         }
                     </datalist>
-                    <div class="form-text">Pick a name or type a new one; it is added to <a asp-controller="Counterparties" asp-action="Index">Payers &amp; payees</a>.</div>
+                    <div class="form-text">Pick a name or type a new one; it is added to <a asp-controller="Counterparties" asp-action="Index">Payers and payees</a>.</div>
                     <span asp-validation-for="Counterparty" class="text-danger"></span>
                     <div class="form-text" data-show-for="DebtOut" data-still-owes="@System.Text.Json.JsonSerializer.Serialize(Model.StillOwes)" role="status"></div>
                 </div>

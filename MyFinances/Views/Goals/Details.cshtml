@@ -219,9 +219,26 @@
                             <div class="form-text">Picking an account records a transfer, so balances follow and nothing counts as income.</div>
                         </div>
                     }
+                    else if (Model.Accounts.Any())
+                    {
+                        <div class="mb-3" data-add-only>
+                            <label asp-for="Form.OtherAccountId" class="form-label">Take the money from</label>
+                            <select asp-for="Form.OtherAccountId" class="form-select">
+                                <option value="">No account: just set aside money I already have</option>
+                                @foreach (var a in Model.Accounts)
+                                {
+                                    <option value="@a.Id" selected="@(a.Id == Model.Form.OtherAccountId)">@a.Name</option>
+                                }
+                            </select>
+                            <div class="form-text">
+                                Picking an account moves the money out of it into a savings account for this goal@(p.Saved > 0 ? $", with the {Money.Format(p.Saved, g.Currency)} already set aside" : "").
+                                That account goes down, your net worth stays the same and nothing counts as spending. When adding only; after that, withdrawing puts money back into the account you pick.
+                            </div>
+                        </div>
+                    }
                     else
                     {
-                        <p class="form-text">This goal has no account of its own, so contributions earmark money you already have; no money moves.</p>
+                        <p class="form-text">This goal has no account of its own, so contributions earmark money you already have; no money moves. Add an account in @g.Currency to move money into it.</p>
                     }
 
                     <div class="mb-3">
@@ -304,3 +321,7 @@
         }
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/goal-contribution.js" asp-append-version="true"></script>
+}

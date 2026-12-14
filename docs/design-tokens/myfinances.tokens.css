@@ -287,6 +287,11 @@
    where .mf-table--stack turns each row into a labelled block (give each td a data-label). */
 .mf-topline { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
 .mf-topline__spacer { flex: 1; }
+/* On a wide screen a long help line wraps beside the title rather than pushing the actions to their own line. */
+@media (min-width: 901px) {
+  .mf-topline > .mf-help:has(+ .mf-topline__spacer) { flex: 1 1 18rem; min-width: 0; }
+  .mf-topline > .mf-help + .mf-topline__spacer { flex: 0; }
+}
 .mf-card--flush { padding: 0; overflow: hidden; }
 .mf-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .mf-table th { text-align: left; font: 800 11px var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
