@@ -6,15 +6,13 @@
     ViewData["Crumbs"] = new List<(string, string)> { ("Bills", Url.Action("Index")!) };
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@ViewData["Title"]</h1>
-        <p class="page-lede">Set the next due date; after each payment the bill moves on by its repeat.</p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">@ViewData["Title"]</h1>
+    <span class="mf-help">Set the next due date; after each payment the bill moves on by its repeat.</span>
 </div>
 
-<div class="card form-card">
-    <div class="card-body">
+<div class="mf-card form-card">
+    <div class="mf-card__body">
         <form method="post" data-steps>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 

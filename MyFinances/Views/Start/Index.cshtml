@@ -22,7 +22,7 @@
     {
         <li class="list-row flex-wrap">
             <span class="cat-icon tone-slate"><i class="bi bi-plus-lg" aria-hidden="true"></i></span>
-            <div class="list-row-main">
+            <div class="list-row-main" style="min-width: 14rem">
                 <label class="form-label small mb-1" for="start-holding-new-name-@i">Add an investment</label>
                 <input id="start-holding-new-name-@i" name="Investments[@i].Name" maxlength="100" class="form-control" placeholder="Name, such as a pension or shares" value="@v.Name" />
             </div>
@@ -87,11 +87,9 @@
     }
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Starting position</h1>
-        <p class="page-lede">Where your money stood when you began recording here. Every part is optional, and you can change any of it later. A field left empty stays as it is.</p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Starting position</h1>
+    <span class="mf-help">Where your money stood when you began. Every part is optional.</span>
 </div>
 
 <div class="row g-3">
@@ -109,9 +107,9 @@
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
             <input type="hidden" name="AsOf" value="@Day(m.AsOf)" />
 
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">When your records start</span></div>
-                <div class="card-body">
+            <div class="mf-card mb-3">
+                <div class="mf-card__head"><span class="mf-card__title">When your records start</span></div>
+                <div class="mf-card__body">
                     <label for="ledger-start" class="form-label">Records start on</label>
                     <input id="ledger-start" name="LedgerStart" type="date" class="form-control" style="max-width: 14rem" value="@((posted != null ? posted.LedgerStart : m.LedgerStart) is { } ls ? Day(ls) : "")" max="@Day(today)" aria-describedby="ledger-start-help" />
                     <div id="ledger-start-help" class="form-text">@StartingPosition.LedgerStartHelp Leave it empty to count from your first entry.</div>
@@ -125,10 +123,10 @@
                 </div>
             </div>
 
-            <div class="card mb-3">
-                <div class="card-header">
-                    <span class="panel-title">Account balances</span>
-                    <span class="panel-note">on @Preferences.Date(m.AsOf)</span>
+            <div class="mf-card mb-3">
+                <div class="mf-card__head">
+                    <span class="mf-card__title">Account balances</span>
+                    <span class="mf-kpi__sub">on @Preferences.Date(m.AsOf)</span>
                 </div>
                 @if (!m.Accounts.Any())
                 {
@@ -157,12 +155,12 @@
                             </li>
                         }
                     </ul>
-                    <div class="card-footer small text-muted">A balance you change here sets the account's opening balance, so that with your entries it comes to this on @Preferences.Date(m.AsOf).</div>
+                    <div class="mf-help">A balance you change here sets the account's opening balance, so that with your entries it comes to this on @Preferences.Date(m.AsOf).</div>
                 }
             </div>
 
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">Goals</span><span class="panel-note">what each already had</span></div>
+            <div class="mf-card mb-3">
+                <div class="mf-card__head"><span class="mf-card__title">Goals</span><span class="mf-kpi__sub">what each already had</span></div>
                 @if (!m.Goals.Any())
                 {
                     <div class="empty-state is-compact">
@@ -208,12 +206,12 @@
                             </li>
                         }
                     </ul>
-                    <div class="card-footer small text-muted">"Already saved" is money put aside before your records began. The goals kept in one account cannot come to more than its balance. 0 takes the amount away.</div>
+                    <div class="mf-help">"Already saved" is money put aside before your records began. The goals kept in one account cannot come to more than its balance. 0 takes the amount away.</div>
                 }
             </div>
 
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">Investments</span><span class="panel-note">value on @Preferences.Date(m.AsOf)</span></div>
+            <div class="mf-card mb-3">
+                <div class="mf-card__head"><span class="mf-card__title">Investments</span><span class="mf-kpi__sub">value on @Preferences.Date(m.AsOf)</span></div>
                 <ul class="list-rows">
                     @for (var i = 0; i < m.Investments.Count; i++)
                     {
@@ -245,15 +243,15 @@
                         await NewInvestment((m.Investments.Count + k).ToString(), newInvestments[k]);
                     }
                 </ul>
-                <div class="card-body pt-0">
+                <div class="mt-2">
                     <button type="button" class="mf-btn mf-btn--outline mf-btn--sm" data-add-row="start-investment-template" data-into="start-new-investments"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another investment</button>
                 </div>
                 <template id="start-investment-template">@{ await NewInvestment("__i__", new StartInvestmentRequest { Currency = m.Currency }); }</template>
-                <div class="card-footer small text-muted">The amount put in is optional. With it, the holding shows what it has gained or lost.</div>
+                <div class="mf-help">The amount put in is optional. With it, the holding shows what it has gained or lost.</div>
             </div>
 
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">People</span><span class="panel-note">who owes whom</span></div>
+            <div class="mf-card mb-3">
+                <div class="mf-card__head"><span class="mf-card__title">People</span><span class="mf-kpi__sub">who owes whom</span></div>
                 @if (m.People.Any())
                 {
                     <ul class="list-rows">
@@ -270,7 +268,7 @@
                         }
                     </ul>
                 }
-                <div class="card-body">
+                <div class="mf-card__body">
                     <p class="small fw-semibold mb-2">Add someone</p>
                     <div id="start-new-people" data-next="@newPeople.Count">
                         @for (var k = 0; k < newPeople.Count; k++)
@@ -292,20 +290,20 @@
     </div>
 
     <div class="col-xl-4">
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Where the goals' money is</span></div>
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">Where the goals' money is</span></div>
             @if (m.Earmarks.Any())
             {
                 <partial name="_Earmarks" model="m.Earmarks" />
             }
             else
             {
-                <div class="card-body small text-muted">When a goal is kept in an account, its money shows here as set aside, with what is left not set aside.</div>
+                <div class="mf-help">When a goal is kept in an account, its money shows here as set aside, with what is left not set aside.</div>
             }
         </div>
 
-        <div class="card">
-            <div class="card-body small">
+        <div class="mf-card">
+            <div class="small">
                 <i class="bi bi-info-circle text-muted" aria-hidden="true"></i> @m.ImportNote
             </div>
         </div>

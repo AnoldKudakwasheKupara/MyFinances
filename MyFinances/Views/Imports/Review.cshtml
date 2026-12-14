@@ -24,30 +24,43 @@
     };
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@b.Source</h1>
-        <p class="page-lede">@(balances ? "A balances sheet: one balance per account. Use it as your starting position, or check the columns." : Capture.ImportHelp)</p>
-    </div>
-    <div class="page-actions">
-        <form asp-action="Discard" asp-route-id="@b.Id" method="post">
-            <button type="submit" class="mf-btn mf-btn--outline"><i class="bi bi-trash3" aria-hidden="true"></i> Discard</button>
-        </form>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">@b.Source</h1>
+    <span class="mf-help">@(balances ? "A balances sheet: one balance per account. Use it as your starting position, or check the columns." : Capture.ImportHelp)</span>
+    <span class="mf-topline__spacer"></span>
+    <form asp-action="Discard" asp-route-id="@b.Id" method="post">
+        <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm"><i class="bi bi-trash3" aria-hidden="true"></i> Discard</button>
+    </form>
 </div>
 
-<div class="stat-grid">
-    <div class="stat-card"><div class="stat-top"><span class="stat-label">Waiting</span></div><div class="stat-value num">@b.Waiting</div><div class="stat-note">@ready ready to add</div></div>
-    <div class="stat-card"><div class="stat-top"><span class="stat-label">To fix</span></div><div class="stat-value num">@b.Problems</div><div class="stat-note">a date, amount, account or category missing</div></div>
-    <div class="stat-card"><div class="stat-top"><span class="stat-label">Possible duplicates</span></div><div class="stat-value num">@b.Duplicates</div><div class="stat-note">same day, amount and account as an entry you have</div></div>
-    <div class="stat-card"><div class="stat-top"><span class="stat-label">Added</span></div><div class="stat-value num">@b.Posted</div><div class="stat-note">@b.Skipped skipped</div></div>
+<div class="mf-tiles">
+    <section class="mf-card">
+        <h2 class="mf-card__title">Waiting</h2>
+        <div class="mf-kpi num">@b.Waiting</div>
+        <div class="mf-kpi__sub">@ready ready to add</div>
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">To fix</h2>
+        <div class="mf-kpi num">@b.Problems</div>
+        <div class="mf-kpi__sub">a date, amount, account or category missing</div>
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">Possible duplicates</h2>
+        <div class="mf-kpi num">@b.Duplicates</div>
+        <div class="mf-kpi__sub">same day, amount and account as an entry you have</div>
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">Added</h2>
+        <div class="mf-kpi num">@b.Posted</div>
+        <div class="mf-kpi__sub">@b.Skipped skipped</div>
+    </section>
 </div>
 
 @if (b.Kind != ImportKind.Pasted)
 {
-    <details class="card mb-3" @(b.Problems > 0 && b.Posted == 0 ? "open" : "")>
-        <summary class="card-header"><span class="panel-title">Columns</span><span class="panel-note">which column holds what</span></summary>
-        <div class="card-body">
+    <details class="mf-card mb-3" @(b.Problems > 0 && b.Posted == 0 ? "open" : "")>
+        <summary class="mf-card__head"><span class="mf-card__title">Columns</span><span class="mf-kpi__sub">which column holds what</span></summary>
+        <div class="mf-card__body">
             <form asp-action="Mapping" asp-route-id="@b.Id" method="post">
                 <div class="row g-2">
                     @foreach (var f in fields)
@@ -83,7 +96,7 @@
             @if (Model.Rows.Any())
             {
                 <div class="table-responsive mt-2">
-                    <table class="table table-sm small mb-0" aria-label="The first rows as read">
+                    <table class="mf-table small" aria-label="The first rows as read">
                         <thead><tr>@foreach (var h in b.Headers) { <th>@h</th> }</tr></thead>
                         <tbody>
                             @foreach (var r in Model.Rows.Take(3))
@@ -100,8 +113,8 @@
 
 @if (balances)
 {
-    <div class="card mb-3">
-        <div class="card-body">
+    <div class="mf-card mb-3">
+        <div class="mf-card__body">
             <form asp-action="Balances" asp-route-id="@b.Id" method="post" class="d-flex flex-wrap gap-2 align-items-end">
                 <div>
                     <label class="form-label" for="balances-asof">Balances on</label>
@@ -115,8 +128,8 @@
 }
 else if (b.Waiting > 0)
 {
-    <div class="card mb-3">
-        <div class="card-body d-flex flex-wrap gap-3 align-items-center">
+    <div class="mf-card mb-3">
+        <div class="d-flex flex-wrap gap-3 align-items-center">
             <form asp-action="Post" asp-route-id="@b.Id" method="post" class="d-flex flex-wrap gap-3 align-items-center">
                 <button type="submit" class="mf-btn mf-btn--primary"><i class="bi bi-check2" aria-hidden="true"></i> Add the ready rows</button>
                 @if (b.Duplicates > 0)
@@ -132,15 +145,15 @@ else if (b.Waiting > 0)
     </div>
 }
 
-<div class="card">
+<div class="mf-card">
     <div class="table-responsive">
-        <table class="table table-hover table-stack mb-0">
+        <table class="mf-table mf-table--stack">
             <thead>
                 <tr>
                     <th>Date</th>
                     <th>Description</th>
                     <th>@(balances ? "Account" : "Category")</th>
-                    <th class="text-end">@(balances ? "Balance" : "Amount")</th>
+                    <th class="r">@(balances ? "Balance" : "Amount")</th>
                     <th>Status</th>
                     <th><span class="visually-hidden">Actions</span></th>
                 </tr>
@@ -162,7 +175,7 @@ else if (b.Waiting > 0)
                             </span>
                         </td>
                         <td data-label="@(balances ? "Account" : "Category")">@(balances ? r.AccountName ?? "—" : r.CategoryName ?? "—")</td>
-                        <td data-label="@(balances ? "Balance" : "Amount")" class="text-end amount num">
+                        <td data-label="@(balances ? "Balance" : "Amount")" class="r amount num">
                             @if (balances)
                             {
                                 @(r.Balance is { } bal ? Money.Format(bal, currency) : "—")
@@ -209,7 +222,7 @@ else if (b.Waiting > 0)
                                     break;
                             }
                         </td>
-                        <td data-label="" class="text-end text-nowrap">
+                        <td data-label="" class="r text-nowrap">
                             @if (r.Status != ImportRowStatus.Posted)
                             {
                                 <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Row" asp-route-id="@b.Id" asp-route-rowId="@r.Id">Change</a>
@@ -226,6 +239,6 @@ else if (b.Waiting > 0)
     </div>
     @if (Model.Rows.Count > shown.Count)
     {
-        <div class="card-footer small text-muted">Showing the first @shown.Count of @Model.Rows.Count rows. Add or skip these to see the rest.</div>
+        <div class="mf-help">Showing the first @shown.Count of @Model.Rows.Count rows. Add or skip these to see the rest.</div>
     }
 </div>

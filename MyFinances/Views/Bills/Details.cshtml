@@ -9,33 +9,31 @@
     await Preferences.GetAsync();
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@b.Name</h1>
-        <p class="page-lede mt-1">
-            @Money.Format(b.Amount, b.Currency) · @b.Frequency.ToString().ToLower() · @(b.GoalId != null ? "Payday saving transfer" : b.Category?.Name)
-            <span class="ms-1"><partial name="_BillState" model="s" /></span>
-        </p>
-    </div>
-    <div class="page-actions">
-        @if (b.IsActive)
-        {
-            <form asp-action="Skip" asp-route-id="@b.Id" method="post" class="d-inline" data-confirm="Skip the @Preferences.Date(b.NextDueDate) occurrence without paying it?">
-                <button type="submit" class="mf-btn mf-btn--outline"><i class="bi bi-skip-forward" aria-hidden="true"></i> Skip this one</button>
-            </form>
-        }
-        <a class="mf-btn mf-btn--outline" asp-action="Edit" asp-route-id="@b.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-        <form asp-action="Delete" asp-route-id="@b.Id" method="post" class="d-inline" data-confirm="Delete the @b.Name bill?">
-            <button type="submit" class="mf-btn mf-btn--danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+<div class="mf-topline">
+    <h1 class="page-heading">@b.Name</h1>
+    <span class="mf-help">
+        @Money.Format(b.Amount, b.Currency) · @b.Frequency.ToString().ToLower() · @(b.GoalId != null ? "Payday saving transfer" : b.Category?.Name)
+        <span class="ms-1"><partial name="_BillState" model="s" /></span>
+
+    </span>
+    <span class="mf-topline__spacer"></span>
+    @if (b.IsActive)
+    {
+        <form asp-action="Skip" asp-route-id="@b.Id" method="post" class="d-inline" data-confirm="Skip the @Preferences.Date(b.NextDueDate) occurrence without paying it?">
+            <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm"><i class="bi bi-skip-forward" aria-hidden="true"></i> Skip this one</button>
         </form>
-    </div>
+    }
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Edit" asp-route-id="@b.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+    <form asp-action="Delete" asp-route-id="@b.Id" method="post" class="d-inline" data-confirm="Delete the @b.Name bill?">
+        <button type="submit" class="mf-btn mf-btn--danger mf-btn--sm"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+    </form>
 </div>
 
 <div class="row g-3">
     <div class="col-xl-5 order-xl-2">
-        <div class="card">
-            <div class="card-header"><span class="panel-title">Pay the @Preferences.Date(b.NextDueDate) bill</span></div>
-            <div class="card-body">
+        <div class="mf-card">
+            <div class="mf-card__head"><span class="mf-card__title">Pay the @Preferences.Date(b.NextDueDate) bill</span></div>
+            <div class="mf-card__body">
                 @if (!b.IsActive)
                 {
                     <p class="text-muted small mb-0">This bill is paused. Edit it and turn it on to record payments.</p>
@@ -94,9 +92,9 @@
     </div>
 
     <div class="col-xl-7 order-xl-1">
-        <div class="card">
-            <div class="card-header">
-                <span class="panel-title">Payment history</span>
+        <div class="mf-card">
+            <div class="mf-card__head">
+                <span class="mf-card__title">Payment history</span>
                 @if (Model.Payments.Any())
                 {
                     <form asp-action="Undo" asp-route-id="@b.Id" method="post" data-confirm="Undo the latest payment? Its expense is removed and the bill becomes due again.">

@@ -7,20 +7,19 @@
     ViewData["Crumbs"] = new List<(string, string)> { ("Assets & liabilities", Url.Action("Index")!) };
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@ViewData["Title"]</h1>
-        <p class="page-lede">
-            @(asset
-                ? "Something you own that is not an account: a house, a car, equipment, a share in a business."
-                : "Something you owe that is not tracked under Debts & Loans, such as a store account or tax due.")
-            Do not add bank balances or debts here — they are already counted.
-        </p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">@ViewData["Title"]</h1>
+    <span class="mf-help">
+        @(asset
+            ? "Something you own that is not an account: a house, a car, equipment, a share in a business."
+            : "Something you owe that is not tracked under Debts & Loans, such as a store account or tax due.")
+        Do not add bank balances or debts here — they are already counted.
+
+    </span>
 </div>
 
-<div class="card form-card">
-    <div class="card-body">
+<div class="mf-card form-card">
+    <div class="mf-card__body">
         <form method="post" data-steps>
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
             <div data-step data-step-title="What it is"><div class="row g-3">

@@ -13,22 +13,19 @@
     string Window(DateOnly from, DateOnly to) => from.Year == to.Year ? $"{from:d MMM} – {to:d MMM yyyy}" : $"{from:d MMM yyyy} – {to:d MMM yyyy}";
     var queue = s.Goals.Where(g => g.Status is GoalStatus.Active or GoalStatus.Paused).ToList();
     var done = s.Goals.Where(g => g.Status is GoalStatus.Achieved or GoalStatus.Cancelled).ToList();
-    var maxRate = Math.Max(1, s.Trend.Select(t => Math.Abs(t.Rate ?? 0)).DefaultIfEmpty(0).Max());
     var takers = s.Goals.Where(g => g.Status is GoalStatus.Active or GoalStatus.Paused && g.Currency == c).ToList();
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Savings</h1>
-        <p class="page-lede">What you save, what it is for, and when each goal is reached. Saved is income received less spending, from your entries.</p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-action="Create" asp-route-kind="SinkingFund"><i class="bi bi-calendar-check" aria-hidden="true"></i> New sinking fund</a>
-        <a class="mf-btn mf-btn--primary" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New goal</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Savings</h1>
+    <span class="mf-help">What you save, what it is for, and when each goal is reached.</span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Create" asp-route-kind="SinkingFund"><i class="bi bi-calendar-check" aria-hidden="true"></i> New sinking fund</a>
+    <a class="mf-btn mf-btn--primary mf-btn--sm" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> New goal</a>
 </div>
 
-<p class="small text-muted">
+<p class="mf-help mb-3">
+    Saved is income received less spending, from your entries.
     @if (s.LedgerStart is { } start)
     {
         <span>Counted from @Preferences.Date(start), when your records start. @StartingPosition.LedgerStartHelp</span>
@@ -42,57 +39,63 @@
 
 @if (s.ToReview.Any())
 {
-    <div class="alert alert-info" role="status">
-        <i class="bi bi-info-circle" aria-hidden="true"></i>
-        <span>A year has passed since you checked @string.Join(", ", s.ToReview). Costs drift: open each one and check the amount and the date still fit.</span>
+    <div class="mf-card mb-3" role="status">
+        <div class="mf-attn">
+            <span class="mf-attn__dot mf-attn__dot--info"><i class="bi bi-info-circle" aria-hidden="true"></i></span>
+            <span class="mf-attn__body">A year has passed since you checked @string.Join(", ", s.ToReview). Costs drift: open each one and check the amount and the date still fit.</span>
+        </div>
     </div>
 }
 
 @foreach (var t in s.Transfers.Where(t => t.IsDue))
 {
-    <div class="alert alert-warning d-flex align-items-center gap-3 flex-wrap" role="status">
-        <i class="bi bi-calendar-day" aria-hidden="true"></i>
-        <span class="flex-grow-1">
-            <strong>Payday transfer waiting:</strong> @Money.Format(t.Amount, t.Currency) to @t.GoalName, due @Preferences.Date(t.DueDate)@(t.FromAccount != null && t.ToAccount != null ? $", from {t.FromAccount} to {t.ToAccount}" : "").
-            Nothing moves until you confirm it.
-        </span>
-        <form asp-action="ConfirmTransfer" method="post" class="d-inline">
-            <input type="hidden" name="billId" value="@t.BillId" />
-            <button class="mf-btn mf-btn--sm mf-btn--primary" type="submit">Confirm</button>
-        </form>
-        <a class="mf-btn mf-btn--sm mf-btn--outline" asp-controller="Bills" asp-action="Details" asp-route-id="@t.BillId">Change or skip</a>
+    <div class="mf-card mb-3" role="status">
+        <div class="mf-attn">
+            <span class="mf-attn__dot mf-attn__dot--stretch"><i class="bi bi-calendar-day" aria-hidden="true"></i></span>
+            <div class="mf-attn__body">
+                <strong>Payday transfer waiting:</strong> @Money.Format(t.Amount, t.Currency) to @t.GoalName, due @Preferences.Date(t.DueDate)@(t.FromAccount != null && t.ToAccount != null ? $", from {t.FromAccount} to {t.ToAccount}" : "").
+                <span class="mf-attn__reason">Nothing moves until you confirm it.</span>
+                <div class="mf-attn__actions">
+                    <form asp-action="ConfirmTransfer" method="post">
+                        <input type="hidden" name="billId" value="@t.BillId" />
+                        <button class="mf-btn mf-btn--sm mf-btn--primary" type="submit">Confirm</button>
+                    </form>
+                    <a class="mf-btn mf-btn--sm mf-btn--outline" asp-controller="Bills" asp-action="Details" asp-route-id="@t.BillId">Change or skip</a>
+                </div>
+            </div>
+        </div>
     </div>
 }
 
-<div class="stat-grid">
-    <div class="stat-card is-hero">
-        <div class="stat-top"><span class="stat-label">Saving rate this cycle</span><span class="stat-icon"><i class="bi bi-percent" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Pct(s.ThisCycle.Rate)</div>
-        <div class="stat-note">@M(s.ThisCycle.Saved) saved of @M(s.ThisCycle.Income) received@(s.PlannedSaving is { } ps ? $" · {M(ps)} planned" : "")</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Saved this cycle</span><span class="stat-icon"><i class="bi bi-piggy-bank" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@M(s.ThisCycle.Saved)</div>
-        <div class="stat-note">@Window(s.ThisCycle.Start, s.ThisCycle.End), so far</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Saved this year</span><span class="stat-icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@M(s.SavedThisYear)</div>
-        <div class="stat-note">@Pct(s.RateThisYear) of income, in cycles that started this year</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Saved so far</span><span class="stat-icon"><i class="bi bi-safe2" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@M(s.SavedSoFar.Total)</div>
-        <div class="stat-note">goals, savings and investments, each counted once</div>
-    </div>
+<div class="mf-tiles">
+    <section class="mf-hero" aria-label="Saving rate this cycle">
+        <div class="mf-hero__label">Saving rate this cycle</div>
+        <div class="mf-hero__figure num">@Pct(s.ThisCycle.Rate)</div>
+        <div class="mf-hero__meta"><span>@M(s.ThisCycle.Saved) saved of @M(s.ThisCycle.Income) received@(s.PlannedSaving is { } ps ? $" · {M(ps)} planned" : "")</span></div>
+    </section>
+    <section class="mf-card" aria-label="Saved this cycle">
+        <h2 class="mf-card__title">Saved this cycle</h2>
+        <div class="mf-kpi num">@M(s.ThisCycle.Saved)</div>
+        <div class="mf-kpi__sub">@Window(s.ThisCycle.Start, s.ThisCycle.End), so far</div>
+    </section>
+    <section class="mf-card" aria-label="Saved this year">
+        <h2 class="mf-card__title">Saved this year</h2>
+        <div class="mf-kpi num">@M(s.SavedThisYear)</div>
+        <div class="mf-kpi__sub">@Pct(s.RateThisYear) of income, in cycles that started this year</div>
+    </section>
+    <section class="mf-card" aria-label="Saved so far">
+        <h2 class="mf-card__title">Saved so far</h2>
+        <div class="mf-kpi num">@M(s.SavedSoFar.Total)</div>
+        <div class="mf-kpi__sub">goals, savings and investments, each counted once</div>
+    </section>
 </div>
 
-<div class="row g-3">
-    <div class="col-xl-8">
-        <div class="card mb-3" id="goals">
-            <div class="card-header">
-                <span class="panel-title">Goals, in order</span>
-                <span class="panel-note">@(s.ForGoals is { } fg ? $"{M(fg)} a month of planned saving goes to them" : "Add a plan to see dates")</span>
+<div class="mf-split">
+    <div>
+        <section class="mf-card mb-3" id="goals">
+            <div class="mf-card__head">
+                <h2 class="mf-card__title">Goals, in order</h2>
+                <span class="mf-kpi__sub">@(s.ForGoals is { } fg ? $"{M(fg)} a month of planned saving goes to them" : "Add a plan to see dates")</span>
             </div>
             @if (!queue.Any())
             {
@@ -110,144 +113,131 @@
             }
             else
             {
-                <ul class="list-rows">
-                    @for (var i = 0; i < queue.Count; i++)
-                    {
-                        var g = queue[i];
-                        var t = g.Timeline;
-                        var paused = g.Status == GoalStatus.Paused;
-                        var sinking = g.Kind == GoalKind.SinkingFund;
+                @for (var i = 0; i < queue.Count; i++)
+                {
+                    var g = queue[i];
+                    var t = g.Timeline;
+                    var paused = g.Status == GoalStatus.Paused;
+                    var sinking = g.Kind == GoalKind.SinkingFund;
 
-                        <li class="list-row align-items-start">
-                            <span class="cat-icon @(paused ? "tone-slate" : g.PastDue ? "tone-amber" : "tone-teal")"><i class="bi bi-@g.Icon" aria-hidden="true"></i></span>
-                            <div class="list-row-main">
-                                <span class="list-row-title">
-                                    <span class="text-muted num">@(i + 1).</span>
-                                    <a asp-action="Details" asp-route-id="@g.Id">@g.Name</a>
-                                    @if (g.Kind != GoalKind.Standard)
-                                    {
-                                        <span class="mf-badge mf-badge--info">@Savings.Text(g.Kind)</span>
-                                    }
-                                    @if (paused)
-                                    {
-                                        <span class="mf-badge mf-badge--info">Paused</span>
-                                    }
-                                </span>
-                                <div class="meter mt-2" role="progressbar" aria-valuenow="@((int)g.Percent)" aria-valuemin="0" aria-valuemax="100" aria-label="@g.Name: @g.Percent.ToString("0")% saved">
-                                    <span style="width:@Width(g.Percent)%"></span>
-                                </div>
-                                <span class="list-row-sub num">@Money.Format(g.Saved, g.Currency) of @Money.Format(g.TargetAmount, g.Currency)@(g.Remaining > 0 ? $" · {Money.Format(g.Remaining, g.Currency)} to go" : "")</span>
-                                @if (sinking)
+                    <div class="mf-plan @(g.PastDue ? "mf-plan--stretch" : "")">
+                        <div class="mf-plan__top">
+                            <span>
+                                <i class="bi bi-@g.Icon me-1" aria-hidden="true"></i>
+                                <span class="mf-plan__fig">@(i + 1).</span>
+                                <a class="mf-table__name" asp-action="Details" asp-route-id="@g.Id">@g.Name</a>
+                                @if (g.Kind != GoalKind.Standard)
                                 {
-                                    <span class="list-row-sub">
-                                        @(g.PastDue ? $"Was due {Preferences.Date(g.DueDate)}: {Money.Format(g.MonthlySetAside ?? 0, g.Currency)} is still needed" : $"Due {Preferences.Date(g.DueDate)} · set aside {Money.Format(g.MonthlySetAside ?? 0, g.Currency)} a month")
-                                    </span>
+                                    <span class="mf-badge mf-badge--info ms-1">@Savings.Text(g.Kind)</span>
                                 }
-                                else if (t != null && !paused)
+                                @if (paused)
                                 {
-                                    <div class="d-flex flex-wrap gap-2 mt-1">
-                                        <span class="status-pill @(t.PlanReachable ? "tone-teal" : "tone-amber")">Plan: @t.PlanText</span>
-                                        <span class="status-pill @(t.PaceReachable ? "tone-slate" : "tone-amber")">Pace: @t.PaceText</span>
-                                    </div>
-                                    <span class="list-row-sub">@t.Assumption</span>
+                                    <span class="mf-badge mf-badge--info ms-1">Paused</span>
                                 }
-                                else if (paused)
-                                {
-                                    <span class="list-row-sub">Paused: planned saving goes to the goals after it.</span>
-                                }
+                            </span>
+                            <span class="mf-plan__fig">@g.Percent.ToString("0")%</span>
+                        </div>
+                        <div class="mf-plan__bar" role="progressbar" aria-valuenow="@((int)g.Percent)" aria-valuemin="0" aria-valuemax="100" aria-label="@g.Name: @g.Percent.ToString("0")% saved" style="--pct: @Width(g.Percent)"><i></i></div>
+                        <div class="mf-help num">@Money.Format(g.Saved, g.Currency) of @Money.Format(g.TargetAmount, g.Currency)@(g.Remaining > 0 ? $" · {Money.Format(g.Remaining, g.Currency)} to go" : "")</div>
+                        @if (sinking)
+                        {
+                            <div class="mf-help">@(g.PastDue ? $"Was due {Preferences.Date(g.DueDate)}: {Money.Format(g.MonthlySetAside ?? 0, g.Currency)} is still needed" : $"Due {Preferences.Date(g.DueDate)} · set aside {Money.Format(g.MonthlySetAside ?? 0, g.Currency)} a month")</div>
+                        }
+                        else if (t != null && !paused)
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-2">
+                                <span class="mf-badge @(t.PlanReachable ? "mf-badge--save" : "mf-badge--stretch")">Plan: @t.PlanText</span>
+                                <span class="mf-badge @(t.PaceReachable ? "mf-badge--info" : "mf-badge--stretch")">Pace: @t.PaceText</span>
                             </div>
-                            <div class="list-row-end d-flex gap-1">
-                                <form asp-action="Move" method="post">
-                                    <input type="hidden" name="id" value="@g.Id" />
-                                    <input type="hidden" name="up" value="true" />
-                                    <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" disabled="@(i == 0)" aria-label="Move @g.Name up"><i class="bi bi-arrow-up-short" aria-hidden="true"></i></button>
-                                </form>
-                                <form asp-action="Move" method="post">
-                                    <input type="hidden" name="id" value="@g.Id" />
-                                    <input type="hidden" name="up" value="false" />
-                                    <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" disabled="@(i == queue.Count - 1)" aria-label="Move @g.Name down"><i class="bi bi-arrow-down-short" aria-hidden="true"></i></button>
-                                </form>
-                                <form asp-action="Pause" method="post">
-                                    <input type="hidden" name="id" value="@g.Id" />
-                                    <input type="hidden" name="pause" value="@(paused ? "false" : "true")" />
-                                    <input type="hidden" name="back" value="index" />
-                                    <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">@(paused ? "Resume" : "Pause")</button>
-                                </form>
-                            </div>
-                        </li>
-                    }
-                </ul>
-                <div class="card-footer small text-muted">
+                            <div class="mf-help">@t.Assumption</div>
+                        }
+                        else if (paused)
+                        {
+                            <div class="mf-help">Paused: planned saving goes to the goals after it.</div>
+                        }
+                        <div class="d-flex gap-1 mt-2">
+                            <form asp-action="Move" method="post">
+                                <input type="hidden" name="id" value="@g.Id" />
+                                <input type="hidden" name="up" value="true" />
+                                <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" disabled="@(i == 0)" aria-label="Move @g.Name up"><i class="bi bi-arrow-up-short" aria-hidden="true"></i></button>
+                            </form>
+                            <form asp-action="Move" method="post">
+                                <input type="hidden" name="id" value="@g.Id" />
+                                <input type="hidden" name="up" value="false" />
+                                <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit" disabled="@(i == queue.Count - 1)" aria-label="Move @g.Name down"><i class="bi bi-arrow-down-short" aria-hidden="true"></i></button>
+                            </form>
+                            <form asp-action="Pause" method="post">
+                                <input type="hidden" name="id" value="@g.Id" />
+                                <input type="hidden" name="pause" value="@(paused ? "false" : "true")" />
+                                <input type="hidden" name="back" value="index" />
+                                <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">@(paused ? "Resume" : "Pause")</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+                <p class="mf-help mt-3 mb-0">
                     Dates are estimates. The plan date uses the planned saving; the pace date uses the average saved over the last @(s.PaceCycles == 0 ? "cycles" : s.PaceCycles == 1 ? "cycle" : $"{s.PaceCycles} cycles")@(s.Pace is { } pace ? $" ({M(pace)} a month)" : ""). Sinking funds are set aside first@(s.SetAside > 0 ? $" ({M(s.SetAside)} this cycle)" : "").
                     @Savings.GrowthRule
-                </div>
+                </p>
             }
-        </div>
+        </section>
 
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Saving rate, last cycles</span><span class="panel-note">saved ÷ income received</span></div>
+        <section class="mf-card mb-3">
+            <div class="mf-card__head"><h2 class="mf-card__title">Saving rate, last cycles</h2><span class="mf-kpi__sub">saved ÷ income received</span></div>
             @if (!s.Trend.Any())
             {
                 <div class="empty-state is-compact"><div class="empty-title">No entries yet</div><p class="empty-text">The trend starts with your first income and spending.</p></div>
             }
             else
             {
-                <div class="table-responsive">
-                    <table class="table table-stack mb-0" aria-label="Saving rate per pay cycle">
-                        <thead>
-                            <tr><th>Cycle</th><th class="text-end">Income</th><th class="text-end">Saved</th><th>Rate</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var t in s.Trend.AsEnumerable().Reverse())
-                            {
-                                <tr>
-                                    <td data-label="Cycle">@Window(t.Start, t.End)@(t.IsRunning ? " (running)" : "")</td>
-                                    <td data-label="Income" class="text-end num">@M(t.Income)</td>
-                                    <td data-label="Saved" class="text-end num">@M(t.Saved)</td>
-                                    <td data-label="Rate" style="min-width:9rem">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <div class="meter flex-grow-1 @((t.Rate ?? 0) < 0 ? "is-over" : "")" aria-hidden="true"><span style="width:@Width(Math.Abs(t.Rate ?? 0) / maxRate * 100)%"></span></div>
-                                            <span class="num">@Pct(t.Rate)</span>
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                <table class="mf-table mf-table--stack" aria-label="Saving rate per pay cycle">
+                    <thead>
+                        <tr><th>Cycle</th><th class="r">Income</th><th class="r">Saved</th><th class="r">Rate</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in s.Trend.AsEnumerable().Reverse())
+                        {
+                            <tr>
+                                <td class="mf-table__main">@Window(t.Start, t.End)@(t.IsRunning ? " (running)" : "")</td>
+                                <td data-label="Income" class="r">@M(t.Income)</td>
+                                <td data-label="Saved" class="r">@M(t.Saved)</td>
+                                <td data-label="Rate" class="r">@Pct(t.Rate)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             }
-        </div>
+        </section>
 
         @if (done.Any())
         {
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">Reached and cancelled</span></div>
-                <ul class="list-rows">
+            <section class="mf-card mb-3">
+                <h2 class="mf-card__title">Reached and cancelled</h2>
+                <table class="mf-recent">
                     @foreach (var g in done)
                     {
-                        <li class="list-row">
-                            <span class="cat-icon @(g.Status == GoalStatus.Achieved ? "tone-green" : "tone-slate")"><i class="bi bi-@g.Icon" aria-hidden="true"></i></span>
-                            <div class="list-row-main">
-                                <a class="list-row-title" asp-action="Details" asp-route-id="@g.Id">@g.Name</a>
-                                <span class="list-row-sub">@g.Status.Text()</span>
-                            </div>
-                            <span class="list-row-end amount num">@Money.Format(g.Saved, g.Currency)</span>
-                        </li>
+                        <tr>
+                            <td>
+                                <a class="mf-recent__title" asp-action="Details" asp-route-id="@g.Id">@g.Name</a>
+                                <span class="mf-kpi__sub d-block">@g.Status.Text()</span>
+                            </td>
+                            <td class="text-end num">@Money.Format(g.Saved, g.Currency)</td>
+                        </tr>
                     }
-                </ul>
-            </div>
+                </table>
+            </section>
         }
     </div>
 
-    <div class="col-xl-4">
+    <div>
         @if (s.Advice is { } advice)
         {
             var sit = advice.Situation;
             var scale = Math.Max(30m, Math.Max((sit.AimPercent ?? 0) * 1.5m, advice.Rate ?? 0));
             string At(decimal v) => Math.Round(Math.Clamp(v, 0, scale) / scale * 100, 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            <div class="card mb-3" id="advice">
-                <div class="card-header"><span class="panel-title">How your saving compares</span></div>
-                <div class="card-body">
+            <div class="mf-card mb-3" id="advice">
+                <h2 class="mf-card__title">How your saving compares</h2>
+                <div>
                     <p class="small mb-1"><strong>@sit.Name</strong></p>
                     @if (sit.StartPercent is { } startPct && sit.AimPercent is { } aimPct)
                     {
@@ -271,9 +261,9 @@
         @if (s.PlannedSaving != null)
         {
             var step = c == Currency.ZWG ? 50 : 5;
-            <div class="card mb-3" id="what-if" data-what-if data-currency="@c" data-url="@Url.Action("WhatIf")">
-                <div class="card-header"><span class="panel-title">What if I saved more?</span></div>
-                <div class="card-body">
+            <div class="mf-card mb-3" id="what-if" data-what-if data-currency="@c" data-url="@Url.Action("WhatIf")">
+                <h2 class="mf-card__title">What if I saved more?</h2>
+                <div>
                     <label class="form-label" for="what-if-extra">Save more each month: <strong class="num" data-what-if-amount>@M(0)</strong></label>
                     <input class="mf-range" type="range" id="what-if-extra" min="0" max="@(step * 40)" step="@step" value="0" data-what-if-range />
                     <div class="mf-effect mt-2" data-what-if-effect aria-live="polite">
@@ -290,9 +280,9 @@
 
         @if (s.Extra is { } extra)
         {
-            <div class="card mb-3" id="extra">
-                <div class="card-header"><span class="panel-title">Extra income this cycle</span></div>
-                <div class="card-body">
+            <div class="mf-card mb-3" id="extra">
+                <h2 class="mf-card__title">Extra income this cycle</h2>
+                <div>
                     <p class="small mb-2">@M(extra.Extra) came in beyond the income your plan counts on. @(extra.Available > 0 ? $"{M(extra.Available)} is still to place." : "All of it has a home.")</p>
                     @if (extra.Available > 0 && extra.Suggested is { Count: > 0 } suggested)
                     {
@@ -367,60 +357,60 @@
                 </div>
                 @if (extra.Allocations.Any())
                 {
-                    <ul class="list-rows">
+                    <table class="mf-recent mt-3">
                         @foreach (var a in extra.Allocations)
                         {
-                            <li class="list-row">
-                                <div class="list-row-main"><span class="list-row-title">@a.Where</span></div>
-                                <span class="list-row-end d-flex align-items-center gap-2">
-                                    <span class="amount num">@Money.Format(a.Amount, a.Currency)</span>
+                            <tr>
+                                <td class="mf-recent__title">@a.Where</td>
+                                <td class="text-end num">@Money.Format(a.Amount, a.Currency)</td>
+                                <td class="text-end">
                                     <form asp-action="UndoAllocation" method="post">
                                         <input type="hidden" name="id" value="@a.Id" />
                                         <button class="mf-btn mf-btn--sm mf-btn--outline" type="submit">Undo</button>
                                     </form>
-                                </span>
-                            </li>
+                                </td>
+                            </tr>
                         }
-                    </ul>
+                    </table>
                 }
             </div>
         }
 
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Saved so far</span><span class="panel-note">@M(s.SavedSoFar.Total)</span></div>
-            <ul class="list-rows">
+        <section class="mf-card mb-3">
+            <div class="mf-card__head"><h2 class="mf-card__title">Saved so far</h2><span class="mf-kpi__sub">@M(s.SavedSoFar.Total)</span></div>
+            <table class="mf-recent">
                 @foreach (var part in s.SavedSoFar.Parts)
                 {
-                    <li class="list-row">
-                        <div class="list-row-main">
-                            <span class="list-row-title">@part.Name</span>
-                            <span class="list-row-sub">@part.Note</span>
-                        </div>
-                        <span class="list-row-end amount num">@M(part.Amount)</span>
-                    </li>
+                    <tr>
+                        <td>
+                            <span class="mf-recent__title">@part.Name</span>
+                            <span class="mf-kpi__sub d-block">@part.Note</span>
+                        </td>
+                        <td class="text-end num">@M(part.Amount)</td>
+                    </tr>
                 }
-            </ul>
-            <div class="card-footer small text-muted">
+            </table>
+            <div class="mf-help">
                 A goal kept in a savings or investment account is already in that account's balance, so it is counted there only.
                 @foreach (var miss in s.MissingRates)
                 {
                     <div>@miss</div>
                 }
             </div>
-        </div>
+        </section>
 
         @if (s.Earmarks is { Count: > 0 } earmarks)
         {
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">Where the goals' money is</span></div>
+            <div class="mf-card mb-3">
+                <h2 class="mf-card__title">Where the goals' money is</h2>
                 <partial name="_Earmarks" model="earmarks" />
-                <div class="card-footer small"><a asp-controller="Start" asp-action="Index">Starting position</a></div>
+                <div class="mf-help"><a asp-controller="Start" asp-action="Index">Starting position</a></div>
             </div>
         }
 
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Emergency fund</span></div>
-            <div class="card-body small">
+        <div class="mf-card mb-3">
+            <h2 class="mf-card__title">Emergency fund</h2>
+            <div class="small">
                 @if (s.Emergency.Essentials <= 0)
                 {
                     <p class="mb-2">Add needs, household and debt repayment lines to your plan to see what a few months of essentials come to.</p>
@@ -451,9 +441,9 @@
             </div>
         </div>
 
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Costs that come now and then</span></div>
-            <div class="card-body">
+        <div class="mf-card mb-3">
+            <h2 class="mf-card__title">Costs that come now and then</h2>
+            <div>
                 <p class="small text-muted">A sinking fund puts a little aside each month so a yearly or termly cost is ready when it falls due.</p>
                 <div class="quick-actions mb-0">
                     @foreach (var tpl in Savings.Templates)
@@ -466,20 +456,20 @@
 
         @if (s.Transfers.Any(t => !t.IsDue))
         {
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">Payday transfers</span></div>
-                <ul class="list-rows">
+            <div class="mf-card mb-3">
+                <h2 class="mf-card__title">Payday transfers</h2>
+                <table class="mf-recent">
                     @foreach (var t in s.Transfers.Where(t => !t.IsDue))
                     {
-                        <li class="list-row">
-                            <div class="list-row-main">
-                                <a class="list-row-title" asp-controller="Bills" asp-action="Details" asp-route-id="@t.BillId">@t.GoalName</a>
-                                <span class="list-row-sub">Next @Preferences.Date(t.DueDate) · waits for you to confirm it</span>
-                            </div>
-                            <span class="list-row-end amount num">@Money.Format(t.Amount, t.Currency)</span>
-                        </li>
+                        <tr>
+                            <td>
+                                <a class="mf-recent__title" asp-controller="Bills" asp-action="Details" asp-route-id="@t.BillId">@t.GoalName</a>
+                                <span class="mf-kpi__sub d-block">Next @Preferences.Date(t.DueDate) · waits for you to confirm it</span>
+                            </td>
+                            <td class="text-end num">@Money.Format(t.Amount, t.Currency)</td>
+                        </tr>
                     }
-                </ul>
+                </table>
             </div>
         }
     </div>

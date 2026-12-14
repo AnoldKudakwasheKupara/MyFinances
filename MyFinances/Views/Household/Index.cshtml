@@ -8,14 +8,9 @@
     var hidden = Model.Members.Where(m => !m.IsActive).ToList();
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Household</h1>
-        <p class="page-lede">
-            The people whose spending you record, you included. Pick who spent it ("Spent by") on an expense,
-            and spending adds up per person here and in the reports. Everyone is shown the same way, the account holder too.
-        </p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Household</h1>
+    <span class="mf-help">The people whose spending you record, you included.</span>
 </div>
 
 <div class="row g-3">
@@ -28,10 +23,10 @@
                 continue;
             }
 
-            <div class="card mb-3">
-                <div class="card-header">
-                    <span class="panel-title">@title</span>
-                    <span class="panel-note">@rows.Count</span>
+            <div class="mf-card mb-3">
+                <div class="mf-card__head">
+                    <span class="mf-card__title">@title</span>
+                    <span class="mf-kpi__sub">@rows.Count</span>
                 </div>
                 <ul class="list-rows">
                     @foreach (var m in rows)
@@ -84,9 +79,9 @@
     </div>
 
     <div class="col-xl-4">
-        <div class="card">
-            <div class="card-header"><span class="panel-title">@(editing ? "Change " + Model.Form.Name : "Add someone")</span></div>
-            <div class="card-body">
+        <div class="mf-card">
+            <div class="mf-card__head"><span class="mf-card__title">@(editing ? "Change " + Model.Form.Name : "Add someone")</span></div>
+            <div class="mf-card__body">
                 <form asp-action="Save" method="post">
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
                     <input type="hidden" asp-for="Form.Id" />

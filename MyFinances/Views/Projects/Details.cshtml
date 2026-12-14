@@ -13,65 +13,67 @@
     string Qty(decimal q) => q.ToString("0.##");
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@p.Name</h1>
-        <p class="page-lede mt-1">
-            <span class="status-pill @(p.Status switch { ProjectStatus.Active => "tone-green", ProjectStatus.Planning => "tone-blue", ProjectStatus.Paused => "tone-amber", _ => "tone-slate" })">@p.Status</span>
-            @(business ? "Business project" : "Personal project") · in @c
-            @if (p.HoldingId != null)
+<div class="mf-topline">
+    <h1 class="page-heading">@p.Name</h1>
+    <span class="mf-help">
+        <span class="status-pill @(p.Status switch { ProjectStatus.Active => "tone-green", ProjectStatus.Planning => "tone-blue", ProjectStatus.Paused => "tone-amber", _ => "tone-slate" })">@p.Status</span>
+        @(business ? "Business project" : "Personal project") · in @c
+        @if (p.HoldingId != null)
+        {
+            <span>· builds <a asp-controller="Holdings" asp-action="Details" asp-route-id="@p.HoldingId">@p.HoldingName</a>, so its spending is part of that asset's cost</span>
+        }
+
+    </span>
+    <span class="mf-topline__spacer"></span>
+    <form asp-action="Status" asp-route-id="@p.Id" method="post" class="d-inline-flex gap-2 align-items-center">
+        <label class="mf-sr-only" for="status">Status</label>
+        <select id="status" name="status" class="form-select form-select-sm" style="width:auto" onchange="this.form.requestSubmit()">
+            @foreach (var s in Enum.GetValues<ProjectStatus>())
             {
-                <span>· builds <a asp-controller="Holdings" asp-action="Details" asp-route-id="@p.HoldingId">@p.HoldingName</a>, so its spending is part of that asset's cost</span>
+                <option value="@s" selected="@(s == p.Status)">@s</option>
             }
-        </p>
-    </div>
-    <div class="page-actions">
-        <form asp-action="Status" asp-route-id="@p.Id" method="post" class="d-inline-flex gap-2 align-items-center">
-            <label class="mf-sr-only" for="status">Status</label>
-            <select id="status" name="status" class="form-select form-select-sm" style="width:auto" onchange="this.form.requestSubmit()">
-                @foreach (var s in Enum.GetValues<ProjectStatus>())
-                {
-                    <option value="@s" selected="@(s == p.Status)">@s</option>
-                }
-            </select>
-            <noscript><button class="mf-btn mf-btn--outline mf-btn--sm" type="submit">Set</button></noscript>
-        </form>
-        <a class="mf-btn mf-btn--outline" asp-action="Edit" asp-route-id="@p.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-        <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" data-confirm="Delete @p.Name and its items? Its entries are kept, without the project.">
-            <button type="submit" class="mf-btn mf-btn--danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
-        </form>
-    </div>
+        </select>
+        <noscript><button class="mf-btn mf-btn--outline mf-btn--sm" type="submit">Set</button></noscript>
+    </form>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Edit" asp-route-id="@p.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+    <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" data-confirm="Delete @p.Name and its items? Its entries are kept, without the project.">
+        <button type="submit" class="mf-btn mf-btn--danger mf-btn--sm"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+    </form>
 </div>
 
-<div class="stat-grid">
-    <div class="stat-card is-hero">
-        <div class="stat-top"><span class="stat-label">@(p.Budget > 0 ? (over ? "Over budget" : "Left") : "Spent")</span><span class="stat-icon"><i class="bi bi-tools" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(p.Budget > 0 ? Math.Abs(p.Left) : p.Spent, c)</div>
-        <div class="stat-note">@(p.Budget > 0 ? $"{Money.Format(p.Spent, c)} spent of {Money.Format(p.Budget, c)}" : "No budget set")</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Budget</span><span class="stat-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@(p.Budget > 0 ? Money.Format(p.Budget, c) : "—")</div>
-        <div class="stat-note">@(p.Percent is { } pct ? $"{pct:0.#}% used" : "Set one on Edit")</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Spent</span><span class="stat-icon tone-rose"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(p.Spent, c)</div>
-        <div class="stat-note">@p.EntryCount @(p.EntryCount == 1 ? "entry" : "entries") tagged</div>
-    </div>
+<div class="mf-tiles">
+    <section class="mf-hero">
+        <div class="mf-hero__label">@(p.Budget > 0 ? (over ? "Over budget" : "Left") : "Spent")</div>
+        <div class="mf-hero__figure num">@Money.Format(p.Budget > 0 ? Math.Abs(p.Left) : p.Spent, c)</div>
+        <div class="mf-hero__meta">@(p.Budget > 0 ? $"{Money.Format(p.Spent, c)} spent of {Money.Format(p.Budget, c)}" : "No budget set")</div>
+
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">Budget</h2>
+        <div class="mf-kpi num">@(p.Budget > 0 ? Money.Format(p.Budget, c) : "—")</div>
+        <div class="mf-kpi__sub">@(p.Percent is { } pct ? $"{pct:0.#}% used" : "Set one on Edit")</div>
+
+    </section>
+    <section class="mf-card">
+        <h2 class="mf-card__title">Spent</h2>
+        <div class="mf-kpi num">@Money.Format(p.Spent, c)</div>
+        <div class="mf-kpi__sub">@p.EntryCount @(p.EntryCount == 1 ? "entry" : "entries") tagged</div>
+
+    </section>
     @if (p.ItemCount > 0)
     {
-        <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Still to buy</span><span class="stat-icon"><i class="bi bi-cart" aria-hidden="true"></i></span></div>
-            <div class="stat-value num">@Money.Format(p.StillToBuy, c)</div>
-            <div class="stat-note">Estimate from the planned costs · @p.ItemsDone of @p.ItemCount items bought</div>
-        </div>
+        <section class="mf-card">
+            <h2 class="mf-card__title">Still to buy</h2>
+            <div class="mf-kpi num">@Money.Format(p.StillToBuy, c)</div>
+            <div class="mf-kpi__sub">Estimate from the planned costs · @p.ItemsDone of @p.ItemCount items bought</div>
+
+        </section>
     }
 </div>
 
 @if (p.Budget > 0)
 {
-    <div class="card mb-3"><div class="card-body"><partial name="_Meter" model="p" /></div></div>
+    <div class="mf-card mb-3"><div class="mf-card__body"><partial name="_Meter" model="p" /></div></div>
 }
 
 @if (p.Unconverted > 0)
@@ -84,9 +86,9 @@
 
 @if (business)
 {
-    <div class="card mb-3">
-        <div class="card-header"><span class="panel-title">Sales and costs</span><span class="panel-note">What you take out for yourself is a transfer, so it is not counted here</span></div>
-        <div class="card-body">
+    <div class="mf-card mb-3">
+        <div class="mf-card__head"><span class="mf-card__title">Sales and costs</span><span class="mf-kpi__sub">What you take out for yourself is a transfer, so it is not counted here</span></div>
+        <div class="mf-card__body">
             <div class="row g-3">
                 <div class="col-sm-4"><div class="eyebrow">Sales in</div><div class="fs-5 fw-bold num">@Money.Format(p.SalesIn ?? 0, c)</div></div>
                 <div class="col-sm-4"><div class="eyebrow">Costs out</div><div class="fs-5 fw-bold num">@Money.Format(p.Spent, c)</div></div>
@@ -98,8 +100,8 @@
 
 <div class="row g-3">
     <div class="col-xl-7">
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Items needed and bought</span><span class="panel-note">@p.ItemsDone of @p.ItemCount bought</span></div>
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">Items needed and bought</span><span class="mf-kpi__sub">@p.ItemsDone of @p.ItemCount bought</span></div>
             @if (!d.Items.Any())
             {
                 <div class="empty-state is-compact">
@@ -149,7 +151,7 @@
                     </li>
                 }
             </ul>
-            <div class="card-body border-top">
+            <div class="border-top mt-2 pt-3">
                 <form asp-action="AddItem" asp-route-id="@p.Id" method="post" class="row g-2 align-items-end">
                     <div class="col-12 col-md-5">
                         <label asp-for="ItemForm.Description" class="form-label">Add an item</label>
@@ -175,10 +177,10 @@
             </div>
         </div>
 
-        <div class="card">
-            <div class="card-header">
-                <span class="panel-title">Entries</span>
-                <a class="panel-note" asp-controller="Transactions" asp-action="Index" asp-route-projectId="@p.Id">See them all in Activity</a>
+        <div class="mf-card">
+            <div class="mf-card__head">
+                <span class="mf-card__title">Entries</span>
+                <a class="mf-kpi__sub" asp-controller="Transactions" asp-action="Index" asp-route-projectId="@p.Id">See them all in Activity</a>
             </div>
             @if (!Model.Entries.Any())
             {
@@ -195,8 +197,8 @@
     </div>
 
     <div class="col-xl-5">
-        <div class="card mb-3">
-            <div class="card-header"><span class="panel-title">Spending by category</span></div>
+        <div class="mf-card mb-3">
+            <div class="mf-card__head"><span class="mf-card__title">Spending by category</span></div>
             @if (!d.SpendingByCategory.Any())
             {
                 <div class="empty-state is-compact"><p class="empty-text">No spending tagged yet.</p></div>
@@ -214,8 +216,8 @@
         </div>
         @if (business && d.SalesByCategory.Any())
         {
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">Sales by category</span></div>
+            <div class="mf-card mb-3">
+                <div class="mf-card__head"><span class="mf-card__title">Sales by category</span></div>
                 <ul class="list-rows">
                     @foreach (var cat in d.SalesByCategory)
                     {

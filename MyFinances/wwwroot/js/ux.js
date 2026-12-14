@@ -115,7 +115,7 @@
         Array.prototype.forEach.call(wrappers, function (wrapper) {
             var table = wrapper.querySelector(":scope > table");
 
-            if (!table || table.classList.contains("table-stack")) {
+            if (!table || table.classList.contains("table-stack") || table.classList.contains("mf-table--stack")) {
                 return;
             }
 
@@ -153,7 +153,7 @@
                 });
             });
 
-            table.classList.add("table-stack");
+            table.classList.add(table.classList.contains("mf-table") ? "mf-table--stack" : "table-stack");
         });
     }
 

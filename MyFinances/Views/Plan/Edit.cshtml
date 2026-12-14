@@ -14,13 +14,12 @@
     var blankSub = (Index: "__i__", Line: new PlanLineForm(), ParentKey: "__p__", Form: Model);
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@(hasPlan ? "Edit your plan" : "Your monthly plan")</h1>
-        <p class="page-lede">
-            The income you can count on, the lines you plan to spend it on, and what that leaves to save. Saving is worked out for you as you type.
-        </p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">@(hasPlan ? "Edit your plan" : "Your monthly plan")</h1>
+    <span class="mf-help">
+        The income you can count on, the lines you plan to spend it on, and what that leaves to save. Saving is worked out for you as you type.
+
+    </span>
 </div>
 
 <form method="post" asp-action="Edit" data-steps data-plan-editor data-rates="@ratesJson">
@@ -30,9 +29,9 @@
         <div class="col-xl-8">
 
             <div data-step data-step-title="The basics">
-            <div class="card mb-3">
-                <div class="card-header"><span class="panel-title">The plan</span></div>
-                <div class="card-body">
+            <div class="mf-card mb-3">
+                <div class="mf-card__head"><span class="mf-card__title">The plan</span></div>
+                <div class="mf-card__body">
                     <div class="row g-3">
                         <div class="col-md-5">
                             <label class="form-label" for="Name">Name</label>
@@ -54,10 +53,10 @@
             </div>
 
             <div data-step data-step-title="Money coming in">
-            <div class="card mb-3">
-                <div class="card-header">
-                    <span class="panel-title">Money coming in</span>
-                    <span class="panel-note">Only income you can count on sets the planned saving</span>
+            <div class="mf-card mb-3">
+                <div class="mf-card__head">
+                    <span class="mf-card__title">Money coming in</span>
+                    <span class="mf-kpi__sub">Only income you can count on sets the planned saving</span>
                 </div>
                 <div data-incomes>
                     @for (var i = 0; i < Model.Incomes.Count; i++)
@@ -66,11 +65,11 @@
                         <partial name="_PlanIncomeRow" model="row" />
                     }
                 </div>
-                <div class="card-body">
+                <div class="mf-card__body">
                     <button type="button" class="mf-btn mf-btn--sm mf-btn--outline" data-add="income-template"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add another source</button>
                     <span class="small text-muted ms-2">Money that comes and goes is shown as extra when it arrives, never counted in advance.</span>
                 </div>
-                <div class="card-body border-top" data-learner hidden>
+                <div class="border-top mt-2 pt-3" data-learner hidden>
                     <div class="d-flex flex-wrap gap-2 align-items-center">
                         <i class="bi bi-mortarboard" aria-hidden="true"></i>
                         <span class="small flex-grow-1">On pocket money or an allowance? Start with lines for school or university life: data and airtime, transport, lunch and snacks, supplies and fun. What is left is your saving jar.</span>
@@ -82,10 +81,10 @@
             </div>
 
             <div data-step data-step-title="What you spend">
-            <div class="card mb-3">
-                <div class="card-header">
-                    <span class="panel-title">Plan lines</span>
-                    <span class="panel-note">A category, a whole group, or someone's own spending</span>
+            <div class="mf-card mb-3">
+                <div class="mf-card__head">
+                    <span class="mf-card__title">Plan lines</span>
+                    <span class="mf-kpi__sub">A category, a whole group, or someone's own spending</span>
                 </div>
                 <div data-lines>
                     @for (var i = 0; i < Model.Lines.Count; i++)
@@ -100,7 +99,7 @@
                         <partial name="_PlanLineRow" model="row" />
                     }
                 </div>
-                <div class="card-body">
+                <div class="mf-card__body">
                     <button type="button" class="mf-btn mf-btn--sm mf-btn--outline" data-add="line-template"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a line</button>
                     <span class="small text-muted ms-2">Each expense counts on the most specific line: someone's line first, then a category, then a group. The rest shows as "Not in the plan".</span>
                 </div>
@@ -108,8 +107,8 @@
             </div>
 
             <div data-step data-step-title="Start and save">
-            <div class="card mb-3">
-                <div class="card-body">
+            <div class="mf-card mb-3">
+                <div class="mf-card__body">
                     <fieldset>
                         <legend class="form-label fw-semibold">When the changes start</legend>
                         <div class="form-check">
@@ -133,9 +132,9 @@
         </div>
 
         <div class="col-xl-4">
-            <div class="card mb-3 sticky-xl-top" aria-live="polite">
-                <div class="card-header"><span class="panel-title">Your plan so far</span></div>
-                <div class="card-body">
+            <div class="mf-card mb-3 sticky-xl-top" aria-live="polite">
+                <div class="mf-card__head"><span class="mf-card__title">Your plan so far</span></div>
+                <div class="mf-card__body">
                     <div class="stat-label">You can save</div>
                     <div class="stat-value num" data-saving>—</div>
                     <p class="small text-muted mb-2" data-saving-note></p>
@@ -149,19 +148,19 @@
                 </div>
             </div>
 
-            <div class="card mb-3" aria-live="polite">
-                <div class="card-header">
-                    <span class="panel-title">Your money coming in</span>
-                    <span class="panel-note">A month</span>
+            <div class="mf-card mb-3" aria-live="polite">
+                <div class="mf-card__head">
+                    <span class="mf-card__title">Your money coming in</span>
+                    <span class="mf-kpi__sub">A month</span>
                 </div>
                 <ul class="list-rows" data-income-summary></ul>
-                <div class="card-footer small text-muted">Counted money sets the plan. Extra money is shown when it arrives, and you choose where it goes.</div>
+                <div class="mf-help">Counted money sets the plan. Extra money is shown when it arrives, and you choose where it goes.</div>
             </div>
 
             @if (o.Versions.Any())
             {
-                <div class="card mb-3">
-                    <div class="card-header"><span class="panel-title">Versions</span></div>
+                <div class="mf-card mb-3">
+                    <div class="mf-card__head"><span class="mf-card__title">Versions</span></div>
                     <ul class="list-rows">
                         @foreach (var v in o.Versions)
                         {
@@ -177,7 +176,7 @@
                             </li>
                         }
                     </ul>
-                    <div class="card-footer small text-muted">A version that has planned an earlier cycle stays, so past cycles never change.</div>
+                    <div class="mf-help">A version that has planned an earlier cycle stays, so past cycles never change.</div>
                 </div>
             }
         </div>

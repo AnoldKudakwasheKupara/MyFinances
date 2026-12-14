@@ -8,20 +8,17 @@
     string Total(ConvertedTotal t) => Money.Format(t.Amount, t.Currency);
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Debts &amp; loans</h1>
-        <p class="page-lede">What you owe and what is owed to you. Repayments split principal from interest, so only interest counts as a cost or earnings.</p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-action="Create" asp-route-direction="OwedToMe"><i class="bi bi-person-down" aria-hidden="true"></i> Money owed to me</a>
-        <a class="mf-btn mf-btn--primary" asp-action="Create" asp-route-direction="IOwe"><i class="bi bi-plus-lg" aria-hidden="true"></i> Money I owe</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Debts &amp; loans</h1>
+    <span class="mf-help">What you owe and what is owed to you.</span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Create" asp-route-direction="OwedToMe"><i class="bi bi-person-down" aria-hidden="true"></i> Money owed to me</a>
+    <a class="mf-btn mf-btn--primary mf-btn--sm" asp-action="Create" asp-route-direction="IOwe"><i class="bi bi-plus-lg" aria-hidden="true"></i> Money I owe</a>
 </div>
 
 @if (!Model.IOwe.Any() && !Model.OwedToMe.Any())
 {
-    <div class="card">
+    <div class="mf-card">
         <div class="empty-state">
             <div class="empty-icon"><i class="bi bi-cash-coin" aria-hidden="true"></i></div>
             <div class="empty-title">No debts recorded</div>
@@ -31,22 +28,22 @@
     return;
 }
 
-<div class="stat-grid">
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">You owe</span><span class="stat-icon tone-rose"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Total(Model.TotalIOwe)</div>
-        <div class="stat-note">@(Model.TotalIOwe.IsComplete ? "Outstanding on active debts" : "Some debts have no rate to " + Model.TotalIOwe.Currency + " and are left out")</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Owed to you</span><span class="stat-icon tone-green"><i class="bi bi-arrow-down-left" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Total(Model.TotalOwedToMe)</div>
-        <div class="stat-note">@(Model.TotalOwedToMe.IsComplete ? "Outstanding on active loans you made" : "Some loans have no rate to " + Model.TotalOwedToMe.Currency + " and are left out")</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Overdue</span><span class="stat-icon tone-amber"><i class="bi bi-alarm" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@(Model.IOwe.Concat(Model.OwedToMe).Count(s => s.IsOverdue))</div>
-        <div class="stat-note">Past their due date with money outstanding</div>
-    </div>
+<div class="mf-tiles">
+    <section class="mf-card" aria-label="You owe">
+        <h2 class="mf-card__title">You owe</h2>
+        <div class="mf-kpi num">@Total(Model.TotalIOwe)</div>
+        <div class="mf-kpi__sub">@(Model.TotalIOwe.IsComplete ? "Outstanding on active debts" : "Some debts have no rate to " + Model.TotalIOwe.Currency + " and are left out")</div>
+    </section>
+    <section class="mf-card" aria-label="Owed to you">
+        <h2 class="mf-card__title">Owed to you</h2>
+        <div class="mf-kpi num">@Total(Model.TotalOwedToMe)</div>
+        <div class="mf-kpi__sub">@(Model.TotalOwedToMe.IsComplete ? "Outstanding on active loans you made" : "Some loans have no rate to " + Model.TotalOwedToMe.Currency + " and are left out")</div>
+    </section>
+    <section class="mf-card" aria-label="Overdue">
+        <h2 class="mf-card__title">Overdue</h2>
+        <div class="mf-kpi num">@(Model.IOwe.Concat(Model.OwedToMe).Count(s => s.IsOverdue))</div>
+        <div class="mf-kpi__sub">Past their due date with money outstanding</div>
+    </section>
 </div>
 
 @foreach (var (title, list) in new[] { ("Money I owe", Model.IOwe), ("Money owed to me", Model.OwedToMe) })
@@ -56,44 +53,30 @@
         continue;
     }
 
-    <div class="card mb-3">
-        <div class="card-header"><span class="panel-title">@title</span><span class="panel-note">@list.Count(s => s.Debt.Status == DebtStatus.Active) active</span></div>
-        <ul class="list-rows">
-            @foreach (var s in list)
-            {
-                var d = s.Debt;
-                <li class="list-row">
-                    <span class="cat-icon @(d.Direction == DebtDirection.IOwe ? "tone-rose" : "tone-green")"><i class="bi bi-@(d.Direction == DebtDirection.IOwe ? "bank" : "person-down")" aria-hidden="true"></i></span>
-                    <div class="list-row-main">
-                        <a class="list-row-title" asp-action="Details" asp-route-id="@d.Id">@d.Description</a>
-                        <span class="list-row-sub">
-                            @d.Counterparty · @d.Type.Text()
-                            @if (d.DueDate != null)
-                            {
-                                <span>· due @Preferences.Date(d.DueDate)</span>
-                            }
-                        </span>
-                        <div class="meter mt-2 @(d.Status == DebtStatus.Settled ? "is-done" : s.IsOverdue ? "is-over" : "")" style="max-width:360px">
-                            <span style="width:@(Math.Min(100, s.Percent).ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span>
-                        </div>
-                    </div>
-                    <div class="list-row-end">
-                        <div class="amount num">@Money.Format(s.Outstanding, d.Currency)</div>
+    <section class="mf-card mb-3">
+        <div class="mf-card__head"><h2 class="mf-card__title">@title</h2><span class="mf-kpi__sub">@list.Count(s => s.Debt.Status == DebtStatus.Active) active</span></div>
+        @foreach (var s in list)
+        {
+            var d = s.Debt;
+            var width = Math.Min(100, s.Percent).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            <div class="mf-plan @(s.IsOverdue ? "mf-plan--over" : "")">
+                <div class="mf-plan__top">
+                    <span>
+                        <a class="mf-table__name" asp-action="Details" asp-route-id="@d.Id">@d.Description</a>
                         @if (s.IsOverdue)
                         {
-                            <span class="mf-badge mf-badge--over">Overdue</span>
+                            <span class="mf-badge mf-badge--over ms-1">Overdue</span>
                         }
                         else if (d.Status != DebtStatus.Active)
                         {
-                            <span class="mf-badge mf-badge--ok">@d.Status.Text()</span>
+                            <span class="mf-badge mf-badge--ok ms-1">@d.Status.Text()</span>
                         }
-                        else
-                        {
-                            <span class="list-row-sub">@s.Percent.ToString("0")% repaid</span>
-                        }
-                    </div>
-                </li>
-            }
-        </ul>
-    </div>
+                    </span>
+                    <span class="num">@Money.Format(s.Outstanding, d.Currency)</span>
+                </div>
+                <div class="mf-plan__bar" role="progressbar" aria-valuenow="@((int)Math.Min(100, s.Percent))" aria-valuemin="0" aria-valuemax="100" aria-label="@d.Description: @s.Percent.ToString("0")% repaid" style="--pct: @width"><i></i></div>
+                <div class="mf-help">@d.Counterparty · @d.Type.Text()@(d.DueDate != null ? " · due " + Preferences.Date(d.DueDate) : "") · @s.Percent.ToString("0")% repaid</div>
+            </div>
+        }
+    </section>
 }

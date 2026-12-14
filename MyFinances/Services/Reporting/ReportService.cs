@@ -126,6 +126,55 @@ namespace MyFinances.Services.Reporting
             ("Last 12 months", new DateRange(Periods.MonthStart(today).AddMonths(-11), today))
         ];
 
+        /// <summary>
+        /// The headline figures and charts for the top of the Reports page,
+        /// from the same ledger the reports themselves are built from.
+        /// </summary>
+        public async Task<ReportOverview> OverviewAsync(DateRange range)
+        {
+            var settings = await _preferences.GetAsync();
+            var today = UserPreferences.Today;
+
+            var flows = await _analytics.FlowsAsync(range);
+            var before = await _analytics.FlowsAsync(Periods.Previous(range));
+
+            var categories = Analytics.ByCategory(flows, TransactionType.Expense)
+                .Where(t => t.Amount > 0)
+                .OrderByDescending(t => t.Amount)
+                .ToList();
+            var top = categories.Take(5).Select(t => (t.Name, t.Amount)).ToList();
+            var rest = categories.Skip(5).Sum(t => t.Amount);
+
+            if (rest > 0)
+                top.Add(("Other", rest));
+
+            var sixMonths = new DateRange(Periods.MonthStart(today).AddMonths(-5), today);
+            var months = await BuildAsync(Find("income-vs-expenses")!, sixMonths);
+
+            var cycle = (await _plans.CyclesAsync(new DateRange(today, today), today))
+                .FirstOrDefault(c => c.HasPlan && c.IsCurrent);
+
+            return new ReportOverview
+            {
+                Range = range,
+                Currency = settings.ReportingCurrency,
+                Income = flows.Income,
+                Spent = flows.Expenses,
+                IncomeBefore = before.Income,
+                SpentBefore = before.Expenses,
+                Categories = top,
+                Flows = months.Chart,
+                Plan = cycle?.Lines
+                    .Select(l => new PlanGap(l.Name, l.Amount, l.Spent))
+                    .OrderByDescending(g => Math.Abs(g.Over))
+                    .Take(6)
+                    .OrderByDescending(g => g.Over)
+                    .ToList() ?? new(),
+                PlanCurrency = cycle?.Currency ?? settings.ReportingCurrency,
+                Unconverted = flows.Unconverted
+            };
+        }
+
         /// <summary>The file name the website's export gives, without the extension.</summary>
         public static string ExportName(Report report) =>
             $"{report.Definition.Key}-{(report.Definition.UsesRange ? report.Range.Start.ToString("yyyy-MM-dd") + "-to-" : "")}{report.Range.End:yyyy-MM-dd}";
@@ -829,6 +878,7 @@ namespace MyFinances.Services.Reporting
             foreach (var budget in budgets)
             {
                 var window = Periods.BudgetWindow(budget, report.Range.Start);
+                ReportMeter? latest = null;
 
                 while (window.Start <= report.Range.End)
                 {
@@ -850,12 +900,24 @@ namespace MyFinances.Services.Reporting
                             ReportCell.Percent(status.Percent),
                             status.State switch { BudgetState.Over => "Over", BudgetState.Warning => "Near limit", _ => "On track" });
 
+                        var left = budget.Amount - spent;
+                        latest = new ReportMeter(
+                            budget.Name,
+                            $"{Money.Format(spent, budget.Currency)} of {Money.Format(budget.Amount, budget.Currency)} · " +
+                                $"{Money.Format(Math.Abs(left), budget.Currency)} {(left < 0 ? "over" : "left")}",
+                            status.Percent,
+                            left < 0);
+
                         if (unconverted > 0)
                             report.Notes.Add($"{budget.Name}, {window.Start:MMM yyyy}: {unconverted} expense(s) had no rate to {budget.Currency} and are not counted.");
                     }
 
                     window = Periods.BudgetWindow(budget, window.End.AddDays(1));
                 }
+
+                // The meter shows each budget's latest period in the dates chosen.
+                if (latest != null)
+                    report.Meters.Add(latest);
             }
 
             report.Notes.Add($"Near limit from {settings.BudgetWarningPercent}%, over from {settings.BudgetLimitPercent}%. Amounts are in each budget's own currency.");
@@ -938,6 +1000,15 @@ namespace MyFinances.Services.Reporting
                     ReportCell.Percent(g.Percent),
                     ReportCell.Money(inPeriod.GetValueOrDefault(g.Goal.Id), g.Goal.Currency),
                     g.Goal.TargetDate?.ToString("d MMM yyyy") ?? "—");
+
+                if (g.Goal.Status != GoalStatus.Cancelled)
+                {
+                    report.Meters.Add(new ReportMeter(
+                        g.Goal.Name,
+                        $"{Money.Format(g.Saved, g.Goal.Currency)} of {Money.Format(g.Goal.TargetAmount, g.Goal.Currency)}",
+                        g.Percent,
+                        false));
+                }
             }
 
             report.Notes.Add("Saved is everything put towards the goal to date; each goal is in its own currency.");

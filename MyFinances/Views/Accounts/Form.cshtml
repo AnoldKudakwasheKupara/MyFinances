@@ -6,19 +6,18 @@
     ViewData["Crumbs"] = new List<(string, string)> { ("Accounts", Url.Action("Index")!) };
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@ViewData["Title"]</h1>
-        <p class="page-lede">
-            @(editing
-                ? "Change the details. The balance always follows from the opening balance and the transactions since."
-                : "Enter the balance the account had on the day you start tracking it.")
-        </p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">@ViewData["Title"]</h1>
+    <span class="mf-help">
+        @(editing
+            ? "Change the details. The balance always follows from the opening balance and the transactions since."
+            : "Enter the balance the account had on the day you start tracking it.")
+
+    </span>
 </div>
 
-<div class="card form-card">
-    <div class="card-body">
+<div class="mf-card form-card">
+    <div class="mf-card__body">
 
         <form method="post" data-steps>
 

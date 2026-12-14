@@ -31,20 +31,17 @@
     string Inv(decimal v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">People</h1>
-        <p class="page-lede">Who owes you and whom you owe, person by person, with the net in each currency. Lending and borrowing are never counted as income or spending.</p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Lend</a>
-        <a class="mf-btn mf-btn--outline" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtIn"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Borrow</a>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">People</h1>
+    <span class="mf-help">Who owes you and whom you owe. Lending and borrowing are never counted as income or spending.</span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtOut"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Lend</a>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Transactions" asp-action="Create" asp-route-type="DebtIn"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Borrow</a>
 </div>
 
 @if (!Model.List.People.Any())
 {
-    <div class="card">
+    <div class="mf-card">
         <div class="empty-state">
             <div class="empty-icon"><i class="bi bi-people" aria-hidden="true"></i></div>
             <div class="empty-title">Nobody owes or is owed yet</div>
@@ -58,27 +55,27 @@
 @{
     var totals = Model.List.Totals;
 }
-<div class="stat-grid">
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Owed to you</span><span class="stat-icon tone-green"><i class="bi bi-arrow-down-left" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@foreach (var t in totals) { <span class="d-block">@Money.Format(t.OwedToMe, t.Currency)</span> }@if (!totals.Any()) { @("0") }</div>
-        <div class="stat-note">Outstanding on loans you made</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">You owe</span><span class="stat-icon tone-rose"><i class="bi bi-arrow-up-right" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@foreach (var t in totals) { <span class="d-block">@Money.Format(t.IOwe, t.Currency)</span> }@if (!totals.Any()) { @("0") }</div>
-        <div class="stat-note">Outstanding on what you borrowed</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-top"><span class="stat-label">Net</span><span class="stat-icon tone-teal"><i class="bi bi-people" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@foreach (var t in totals) { <span class="d-block">@Signed(t.Net, t.Currency)</span> }@if (!totals.Any()) { @("0") }</div>
-        <div class="stat-note">@(totals.Count > 1 ? "Each currency on its own, never added together" : "Owed to you less what you owe")@(Model.List.Overdue > 0 ? $" · {Model.List.Overdue} overdue" : "")</div>
-    </div>
+<div class="mf-tiles">
+    <section class="mf-card" aria-label="Owed to you">
+        <h2 class="mf-card__title">Owed to you</h2>
+        <div class="mf-kpi num">@foreach (var t in totals) { <span class="d-block">@Money.Format(t.OwedToMe, t.Currency)</span> }@if (!totals.Any()) { @("0") }</div>
+        <div class="mf-kpi__sub">Outstanding on loans you made</div>
+    </section>
+    <section class="mf-card" aria-label="You owe">
+        <h2 class="mf-card__title">You owe</h2>
+        <div class="mf-kpi num">@foreach (var t in totals) { <span class="d-block">@Money.Format(t.IOwe, t.Currency)</span> }@if (!totals.Any()) { @("0") }</div>
+        <div class="mf-kpi__sub">Outstanding on what you borrowed</div>
+    </section>
+    <section class="mf-card" aria-label="Net">
+        <h2 class="mf-card__title">Net</h2>
+        <div class="mf-kpi num">@foreach (var t in totals) { <span class="d-block">@Signed(t.Net, t.Currency)</span> }@if (!totals.Any()) { @("0") }</div>
+        <div class="mf-kpi__sub">@(totals.Count > 1 ? "Each currency on its own, never added together" : "Owed to you less what you owe")@(Model.List.Overdue > 0 ? $" · {Model.List.Overdue} overdue" : "")</div>
+    </section>
 </div>
 
 <div class="people-split">
-    <div class="card">
-        <div class="card-header">
+    <div class="mf-card">
+        <div class="mb-2">
             <div class="segmented" role="group" aria-label="Show">
                 <a class="@(Model.Show == "all" ? "active" : "")" asp-action="Index" asp-route-show="all" aria-current="@(Model.Show == "all" ? "true" : null)">Everyone</a>
                 <a class="@(Model.Show == "owe" ? "active" : "")" asp-action="Index" asp-route-show="owe" aria-current="@(Model.Show == "owe" ? "true" : null)">I owe</a>
@@ -130,8 +127,8 @@
         var repayable = open.GroupBy(d => (d.Direction, d.Currency)).Select(g => (g.Key.Direction, g.Key.Currency, Total: g.Sum(d => d.Outstanding))).ToList();
         var firstRepay = repayable.FirstOrDefault();
 
-        <div class="card" id="person">
-            <div class="card-body">
+        <div class="mf-card" id="person">
+            <div>
                 <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
                     <div>
                         <h2 class="page-heading" style="font-size:1.35rem">@p.Name</h2>
@@ -180,7 +177,7 @@
 
                 @if (p.ReminderDue)
                 {
-                    <div class="alert alert-warning" role="status"><i class="bi bi-bell" aria-hidden="true"></i> <span>Your reminder to ask @p.Name about the money is due.</span></div>
+                    <div class="mf-attn" role="status"><span class="mf-attn__dot mf-attn__dot--stretch"><i class="bi bi-bell" aria-hidden="true"></i></span><span class="mf-attn__body">Your reminder to ask @p.Name about the money is due.</span></div>
                 }
 
                 @if (s.Timeline.Any())
@@ -215,7 +212,7 @@
                 @if (repayable.Any())
                 {
                     <hr />
-                    <h3 class="panel-title mb-2" id="repay">Record repayment</h3>
+                    <h3 class="mf-card__title" id="repay">Record repayment</h3>
                     <form asp-action="Repay" asp-route-id="@p.CounterpartyId" method="post" class="row g-2">
                         <div class="col-12">
                             <label class="form-label" for="repay-which">Which way</label>
@@ -260,7 +257,7 @@
                 @if (open.Any(d => d.Direction == DebtDirection.OwedToMe))
                 {
                     <hr />
-                    <h3 class="panel-title mb-2" id="remind">Reminder to ask for repayment</h3>
+                    <h3 class="mf-card__title" id="remind">Reminder to ask for repayment</h3>
                     <form asp-action="Remind" asp-route-id="@p.CounterpartyId" method="post" class="d-flex gap-2 flex-wrap align-items-end">
                         <div>
                             <label class="form-label" for="remind-on">Remind me on</label>

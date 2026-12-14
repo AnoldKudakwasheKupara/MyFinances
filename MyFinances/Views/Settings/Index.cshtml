@@ -15,11 +15,9 @@
     };
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">Settings</h1>
-        <p class="page-lede">How MyFinances shows your money, and the lists behind it.</p>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">Settings</h1>
+    <span class="mf-help">How MyFinances shows your money.</span>
 </div>
 
 <div class="settings-grid mb-4">
@@ -44,8 +42,8 @@
 
         <div class="col-lg-6">
             <div class="mf-card" style="height:100%">
-                <div class="card-header"><span class="panel-title">You and your money</span></div>
-                <div class="card-body">
+                <div class="mf-card__head"><span class="mf-card__title">You and your money</span></div>
+                <div class="mf-card__body">
 
                     <div class="mb-3">
                         <label asp-for="FullName" class="form-label"></label>
@@ -90,8 +88,8 @@
 
         <div class="col-lg-6">
             <div class="mf-card" style="height:100%">
-                <div class="card-header"><span class="panel-title">Display</span></div>
-                <div class="card-body">
+                <div class="mf-card__head"><span class="mf-card__title">Display</span></div>
+                <div class="mf-card__body">
 
                     <div class="mb-3">
                         <label asp-for="Theme" class="form-label">Appearance</label>
@@ -139,8 +137,8 @@
                 <div class="mf-more__body"><div class="row g-3" style="padding-top:8px">
         <div class="col-lg-6">
             <div class="mf-card" style="height:100%">
-                <div class="card-header"><span class="panel-title">Budgets</span></div>
-                <div class="card-body">
+                <div class="mf-card__head"><span class="mf-card__title">Budgets</span></div>
+                <div class="mf-card__body">
                     <div class="row g-2">
                         <div class="col-sm-6">
                             <label asp-for="BudgetWarningPercent" class="form-label"></label>
@@ -160,8 +158,8 @@
 
         <div class="col-lg-6">
             <div class="mf-card" style="height:100%">
-                <div class="card-header"><span class="panel-title">Reminders</span></div>
-                <div class="card-body">
+                <div class="mf-card__head"><span class="mf-card__title">Reminders</span></div>
+                <div class="mf-card__body">
                     <div class="mb-3">
                         <label asp-for="BillReminderDays" class="form-label"></label>
                         <input asp-for="BillReminderDays" class="form-control" type="number" min="0" max="60" />
@@ -181,8 +179,8 @@
 
         <div class="col-lg-6">
             <div class="mf-card" style="height:100%">
-                <div class="card-header"><span class="panel-title">Watch list and tips</span></div>
-                <div class="card-body">
+                <div class="mf-card__head"><span class="mf-card__title">Watch list and tips</span></div>
+                <div class="mf-card__body">
                     <p class="small mb-3">Home lists what needs attention, at most five items. <a asp-controller="Watch" asp-action="Index">Choose what it watches</a>: mute a rule or change when it speaks up.</p>
                     <div class="form-check form-switch">
                         <input asp-for="TipsEnabled" class="form-check-input" role="switch" />

@@ -1,0 +1,30 @@
+@model IEnumerable<MyFinances.Services.AccountBalance>
+@using MyFinances.Services
+
+<table class="mf-table mf-table--stack">
+    <thead>
+        <tr>
+            <th>Account</th>
+            <th>Currency</th>
+            <th class="r">Balance</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in Model)
+        {
+            <tr class="@(item.Account.IsArchived ? "opacity-75" : "")">
+                <td class="mf-table__main">
+                    <div style="display:flex; align-items:center; gap:10px">
+                        <i class="bi bi-@Display.AccountIcon(item.Account.Type)" aria-hidden="true" style="color:var(--muted)"></i>
+                        <div>
+                            <a class="mf-table__name" asp-action="Details" asp-route-id="@item.Account.Id">@item.Account.Name</a>
+                            <small>@item.Account.Type.Text()@(item.Account.IsArchived ? " · archived" : "")</small>
+                        </div>
+                    </div>
+                </td>
+                <td data-label="Currency">@item.Currency</td>
+                <td data-label="Balance" class="r @(item.Balance < 0 ? "text-danger" : "")">@Money.Format(item.Balance, item.Currency)</td>
+            </tr>
+        }
+    </tbody>
+</table>

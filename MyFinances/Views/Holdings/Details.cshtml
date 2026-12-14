@@ -13,51 +13,51 @@
     var form = (MyFinances.ViewModels.ValuationFormViewModel)ViewData["Valuation"]!;
 }
 
-<div class="page-head">
-    <div>
-        <h1 class="page-heading">@h.Name</h1>
-        <p class="page-lede mt-1">
-            <span class="status-pill @(h.Kind == HoldingKind.Asset ? "tone-green" : "tone-rose")">@h.Kind</span>
-            @h.Category.Text()
-            @if (h.AcquiredOn != null)
-            {
-                <span>· acquired @Preferences.Date(h.AcquiredOn)</span>
-            }
-            @if (h.IsClosed)
-            {
-                <span class="mf-badge mf-badge--info ms-1">Sold or settled</span>
-            }
-        </p>
-    </div>
-    <div class="page-actions">
-        <a class="mf-btn mf-btn--outline" asp-action="Edit" asp-route-id="@h.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
-        <form asp-action="Delete" asp-route-id="@h.Id" method="post" class="d-inline" data-confirm="Delete @h.Name and its valuation history?">
-            <button type="submit" class="mf-btn mf-btn--danger"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
-        </form>
-    </div>
+<div class="mf-topline">
+    <h1 class="page-heading">@h.Name</h1>
+    <span class="mf-help">
+        <span class="status-pill @(h.Kind == HoldingKind.Asset ? "tone-green" : "tone-rose")">@h.Kind</span>
+        @h.Category.Text()
+        @if (h.AcquiredOn != null)
+        {
+            <span>· acquired @Preferences.Date(h.AcquiredOn)</span>
+        }
+        @if (h.IsClosed)
+        {
+            <span class="mf-badge mf-badge--info ms-1">Sold or settled</span>
+        }
+
+    </span>
+    <span class="mf-topline__spacer"></span>
+    <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Edit" asp-route-id="@h.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+    <form asp-action="Delete" asp-route-id="@h.Id" method="post" class="d-inline" data-confirm="Delete @h.Name and its valuation history?">
+        <button type="submit" class="mf-btn mf-btn--danger mf-btn--sm"><i class="bi bi-trash3" aria-hidden="true"></i> Delete</button>
+    </form>
 </div>
 
-<div class="stat-grid">
-    <div class="stat-card is-hero">
-        <div class="stat-top"><span class="stat-label">Current value</span><span class="stat-icon"><i class="bi bi-tag" aria-hidden="true"></i></span></div>
-        <div class="stat-value num">@Money.Format(latest?.Value ?? 0, h.Currency)</div>
-        <div class="stat-note">as of @Preferences.Date(latest?.Date)</div>
-    </div>
+<div class="mf-tiles">
+    <section class="mf-hero">
+        <div class="mf-hero__label">Current value</div>
+        <div class="mf-hero__figure num">@Money.Format(latest?.Value ?? 0, h.Currency)</div>
+        <div class="mf-hero__meta">as of @Preferences.Date(latest?.Date)</div>
+
+    </section>
     @if (first != null && latest != null && first != latest)
     {
         var change = latest.Value - first.Value;
-        <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Change since @Preferences.Date(first.Date)</span></div>
-            <div class="stat-value num @(change < 0 ? "text-danger" : "")">@Money.Signed(change, h.Currency)</div>
-            <div class="stat-note">@(first.Value == 0 ? "" : (change / first.Value * 100).ToString("+0.0;-0.0") + "%")</div>
-        </div>
+        <section class="mf-card">
+            <h2 class="mf-card__title">Change since @Preferences.Date(first.Date)</h2>
+            <div class="mf-kpi num @(change < 0 ? "text-danger" : "")">@Money.Signed(change, h.Currency)</div>
+            <div class="mf-kpi__sub">@(first.Value == 0 ? "" : (change / first.Value * 100).ToString("+0.0;-0.0") + "%")</div>
+
+        </section>
     }
     @if (cost?.Cost is { } total)
     {
-        <div class="stat-card">
-            <div class="stat-top"><span class="stat-label">Cost put in</span><span class="stat-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span></div>
-            <div class="stat-value num">@Money.Format(total, h.Currency)</div>
-            <div class="stat-note">
+        <section class="mf-card">
+            <h2 class="mf-card__title">Cost put in</h2>
+            <div class="mf-kpi num">@Money.Format(total, h.Currency)</div>
+            <div class="mf-kpi__sub">
                 @if (cost.AmountPutIn is { } putIn && cost.FromProjects != 0)
                 {
                     <span>@Money.Format(putIn, h.Currency) put in, plus @Money.Format(cost.FromProjects, h.Currency) spent on projects</span>
@@ -71,14 +71,16 @@
                     <span>The amount you put in</span>
                 }
             </div>
-        </div>
+
+        </section>
         @if (cost.Gain is { } gain)
         {
-            <div class="stat-card">
-                <div class="stat-top"><span class="stat-label">Gain or loss</span><span class="stat-icon"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span></div>
-                <div class="stat-value num @(gain < 0 ? "text-danger" : "")">@Money.Signed(gain, h.Currency)</div>
-                <div class="stat-note">@(gain < 0 ? "Lost" : "Gained") at the latest value@(cost.GainPercent is { } pct ? $" ({pct.ToString("+0.0;-0.0")}%)" : ""), in @h.Currency</div>
-            </div>
+            <section class="mf-card">
+                <h2 class="mf-card__title">Gain or loss</h2>
+                <div class="mf-kpi num @(gain < 0 ? "text-danger" : "")">@Money.Signed(gain, h.Currency)</div>
+                <div class="mf-kpi__sub">@(gain < 0 ? "Lost" : "Gained") at the latest value@(cost.GainPercent is { } pct ? $" ({pct.ToString("+0.0;-0.0")}%)" : ""), in @h.Currency</div>
+
+            </section>
         }
     }
 </div>
@@ -93,8 +95,8 @@
 
 <div class="row g-3">
     <div class="col-xl-7">
-        <div class="card">
-            <div class="card-header"><span class="panel-title">Valuation history</span></div>
+        <div class="mf-card">
+            <div class="mf-card__head"><span class="mf-card__title">Valuation history</span></div>
             <ul class="list-rows">
                 @foreach (var v in valuations)
                 {
@@ -123,8 +125,8 @@
         </div>
         @if (Model.Projects.Any())
         {
-            <div class="card mt-3">
-                <div class="card-header"><span class="panel-title">Projects that build it</span><span class="panel-note">Their spending is part of the cost</span></div>
+            <div class="mf-card mt-3">
+                <div class="mf-card__head"><span class="mf-card__title">Projects that build it</span><span class="mf-kpi__sub">Their spending is part of the cost</span></div>
                 <ul class="list-rows">
                     @foreach (var p in Model.Projects)
                     {
@@ -146,9 +148,9 @@
         }
     </div>
     <div class="col-xl-5">
-        <div class="card">
-            <div class="card-header"><span class="panel-title">Update the value</span></div>
-            <div class="card-body">
+        <div class="mf-card">
+            <div class="mf-card__head"><span class="mf-card__title">Update the value</span></div>
+            <div class="mf-card__body">
                 <form asp-action="Revalue" asp-route-id="@h.Id" method="post">
                     <div class="row g-2 mb-3">
                         <div class="col-7">
