@@ -301,10 +301,22 @@ namespace MyFinances.Services
                     // Checked here, before the goal's account is opened, so a refused date leaves nothing behind.
                     if (form.Date < other.OpeningDate)
                         return (null, $"{other.Name} was opened on {other.OpeningDate:d MMM yyyy}; the date cannot be earlier.");
-
-                    if (await OpenOwnAccountAsync(goal, other, form.Date, saved) is { } refused)
-                        return (null, refused);
                 }
+
+                // Money only moves if the account it leaves holds it: a goal never pushes an account below zero.
+                var source = form.Withdraw ? goal.AccountId : other.Id;
+
+                if (source is { } from && await new BalanceService(_context).BalanceAsync(from) is { } has && amount > has)
+                {
+                    var fromName = from == other.Id ? other.Name : goal.Account?.Name ?? "The goal's account";
+
+                    return (null,
+                        $"{fromName} has {Money.Format(Math.Max(0, has), goal.Currency)}, less than {Money.Format(amount, goal.Currency)}. " +
+                        "Record the money coming in first, or pick another account.");
+                }
+
+                if (goal.AccountId == null && await OpenOwnAccountAsync(goal, form.Date) is { } refused)
+                    return (null, refused);
 
                 move = new TransactionInput
                 {
@@ -355,12 +367,11 @@ namespace MyFinances.Services
         /// The first time money is moved into a goal that has no account,
         /// the goal gets a savings account of its own, so the account the
         /// money left goes down while net worth and saving stay right (a
-        /// move, not spending). What was set aside before moves with it,
-        /// from the same account, so the goal's account holds all it has
-        /// saved. The account is saved now so the transfers can point at
-        /// it; anything refused after that takes it away again.
+        /// move, not spending). Only the amount moved goes in: what was set
+        /// aside before stays as it is, since where it is kept is not known.
+        /// The account is saved now so the transfer can point at it.
         /// </summary>
-        private async Task<string?> OpenOwnAccountAsync(SavingsGoal goal, Account from, DateOnly date, decimal saved)
+        private async Task<string?> OpenOwnAccountAsync(SavingsGoal goal, DateOnly date)
         {
             var name = goal.Name.Trim() + " savings";
 
@@ -377,31 +388,7 @@ namespace MyFinances.Services
             goal.Account = own;
             await _context.SaveChangesAsync();
 
-            if (saved <= 0)
-                return null;
-
-            var earlier = await _ledger.BuildAsync(new TransactionInput
-            {
-                Type = TransactionType.Transfer,
-                Date = own.OpeningDate,
-                Amount = saved,
-                AccountId = from.Id,
-                ToAccountId = own.Id,
-                Description = "To goal: " + goal.Name + " (set aside before)"
-            });
-
-            if (earlier.Succeeded)
-            {
-                _context.Transactions.Add(earlier.Transaction!);
-                return null;
-            }
-
-            goal.AccountId = null;
-            goal.Account = null;
-            _context.Accounts.Remove(own);
-            await _context.SaveChangesAsync();
-
-            return earlier.Error;
+            return null;
         }
 
         // ---------- Earmarks ----------

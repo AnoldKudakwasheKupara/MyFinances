@@ -160,9 +160,9 @@ public sealed class GoalContributionPage : ContentPage, IQueryAttributable
 			foreach (var a in _choices)
 				_move.Items.Add(a.Name);
 
-			var already = _goal.Saved > 0 ? $", with the {Amounts.Format(_goal.Saved, _goal.Currency)} already set aside" : "";
+			var already = _goal.Saved > 0 ? $"; the {Amounts.Format(_goal.Saved, _goal.Currency)} set aside before stays as it is" : "";
 			_moveField.Children.Add(Parts.Field("Take the money from", _move,
-				$"Picking an account moves the money out of it into a savings account for this goal{already}. That account goes down, your net worth stays the same and nothing counts as spending."));
+				$"Picking an account moves this amount out of it into a savings account for this goal{already}. That account goes down, your net worth stays the same and nothing counts as spending."));
 		}
 		else
 		{

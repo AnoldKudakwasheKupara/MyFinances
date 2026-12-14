@@ -233,7 +233,7 @@
                                 }
                             </select>
                             <div class="form-text">
-                                Picking an account moves the money out of it into a savings account for this goal@(p.Saved > 0 ? $", with the {Money.Format(p.Saved, g.Currency)} already set aside" : "").
+                                Picking an account moves this amount out of it into a savings account for this goal@(p.Saved > 0 ? $"; the {Money.Format(p.Saved, g.Currency)} set aside before stays as it is" : "").
                                 That account goes down, your net worth stays the same and nothing counts as spending. When adding only; after that, withdrawing puts money back into the account you pick.
                             </div>
                         </div>

@@ -196,13 +196,14 @@ namespace MyFinances.Tests
             var moved = await ContributeAsync(client, goal, new ContributionRequest { Amount = 60, OtherAccountId = bank, Date = Today });
             Assert.True(moved.StatusCode == HttpStatusCode.OK, await moved.Content.ReadAsStringAsync());
 
-            // The goal now has its own savings account holding all it has saved; the bank paid for both.
+            // The goal now has its own savings account. Only the 60 moved: the 40 set aside before is not taken from
+            // the bank, since where it is kept is not known (3.4 took it, and pushed a nearly empty account far below zero).
             var detail = (await client.GetFromJsonAsync<GoalDetailResponse>($"/api/v1/goals/{goal}", Json))!;
             var own = Assert.IsType<int>(detail.Goal.AccountId);
             Assert.Equal("Holiday savings", detail.Goal.AccountName);
             Assert.Equal(100m, detail.Goal.Saved);
-            Assert.Equal(900m, await BalanceAsync(client, bank));
-            Assert.Equal(100m, await BalanceAsync(client, own));
+            Assert.Equal(940m, await BalanceAsync(client, bank));
+            Assert.Equal(60m, await BalanceAsync(client, own));
 
             // A move, not spending: the total across accounts (net worth) is unchanged and nothing is an expense or income.
             var accounts = (await client.GetFromJsonAsync<List<AccountResponse>>("/api/v1/accounts", Json))!;
@@ -212,9 +213,28 @@ namespace MyFinances.Tests
             // Withdrawing now puts money back into the account picked.
             var back = await ContributeAsync(client, goal, new ContributionRequest { Amount = 25, Withdraw = true, OtherAccountId = bank, Date = Today });
             Assert.Equal(HttpStatusCode.OK, back.StatusCode);
-            Assert.Equal(925m, await BalanceAsync(client, bank));
-            Assert.Equal(75m, await BalanceAsync(client, own));
+            Assert.Equal(965m, await BalanceAsync(client, bank));
+            Assert.Equal(35m, await BalanceAsync(client, own));
             Assert.Equal(75m, (await client.GetFromJsonAsync<GoalDetailResponse>($"/api/v1/goals/{goal}", Json))!.Goal.Saved);
+        }
+
+        [Fact]
+        public async Task A_goal_never_takes_more_than_an_account_holds()
+        {
+            var client = await SignedInAsync();
+            var wallet = await AccountAsync(client, "EcoCash", 72);
+            var goal = await GoalAsync(client, "Car", 10000, accountId: null);
+
+            var tooMuch = await ContributeAsync(client, goal, new ContributionRequest { Amount = 100, OtherAccountId = wallet, Date = Today });
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, tooMuch.StatusCode);
+            Assert.StartsWith("EcoCash has $72.00, less than $100.00",
+                (await tooMuch.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("title").GetString());
+
+            // Refused before anything was made: no account opened for the goal, nothing moved.
+            var detail = (await client.GetFromJsonAsync<GoalDetailResponse>($"/api/v1/goals/{goal}", Json))!;
+            Assert.Null(detail.Goal.AccountId);
+            Assert.Single((await client.GetFromJsonAsync<List<AccountResponse>>("/api/v1/accounts", Json))!);
+            Assert.Equal(72m, await BalanceAsync(client, wallet));
         }
 
         [Fact]
