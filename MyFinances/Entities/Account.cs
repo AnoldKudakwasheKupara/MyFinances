@@ -43,6 +43,14 @@ namespace MyFinances.Entities
         /// </summary>
         public bool IsAutomatic { get; set; }
 
+        /// <summary>
+        /// Made for a saving goal the first time money was moved into it
+        /// (see GoalService). Its money is set aside, not available, so it
+        /// is left out of the Accounts list and its totals and shown on
+        /// the goal instead. It still counts in net worth and saving.
+        /// </summary>
+        public bool IsForGoal { get; set; }
+
         public DateTime CreatedAt { get; set; }
 
         public DateTime UpdatedAt { get; set; }

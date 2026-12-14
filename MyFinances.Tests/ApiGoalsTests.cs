@@ -209,6 +209,10 @@ namespace MyFinances.Tests
             var accounts = (await client.GetFromJsonAsync<List<AccountResponse>>("/api/v1/accounts", Json))!;
             Assert.Equal(1000m, accounts.Sum(a => a.Balance));
             Assert.Equal(AccountType.Savings, accounts.Single(a => a.Id == own).Type);
+            // The goal's account is set aside, not available: marked for the goal and left out of the Accounts totals.
+            Assert.True(accounts.Single(a => a.Id == own).ForGoal);
+            Assert.False(accounts.Single(a => a.Id == bank).ForGoal);
+            Assert.Equal(940m, (await client.GetFromJsonAsync<AccountTotalsResponse>("/api/v1/accounts/totals", Json))!.Total);
 
             // Withdrawing now puts money back into the account picked.
             var back = await ContributeAsync(client, goal, new ContributionRequest { Amount = 25, Withdraw = true, OtherAccountId = bank, Date = Today });

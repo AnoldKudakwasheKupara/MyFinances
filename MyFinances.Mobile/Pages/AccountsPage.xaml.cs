@@ -65,10 +65,11 @@ public partial class AccountsPage : ContentPage
 	private void Show()
 	{
 		var totals = _totals;
-		var active = _accounts.Where(a => !a.IsArchived).ToList();
+		// Accounts made for saving goals are shown on the goal, as on the website.
+		var active = _accounts.Where(a => !a.IsArchived && !a.ForGoal).ToList();
 		var archived = _accounts.Where(a => a.IsArchived).ToList();
 
-		Empty.IsVisible = _accounts.Count == 0;
+		Empty.IsVisible = _accounts.Count(a => !a.ForGoal) == 0;
 		TotalCard.IsVisible = active.Count > 0 && totals != null;
 
 		if (totals != null)

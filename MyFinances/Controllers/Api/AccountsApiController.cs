@@ -121,7 +121,7 @@ namespace MyFinances.Controllers.Api
 
             return new AccountResponse(
                 a.Id, a.ClientId, a.Name, a.Type, a.Currency, a.OpeningBalance, a.OpeningDate,
-                a.Description, a.IsArchived, b.Balance, currencyLocked);
+                a.Description, a.IsArchived, b.Balance, currencyLocked, a.IsForGoal);
         }
     }
 }

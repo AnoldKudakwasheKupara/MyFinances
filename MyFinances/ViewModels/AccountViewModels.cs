@@ -38,6 +38,9 @@ namespace MyFinances.ViewModels
 
         public List<AccountBalance> Archived { get; init; } = new();
 
+        /// <summary>Accounts made for saving goals: left out of the list and totals, named in a note.</summary>
+        public List<AccountBalance> HeldForGoals { get; init; } = new();
+
         public Dictionary<Currency, decimal> ByCurrency { get; init; } = new();
 
         public ConvertedTotal Total { get; init; } = new();

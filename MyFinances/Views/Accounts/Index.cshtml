@@ -12,7 +12,7 @@
     <a class="mf-btn mf-btn--primary mf-btn--sm" asp-action="Create"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add account</a>
 </div>
 
-@if (!Model.Active.Any() && !Model.Archived.Any())
+@if (!Model.Active.Any() && !Model.Archived.Any() && !Model.HeldForGoals.Any())
 {
     <div class="mf-card">
         <div class="empty-state">
@@ -63,6 +63,15 @@
     <section class="mf-card mf-card--flush" aria-label="Accounts">
         <partial name="_AccountTable" model="Model.Active" />
     </section>
+}
+
+@if (Model.HeldForGoals.Any())
+{
+    <p class="mf-help mt-3">
+        <i class="bi bi-piggy-bank" aria-hidden="true"></i>
+        Not listed: @string.Join(", ", Model.HeldForGoals.GroupBy(b => b.Currency).Select(g => Money.Format(g.Sum(b => b.Balance), g.Key))) set aside for saving goals.
+        It still counts in your net worth. <a asp-controller="Goals" asp-action="Index">See your goals</a>
+    </p>
 }
 
 @if (Model.Archived.Any())

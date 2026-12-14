@@ -381,7 +381,8 @@ namespace MyFinances.Services
                 Type = AccountType.Savings,
                 Currency = goal.Currency,
                 OpeningBalance = 0,
-                OpeningDate = date
+                OpeningDate = date,
+                IsForGoal = true
             };
 
             _context.Accounts.Add(own);

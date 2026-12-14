@@ -101,7 +101,8 @@ namespace MyFinances.Contracts
         string? Description,
         bool IsArchived,
         decimal Balance,
-        bool CurrencyLocked);
+        bool CurrencyLocked,
+        bool ForGoal = false);
 
     /// <summary>
     /// What the active accounts hold: in total, in the reporting

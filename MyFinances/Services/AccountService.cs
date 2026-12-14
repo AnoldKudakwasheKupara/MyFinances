@@ -30,7 +30,8 @@ namespace MyFinances.Services
             var rates = await _currency.LoadAsync();
             var balances = await _balances.BalancesAsync();
 
-            var active = balances.Where(b => !b.Account.IsArchived).ToList();
+            // Money in a goal's own account is set aside, not available: it is shown on the goal instead.
+            var active = balances.Where(b => !b.Account.IsArchived && !b.Account.IsForGoal).ToList();
 
             var total = new ConvertedTotal { Currency = settings.ReportingCurrency };
 
@@ -41,6 +42,7 @@ namespace MyFinances.Services
             {
                 Active = active,
                 Archived = balances.Where(b => b.Account.IsArchived).ToList(),
+                HeldForGoals = balances.Where(b => !b.Account.IsArchived && b.Account.IsForGoal).ToList(),
                 ByCurrency = active
                     .GroupBy(b => b.Currency)
                     .OrderBy(g => g.Key)
