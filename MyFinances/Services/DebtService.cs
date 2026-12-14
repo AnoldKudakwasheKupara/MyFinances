@@ -185,8 +185,11 @@ namespace MyFinances.Services
             if (principal < 0 || interest < 0 || principal + interest <= 0)
                 return ServiceResult.Refused("Enter the principal, the interest, or both.");
 
-            if (principal > standing.Outstanding)
-                return ServiceResult.Refused($"Only {Money.Format(standing.Outstanding, debt.Currency)} is outstanding.");
+            // Paid more than is owed: the debt settles at what was owed and the
+            // extra is interest on it, income when lent and an expense when borrowed.
+            var extra = Math.Max(0, principal - standing.Outstanding);
+            principal -= extra;
+            interest += extra;
 
             var payment = new DebtPayment
             {
@@ -258,10 +261,17 @@ namespace MyFinances.Services
 
             await _context.SaveChangesAsync();
 
-            return ServiceResult.Ok(debt.Status == DebtStatus.Settled
+            var message = debt.Status == DebtStatus.Settled
                 ? "Payment recorded. This debt is now settled."
-                : $"Payment recorded. {Money.Format(standing.Outstanding - principal, debt.Currency)} is still outstanding.");
+                : $"Payment recorded. {Money.Format(standing.Outstanding - principal, debt.Currency)} is still outstanding.";
+
+            return ServiceResult.Ok(extra > 0 ? message + " " + ExtraNote(extra, debt.Currency, debt.Direction) : message);
         }
+
+        /// <summary>What happened to money paid beyond what was owed.</summary>
+        public static string ExtraNote(decimal extra, Currency currency, DebtDirection direction) =>
+            $"The extra {Money.Format(extra, currency)} is recorded as interest " +
+            (direction == DebtDirection.OwedToMe ? "you earned." : "you paid.");
 
         public async Task<ServiceResult> RemovePaymentAsync(int id, int paymentId)
         {

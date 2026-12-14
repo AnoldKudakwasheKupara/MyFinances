@@ -138,9 +138,6 @@ namespace MyFinances.Tests
             Assert.Equal(25, february.Expenses);
             Assert.Equal(400, february.DebtOut);
 
-            var overpay = await me.Debts.PayAsync(debt.Id.Value, new DebtPaymentFormViewModel { Principal = 601, Date = new DateOnly(2026, 3, 5) });
-            Assert.False(overpay.Succeeded);
-
             await me.Debts.PayAsync(debt.Id.Value, new DebtPaymentFormViewModel { Principal = 600, Date = new DateOnly(2026, 3, 5) });
             Assert.Equal(DebtStatus.Settled, (await me.Debts.StandingAsync(debt.Id.Value))!.Debt.Status);
             Assert.Equal(575, await me.BalanceAsync(bank));

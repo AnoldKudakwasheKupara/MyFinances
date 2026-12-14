@@ -169,7 +169,7 @@ namespace MyFinances.Tests
         }
 
         [Fact]
-        public async Task Lending_without_a_person_or_with_too_much_repaid_is_refused()
+        public async Task Lending_without_a_person_is_refused_and_repaying_too_much_counts_the_extra_as_interest()
         {
             var (mine, _) = await SignedInAsync();
 
@@ -186,11 +186,14 @@ namespace MyFinances.Tests
             {
                 Direction = DebtDirection.IOwe, Currency = Currency.USD, Amount = 81, Date = Today
             }, Json);
-            Assert.Equal(HttpStatusCode.UnprocessableEntity, tooMuch.StatusCode);
+            Assert.True(tooMuch.IsSuccessStatusCode, await tooMuch.Content.ReadAsStringAsync());
+            Assert.Contains("extra $1.00 is recorded as interest you paid", await tooMuch.Content.ReadAsStringAsync());
 
             var person = (await mine.GetFromJsonAsync<PersonLedgerResponse>($"/api/v1/people/{id}", Json))!;
-            Assert.Equal(PersonStanding.YouOwe, person.Person.Standing);
-            Assert.Equal(-80m, person.Person.Amounts.Single().Net);
+            var debt = person.Debts.Single();
+            Assert.Equal(DebtStatus.Settled, debt.Status);
+            Assert.Equal(80m, debt.PrincipalPaid);
+            Assert.Equal(1m, debt.InterestPaid);
         }
 
         // ---------- Helpers ----------

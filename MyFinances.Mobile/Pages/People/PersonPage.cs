@@ -328,7 +328,7 @@ public sealed class PersonPage : ContentPage, IQueryAttributable
 		}
 
 		var all = $"All of it: {Amounts.Format(group.Total, group.Currency)}";
-		const string part = "Part of it…";
+		const string part = "Another amount…";
 		var how = await DisplayActionSheetAsync(Label(group), "Cancel", null, all, part);
 
 		decimal amount;
@@ -340,15 +340,16 @@ public sealed class PersonPage : ContentPage, IQueryAttributable
 		}
 		else if (how == part)
 		{
-			var typed = await DisplayPromptAsync("How much?", $"Up to {Amounts.Format(group.Total, group.Currency)}", "Next", "Cancel",
+			var typed = await DisplayPromptAsync("How much?",
+				$"{Amounts.Format(group.Total, group.Currency)} is open. Anything above it is counted as interest.", "Next", "Cancel",
 				keyboard: Keyboard.Numeric, maxLength: 16);
 
 			if (typed == null)
 				return;
 
-			if (!decimal.TryParse(typed.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out amount) || amount <= 0 || amount > group.Total)
+			if (!decimal.TryParse(typed.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out amount) || amount <= 0)
 			{
-				await DisplayAlertAsync("Not recorded", $"Enter an amount above zero, up to {Amounts.Format(group.Total, group.Currency)}.", "OK");
+				await DisplayAlertAsync("Not recorded", "Enter an amount above zero.", "OK");
 				return;
 			}
 

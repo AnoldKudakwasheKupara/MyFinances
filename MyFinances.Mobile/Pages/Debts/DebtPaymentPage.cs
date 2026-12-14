@@ -138,7 +138,8 @@ public sealed class DebtPaymentPage : ContentPage, IQueryAttributable
 		_principal.Text = details.SuggestedPrincipal > 0 ? Parts.AmountText(details.SuggestedPrincipal) : null;
 		_accountLabel.Text = iOwe ? "Paid from" : "Paid into";
 		_accountHint.Text = "Picking an account writes the principal as a debt movement and the interest as " +
-			(iOwe ? "an expense" : "income") + " — so pick one only if you have not recorded the payment already.";
+			(iOwe ? "an expense" : "income") + " — so pick one only if you have not recorded the payment already. " +
+			"A principal above what is outstanding settles the debt; the extra is counted as interest.";
 
 		// Only accounts in the debt's currency can carry its money.
 		_choosable = accounts.Where(a => !a.IsArchived && a.Currency == d.Currency).OrderBy(a => a.Name).ToList();

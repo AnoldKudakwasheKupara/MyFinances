@@ -386,8 +386,8 @@ namespace MyFinances.Services
                     : $"You owe {party.Name} nothing in {request.Currency}.");
             }
 
-            if (amount > total)
-                return ServiceResult.Refused($"Only {Money.Format(total, request.Currency)} is outstanding.");
+            // More than is owed settles everything; the extra goes on the last loan paid, as interest.
+            var extra = Math.Max(0, amount - total);
 
             if (request.AccountId != null)
             {
@@ -419,7 +419,7 @@ namespace MyFinances.Services
                         if (left <= 0)
                             break;
 
-                        var part = Math.Min(left, s.Outstanding);
+                        var part = s == open[^1] ? left : Math.Min(left, s.Outstanding);
 
                         var paid = await _debts.PayAsync(s.Debt.Id, new DebtPaymentFormViewModel
                         {
@@ -450,9 +450,13 @@ namespace MyFinances.Services
 
             if (still <= 0)
             {
-                return ServiceResult.Ok(toMe
+                var settled = toMe
                     ? $"{party.Name} repaid {money}. Everything in {request.Currency} is settled."
-                    : $"You repaid {money}. Everything in {request.Currency} is settled.");
+                    : $"You repaid {money}. Everything in {request.Currency} is settled.";
+
+                return ServiceResult.Ok(extra > 0
+                    ? settled + " " + DebtService.ExtraNote(extra, request.Currency, request.Direction)
+                    : settled);
             }
 
             var rest = Money.Format(still, request.Currency);

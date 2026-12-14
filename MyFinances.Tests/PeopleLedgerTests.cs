@@ -56,14 +56,6 @@ namespace MyFinances.Tests
             Assert.Equal(-50m, usd.Net);
             Assert.Equal(1000m - 200 + 220, await me.BalanceAsync(bank));
 
-            // Refused beyond what is open, and nothing is half-recorded.
-            var tooMuch = await me.People.RepayAsync(a.CounterpartyId, new PersonRepayRequest
-            {
-                Direction = DebtDirection.OwedToMe, Currency = Currency.USD, Amount = 31, AccountId = bank, Date = Today
-            });
-            Assert.False(tooMuch.Succeeded);
-            Assert.Equal(2, await me.Db.DebtPayments.CountAsync());
-
             // The history has the loans, the second marked as lent while still owed, and the repayments with the note.
             var ledger = (await me.People.LedgerAsync(a.CounterpartyId))!;
             Assert.Contains(ledger.Timeline, e => e.Kind == PersonEventKind.Lent && e.StillOwedBefore && e.Title.Contains("more"));

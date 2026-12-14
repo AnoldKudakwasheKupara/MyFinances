@@ -123,7 +123,7 @@
                     <div class="row g-2 mb-3">
                         <div class="col-6">
                             <label asp-for="Form.Principal" class="form-label">Principal (@d.Currency)</label>
-                            <input asp-for="Form.Principal" class="form-control num" type="number" step="0.01" min="0" max="@s.Outstanding.ToString("0.00")" />
+                            <input asp-for="Form.Principal" class="form-control num" type="number" step="0.01" min="0" />
                         </div>
                         <div class="col-6">
                             <label asp-for="Form.Interest" class="form-label">Interest (@d.Currency)</label>
@@ -148,6 +148,7 @@
                         <div class="form-text">
                             Picking an account writes the principal as a debt movement and the interest as
                             @(iOwe ? "an expense" : "income") — so pick one only if you have not recorded the payment already.
+                            A principal above the @Money.Format(s.Outstanding, d.Currency) outstanding settles the debt; the extra is counted as interest.
                         </div>
                     </div>
 

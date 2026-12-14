@@ -103,6 +103,28 @@ namespace MyFinances.Tests
         }
 
         [Fact]
+        public async Task Paying_back_more_than_was_lent_settles_it_and_counts_the_extra_as_interest_earned()
+        {
+            var client = await SignedInAsync();
+            var account = await AccountAsync(client, "EcoCash", 100m);
+            var debt = await CreateAsync(client, Loan(DebtDirection.OwedToMe, 25m));
+
+            var paid = await PayAsync(client, debt.Debt.Id, new DebtPaymentRequest
+            {
+                Date = new DateOnly(2026, 11, 1),
+                Principal = 26m,
+                AccountId = account
+            });
+
+            Assert.Equal(DebtStatus.Settled, paid.Debt.Status);
+            Assert.Equal(0m, paid.Debt.Outstanding);
+            Assert.Equal(25m, paid.Debt.PrincipalPaid);
+            Assert.Equal(1m, paid.Debt.InterestPaid);
+            Assert.Equal(26m, Assert.Single(paid.Payments).Total);
+            Assert.Equal(126m, await BalanceAsync(client, account));
+        }
+
+        [Fact]
         public async Task A_payment_through_an_account_is_written_to_the_ledger()
         {
             var client = await SignedInAsync();
@@ -130,16 +152,16 @@ namespace MyFinances.Tests
         }
 
         [Fact]
-        public async Task Paying_more_than_is_outstanding_is_refused()
+        public async Task Paying_more_than_is_owed_settles_it_and_counts_the_extra_as_interest_paid()
         {
             var client = await SignedInAsync();
             var debt = await CreateAsync(client, Loan(DebtDirection.IOwe, 100m));
 
-            var response = await client.PostAsJsonAsync($"/api/v1/debts/{debt.Debt.Id}/payments",
-                new DebtPaymentRequest { Date = new DateOnly(2026, 11, 1), Principal = 150m }, Json);
+            var paid = await PayAsync(client, debt.Debt.Id, new DebtPaymentRequest { Date = new DateOnly(2026, 11, 1), Principal = 150m });
 
-            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
-            Assert.Contains("outstanding", (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("title").GetString());
+            Assert.Equal(DebtStatus.Settled, paid.Debt.Status);
+            Assert.Equal(100m, paid.Debt.PrincipalPaid);
+            Assert.Equal(50m, paid.Debt.InterestPaid);
         }
 
         [Fact]

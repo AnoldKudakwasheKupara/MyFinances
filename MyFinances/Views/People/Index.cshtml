@@ -230,7 +230,7 @@
                         <div class="col-6">
                             <label class="form-label" for="repay-amount">Amount</label>
                             <input class="form-control num" id="repay-amount" name="Amount" type="number" step="0.01" min="0.01" value="@(TempData["RepayAmount"] as string ?? Inv(firstRepay.Total))" inputmode="decimal" required data-repay-amount />
-                            <div class="form-text">The full amount is filled in; change it for a part payment.</div>
+                            <div class="form-text">The full amount is filled in; change it for a part payment. Anything above what is owed is counted as interest.</div>
                         </div>
                         <div class="col-6">
                             <label class="form-label" for="repay-date">Date</label>
