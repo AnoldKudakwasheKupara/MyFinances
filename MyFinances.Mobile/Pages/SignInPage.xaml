@@ -21,7 +21,7 @@
                 <Path Data="M 420 0 C 300 90, 330 190, 210 300" Stroke="{StaticResource Beige}" StrokeThickness="1.5" Opacity="0.5" />
                 <VerticalStackLayout Padding="28,104,28,0" Spacing="22">
                     <HorizontalStackLayout Spacing="12">
-                        <Label Text="&#xf555;" FontFamily="FA" FontSize="26" TextColor="{StaticResource Beige}" VerticalOptions="Center" />
+                        <Image Source="logo_mark.png" HeightRequest="30" WidthRequest="34" VerticalOptions="Center" />
                         <VerticalStackLayout Spacing="3" VerticalOptions="Center">
                             <Label Text="MyFinances" FontFamily="MontserratBold" FontSize="20" TextColor="White" />
                             <Label Text="PERSONAL FINANCE" FontFamily="MontserratSemiBold" FontSize="10" CharacterSpacing="2" TextColor="{StaticResource Beige}" />

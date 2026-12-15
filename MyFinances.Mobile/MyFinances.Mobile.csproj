@@ -27,17 +27,17 @@
 		  1.1 and so on); ApplicationVersion is Google Play's whole number and must
 		  go up by at least one with every upload.
 		-->
-		<ApplicationDisplayVersion>3.7</ApplicationDisplayVersion>
-		<ApplicationVersion>42</ApplicationVersion>
+		<ApplicationDisplayVersion>3.8</ApplicationDisplayVersion>
+		<ApplicationVersion>43</ApplicationVersion>
 
 		<!-- Android 8.0 and newer. -->
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">26.0</SupportedOSPlatformVersion>
 	</PropertyGroup>
 
 	<ItemGroup>
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0C4A40" />
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#2F3B8F" />
 
-		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0C4A40" BaseSize="128,128" />
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#2F3B8F" BaseSize="128,128" />
 
 		<MauiImage Include="Resources\Images\*" />
 

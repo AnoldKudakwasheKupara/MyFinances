@@ -25,7 +25,7 @@ public sealed class AndroidNotifier : INotifier
 	internal const string KeyExtra = "reminder_key";
 
 	private const long Every = 3 * 60 * 60 * 1000L;
-	private const int Green = unchecked((int)0xFF0C4A40);
+	private const int Brand = unchecked((int)0xFF2F3B8F);
 
 	private static Context Context => Android.App.Application.Context;
 
@@ -54,7 +54,7 @@ public sealed class AndroidNotifier : INotifier
 			.SetContentTitle(reminder.Title)
 			.SetContentText(reminder.Detail)
 			.SetStyle(new NotificationCompat.BigTextStyle().BigText(reminder.Detail))
-			.SetColor(Green)
+			.SetColor(Brand)
 			.SetContentIntent(open)
 			.SetAutoCancel(true);
 
@@ -120,7 +120,7 @@ public sealed class AndroidNotifier : INotifier
 		var builder = new NotificationCompat.Builder(Context, Channel)
 			.SetSmallIcon(Resource.Drawable.notification_icon)
 			.SetContentTitle(title)
-			.SetColor(Green)
+			.SetColor(Brand)
 			.SetContentIntent(OpenIntent(number, billId == null ? null : "bills", billId))
 			.SetAutoCancel(true)
 			.SetOnlyAlertOnce(true)

@@ -59,6 +59,10 @@ header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--b
 header.top .wrap{display:flex;align-items:center;gap:var(--s4);height:56px}
 .brandmark{font:800 19px var(--font-display);letter-spacing:-.03em}
 .brandmark b{color:var(--brand-ink)}
+.mf-logo{height:1em;width:1.135em;margin-right:.4em;vertical-align:-.08em;color:var(--brand-ink)}
+:root[data-theme="dark"] .mf-logo{color:var(--ink)}
+.brandmark[style*="#fff"] .mf-logo,.logo-tile .mf-logo{color:#fff}
+.logo-tile{width:96px;height:96px;border-radius:25%;background:#2F3B8F;display:grid;place-items:center}.logo-tile .mf-logo{width:63px;height:56px;margin:0}.logo-tile.s{width:32px;height:32px}.logo-tile.s .mf-logo{width:21px;height:18.5px}
 header.top nav{display:flex;gap:var(--s2);overflow-x:auto;flex:1;scrollbar-width:none}
 header.top nav a{white-space:nowrap;font-size:13px;font-weight:700;color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:var(--r-pill)}
 header.top nav a:hover{background:var(--surface-2);color:var(--ink)}
@@ -547,6 +551,7 @@ main.doc{min-width:0}
 <!-- ICON SET: one line family, 24 grid, 2px round stroke, currentColor. -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <!-- icons:begin -->
+  <symbol id="mf-logo" viewBox="11 13 42 37"><rect x="12" y="36" width="11" height="13" rx="5" fill="currentColor"/><rect x="26.5" y="28" width="11" height="21" rx="5" fill="currentColor"/><rect x="41" y="29" width="11" height="20" rx="5" fill="currentColor"/><circle cx="46.5" cy="20" r="6" fill="var(--accent)"/></symbol>
   <symbol id="alarm-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" /> <path d="M12 9v4l2 2" /> <path d="M5 3 2 6" /> <path d="m22 6-3-3" /> <path d="M6.38 18.7 4 21" /> <path d="M17.64 18.67 20 21" /></symbol>
   <symbol id="archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1" /> <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" /> <path d="M10 12h4" /></symbol>
   <symbol id="arrow-down" viewBox="0 0 24 24"><path d="M12 5v14" /> <path d="m19 12-7 7-7-7" /></symbol>
@@ -691,7 +696,7 @@ main.doc{min-width:0}
   <symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 8l9 6 9-6"/></symbol>
 </svg>
 
-<header class="top"><div class="wrap"><div class="brandmark">My<b>Finances</b></div><span style="flex:1"></span><button class="menu-btn" id="menu" type="button" aria-controls="toc" aria-expanded="false"><svg class="i sm"><use href="#list"/></svg>Contents</button><button class="theme" id="toggle" type="button">Dark</button></div></header>
+<header class="top"><div class="wrap"><div class="brandmark"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b>Finances</b></div><span style="flex:1"></span><button class="menu-btn" id="menu" type="button" aria-controls="toc" aria-expanded="false"><svg class="i sm"><use href="#list"/></svg>Contents</button><button class="theme" id="toggle" type="button">Dark</button></div></header>
 <div class="shell">
 <aside class="toc" id="toc" aria-label="Contents">
 <details class="grp" open><summary>How it should work</summary>
@@ -704,7 +709,7 @@ main.doc{min-width:0}
 <a href="#colour" data-sec="colour">Colour</a>
 <a href="#money" data-sec="money">Money meaning</a>
 <a href="#type" data-sec="type">Type</a>
-<a href="#icons" data-sec="icons">Icons</a>
+<a href="#icons" data-sec="icons">Logo &amp; icons</a>
 <a href="#shape" data-sec="shape">Shape and motion</a>
 </details>
 <details class="grp"><summary>Components</summary>
@@ -913,7 +918,18 @@ main.doc{min-width:0}
 </div></section>
 
 <section id="icons"><div class="wrap">
-  <div class="secno">08</div><h2>Icons</h2>
+  <div class="secno">08</div><h2>Logo &amp; icons</h2>
+  <div class="grid g2" id="logo" style="margin-bottom:24px">
+    <div class="panel"><h3>The logo: growing savings</h3>
+      <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap"><div class="logo-tile"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg></div><div class="logo-tile s"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg></div><div class="brandmark" style="font-size:28px"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b>Finances</b></div></div>
+      <p class="small" style="margin-top:16px">Three rounded bars and a copper coin landing on the last one: money put aside, growing.</p></div>
+    <div class="panel"><h3>Rules</h3><ul class="small" style="line-height:1.7">
+      <li>App icon, browser tab and opening screen: white bars and a copper coin (<code>#E8803F</code>) on solid indigo (<code>#2F3B8F</code>), the same in both themes. No gradient.</li>
+      <li>Beside the name: indigo bars on light, ink bars on dark, white bars on the indigo hero. The coin takes the accent colour.</li>
+      <li>One colour only where the system asks for it, such as the phone's status bar.</li>
+      <li>The logo is never an icon for an action or a category, and is hidden from screen readers when the name is next to it.</li>
+      <li>Artwork: <code>MyFinances/wwwroot/images/icon.svg</code>.</li></ul></div>
+  </div>
   <p class="sub">One line-icon family on phone and web, replacing the mix of solid and line sets used today. No emoji, anywhere: not in category tiles, not in empty states, not in onboarding, not in notifications. Categories pick an icon from this set.</p>
   <div class="icons">
     <div><svg class="i lg"><use href="#home"/></svg>Home</div><div><svg class="i lg"><use href="#list"/></svg>Activity</div><div><svg class="i lg"><use href="#plan"/></svg>Plan</div><div><svg class="i lg"><use href="#people"/></svg>People</div>
@@ -1314,7 +1330,7 @@ main.doc{min-width:0}
     <div class="chrome"><i></i><i></i><i></i><span class="url">myfinances / home</span></div>
     <div class="web">
       <aside class="side">
-        <div class="brandmark">My<b>Finances</b></div>
+        <div class="brandmark"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b>Finances</b></div>
         <button class="btn newbtn" style="background:var(--accent);color:#1A1C2E;min-height:44px"><svg class="i"><use href="#plus"/></svg><span>New entry</span><span class="kbd" style="margin-left:auto;background:rgba(255,255,255,.4);border-color:transparent;color:#1A1C2E">N</span></button>
         <div class="nv on"><svg class="i"><use href="#home"/></svg><span>Home</span></div>
         <div class="nv"><svg class="i"><use href="#list"/></svg><span>Activity</span></div>
@@ -1363,7 +1379,7 @@ main.doc{min-width:0}
     <div class="chrome"><i></i><i></i><i></i><span class="url">myfinances / activity</span></div>
     <div class="web">
       <aside class="side">
-        <div class="brandmark">My<b>Finances</b></div>
+        <div class="brandmark"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b>Finances</b></div>
         <button class="btn newbtn" style="background:var(--accent);color:#1A1C2E;min-height:44px"><svg class="i"><use href="#plus"/></svg><span>New entry</span></button>
         <div class="nv"><svg class="i"><use href="#home"/></svg><span>Home</span></div>
         <div class="nv on"><svg class="i"><use href="#list"/></svg><span>Activity</span></div>
@@ -1402,7 +1418,7 @@ main.doc{min-width:0}
     <div class="chrome"><i></i><i></i><i></i><span class="url">myfinances / people</span></div>
     <div class="web">
       <aside class="side">
-        <div class="brandmark">My<b>Finances</b></div>
+        <div class="brandmark"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b>Finances</b></div>
         <button class="btn newbtn" style="background:var(--accent);color:#1A1C2E;min-height:44px"><svg class="i"><use href="#plus"/></svg><span>New entry</span></button>
         <div class="nv"><svg class="i"><use href="#home"/></svg><span>Home</span></div>
         <div class="nv"><svg class="i"><use href="#list"/></svg><span>Activity</span></div>
@@ -1903,7 +1919,7 @@ main.doc{min-width:0}
       <p class="cap2"><b>Settings (phone).</b> Grouped rows with a reason under each.</p></div>
   </div>
   <div class="browser" style="margin-top:20px"><div class="chrome"><i></i><i></i><i></i><span class="url">myfinances / settings</span></div>
-    <div class="web"><aside class="side"><div class="brandmark">My<b>Finances</b></div><div class="nv"><svg class="i sm"><use href="#home"/></svg><span>Home</span></div><div class="nv"><svg class="i sm"><use href="#list"/></svg><span>Activity</span></div><div class="nv"><svg class="i sm"><use href="#plan"/></svg><span>Plan</span></div><div class="nv"><svg class="i sm"><use href="#people"/></svg><span>People</span></div><hr><div class="nv on"><svg class="i sm"><use href="#sliders"/></svg><span>Settings</span></div></aside>
+    <div class="web"><aside class="side"><div class="brandmark"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b>Finances</b></div><div class="nv"><svg class="i sm"><use href="#home"/></svg><span>Home</span></div><div class="nv"><svg class="i sm"><use href="#list"/></svg><span>Activity</span></div><div class="nv"><svg class="i sm"><use href="#plan"/></svg><span>Plan</span></div><div class="nv"><svg class="i sm"><use href="#people"/></svg><span>People</span></div><hr><div class="nv on"><svg class="i sm"><use href="#sliders"/></svg><span>Settings</span></div></aside>
       <div class="main"><div class="topline"><h3 style="font-size:24px">Settings</h3><span class="search" style="flex:1;max-width:320px"><svg class="i sm"><use href="#search"/></svg>Search settings</span></div>
         <div class="split" style="grid-template-columns:200px 1fr"><div class="stack"><div class="nv on">Plan and cycle</div><div class="nv">Categories and lines</div><div class="nv">People and household</div><div class="nv">Accounts</div><div class="nv">Reminders</div><div class="nv">Security</div><div class="nv">Data and privacy</div></div>
           <div class="wcard"><h4>Plan and cycle</h4>
@@ -2223,7 +2239,7 @@ void OnToggleEye(object sender, EventArgs e)
     <div class="pc"><div class="phone"><div class="status"><span>9:41</span><span>87%</span></div>
       <div class="scroll" style="padding:0">
         <div style="background:linear-gradient(160deg,var(--hero-from),var(--hero-to));color:#fff;padding:28px 24px 56px;border-radius:0 0 var(--r-xl) var(--r-xl)">
-          <div class="brandmark" style="color:#fff;font-size:22px">My<b style="color:#B4BFFF">Finances</b></div>
+          <div class="brandmark" style="color:#fff;font-size:22px"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b style="color:#B4BFFF">Finances</b></div>
           <div style="font:800 30px/1.1 var(--font-display);letter-spacing:-.025em;margin-top:34px">All your money,<br>in one clear view.</div>
           <div style="margin-top:12px;font-size:14px;color:var(--on-hero-dim)">Plan your month. Know what is left to spend. Reach your goals.</div>
         </div>
@@ -2281,7 +2297,7 @@ void OnToggleEye(object sender, EventArgs e)
 
     <div class="pc"><div class="phone"><div class="status"><span>9:41</span><span>87%</span></div>
       <div class="scroll" style="padding:0;position:relative">
-        <div style="padding:0 0 0;opacity:.35;pointer-events:none"><div style="background:linear-gradient(160deg,var(--hero-from),var(--hero-to));color:#fff;padding:28px 24px 56px;border-radius:0 0 var(--r-xl) var(--r-xl)"><div class="brandmark" style="color:#fff;font-size:22px">My<b style="color:#B4BFFF">Finances</b></div></div></div>
+        <div style="padding:0 0 0;opacity:.35;pointer-events:none"><div style="background:linear-gradient(160deg,var(--hero-from),var(--hero-to));color:#fff;padding:28px 24px 56px;border-radius:0 0 var(--r-xl) var(--r-xl)"><div class="brandmark" style="color:#fff;font-size:22px"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b style="color:#B4BFFF">Finances</b></div></div></div>
         <div class="scrim"></div>
         <div class="sheet"><div class="grab"></div>
           <div style="font:800 18px var(--font-display);margin-bottom:2px">Choose an account</div>
@@ -2367,7 +2383,7 @@ void OnToggleEye(object sender, EventArgs e)
     <div class="chrome"><i></i><i></i><i></i><span class="url">myfinances / sign-in</span></div>
     <div style="display:grid;grid-template-columns:1.05fr 1fr;min-height:520px">
       <div style="background:linear-gradient(160deg,var(--hero-from),var(--hero-to));color:#fff;padding:40px 44px;display:flex;flex-direction:column;justify-content:space-between">
-        <div class="brandmark" style="color:#fff;font-size:24px">My<b style="color:#B4BFFF">Finances</b></div>
+        <div class="brandmark" style="color:#fff;font-size:24px"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b style="color:#B4BFFF">Finances</b></div>
         <div><div style="font:800 40px/1.05 var(--font-display);letter-spacing:-.03em">All your money,<br>in one clear view.</div>
           <div style="margin-top:14px;color:var(--on-hero-dim);max-width:360px">Plan your month. Know what is left to spend. Reach your goals.</div>
           <div class="hero" style="margin:28px 0 0;max-width:340px;background:rgba(255,255,255,.1);padding:16px"><div class="lab">Left to spend</div><div class="big" style="font-size:36px">412.00<small>USD</small></div></div></div>
@@ -2390,7 +2406,7 @@ void OnToggleEye(object sender, EventArgs e)
   <div class="browser">
     <div class="chrome"><i></i><i></i><i></i><span class="url">myfinances / settings / security</span></div>
     <div class="web">
-      <aside class="side"><div class="brandmark">My<b>Finances</b></div>
+      <aside class="side"><div class="brandmark"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b>Finances</b></div>
         <div class="nv"><svg class="i"><use href="#home"/></svg><span>Home</span></div><div class="nv"><svg class="i"><use href="#list"/></svg><span>Activity</span></div><div class="nv"><svg class="i"><use href="#plan"/></svg><span>Plan</span></div><div class="nv"><svg class="i"><use href="#people"/></svg><span>People</span></div><hr>
         <div class="nv sec"><svg class="i"><use href="#sliders"/></svg><span>Settings</span></div></aside>
       <div class="main">
@@ -2528,7 +2544,7 @@ void OnToggleEye(object sender, EventArgs e)
   <div class="browser">
     <div class="chrome"><i></i><i></i><i></i><span class="url">myfinances / plan</span></div>
     <div class="web">
-      <aside class="side"><div class="brandmark">My<b>Finances</b></div>
+      <aside class="side"><div class="brandmark"><svg class="mf-logo" aria-hidden="true"><use href="#mf-logo"/></svg>My<b>Finances</b></div>
         <button class="btn newbtn" style="background:var(--accent);color:#1A1C2E;min-height:44px"><svg class="i"><use href="#plus"/></svg><span>New entry</span></button>
         <div class="nv"><svg class="i"><use href="#home"/></svg><span>Home</span></div><div class="nv"><svg class="i"><use href="#list"/></svg><span>Activity</span></div><div class="nv on"><svg class="i"><use href="#plan"/></svg><span>Plan</span></div><div class="nv"><svg class="i"><use href="#people"/></svg><span>People</span></div></aside>
       <div class="main">

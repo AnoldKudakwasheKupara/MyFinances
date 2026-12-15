@@ -64,8 +64,8 @@
         <aside class="sidebar" id="sidebar">
 
             <a class="brandmark" asp-controller="Home" asp-action="Index" aria-label="MyFinances home">
-                <span class="brand-full">My<b>Finances</b></span>
-                <span class="brand-mono" aria-hidden="true">M</span>
+                <span class="brand-full"><partial name="_Logo" />My<b>Finances</b></span>
+                <img class="brand-mono" src="~/images/icon.svg" alt="" width="40" height="40" />
             </a>
 
             @if (signedIn)
@@ -87,7 +87,7 @@
 
                 <div class="topbar-left">
 
-                    <a class="topbar-brand" asp-controller="Home" asp-action="Index" aria-label="MyFinances home">My<b>Finances</b></a>
+                    <a class="topbar-brand" asp-controller="Home" asp-action="Index" aria-label="MyFinances home"><partial name="_Logo" />My<b>Finances</b></a>
 
                     <nav class="crumbs" aria-label="Breadcrumb">
                         @if (crumbs != null && crumbs.Any())

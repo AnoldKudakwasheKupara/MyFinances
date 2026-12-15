@@ -1,8 +1,10 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- The small white mark in the status bar: a wallet. -->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The small white mark in the status bar: the logo in one colour. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M4,5h14a2,2 0,0 1,2 2v1h-6a4,4 0,0 0,0 8h6v1a2,2 0,0 1,-2 2H4a2,2 0,0 1,-2 -2V7a2,2 0,0 1,2 -2zM14,10h8v4h-8a2,2 0,0 1,0 -4zM15,11.25a0.75,0.75 0,1 0,0 1.5a0.75,0.75 0,1 0,0 -1.5z" />
+    <group android:scaleX="0.5" android:scaleY="0.5" android:translateX="-4" android:translateY="-3.75">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M17,36h1a5,5 0,0 1,5 5v3a5,5 0,0 1,-5 5h-1a5,5 0,0 1,-5 -5v-3a5,5 0,0 1,5 -5zM31.5,28h1a5,5 0,0 1,5 5v11a5,5 0,0 1,-5 5h-1a5,5 0,0 1,-5 -5v-11a5,5 0,0 1,5 -5zM46,29h1a5,5 0,0 1,5 5v10a5,5 0,0 1,-5 5h-1a5,5 0,0 1,-5 -5v-10a5,5 0,0 1,5 -5zM46.5,14a6,6 0,1 1,0 12a6,6 0,1 1,0 -12z" />
+    </group>
 </vector>

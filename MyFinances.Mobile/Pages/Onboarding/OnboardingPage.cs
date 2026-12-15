@@ -785,7 +785,7 @@ public sealed class OnboardingPage : ContentPage
 			VerticalOptions = LayoutOptions.Center,
 			Children =
 			{
-				new Label { Text = Icons.Wallet, FontFamily = "FA", FontSize = 18, TextColor = Beige, VerticalOptions = LayoutOptions.Center },
+				new Image { Source = "logo_mark.png", HeightRequest = 20, WidthRequest = 23, VerticalOptions = LayoutOptions.Center },
 				new Label { Text = "MyFinances", FontFamily = "MontserratBold", FontSize = 17, TextColor = Colors.White, VerticalOptions = LayoutOptions.Center }
 			}
 		};
