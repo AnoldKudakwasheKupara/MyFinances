@@ -6,6 +6,8 @@
 
 ## Where the work stands
 
+Start with `docs/HANDOVER.md`: the current state, the next job, and how to run and release. Where it differs from the paragraph below (the branch, for one), it is the newer.
+
 The UI revamp is tracked in `docs/UX-IMPROVEMENT-PLAN.md` (see "Build progress" and "Handover: where we stopped and how to continue") and the feature plan in `docs/IMPROVEMENT-PLAN.md`. Work happens on the `ui-revamp` branch. Merging to `master` deploys to production on Render, so only merge when the user asks.
 
 ## UI and style direction
