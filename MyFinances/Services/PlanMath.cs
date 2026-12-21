@@ -452,6 +452,7 @@ namespace MyFinances.Services
             var spentBy = lines.ToDictionary(l => l, _ => 0m);
             var subSpent = subs.ToDictionary(l => l, _ => 0m);
             var unplanned = 0m;
+            var unmatched = new List<(PlanEntry Entry, decimal Amount)>();
 
             foreach (var (entry, amount) in expenses)
             {
@@ -465,7 +466,10 @@ namespace MyFinances.Services
                 var line = Match(lines, entry.CategoryId, entry.Group, entry.SpenderId, TextOf(entry.Description, entry.CategoryName));
 
                 if (line == null)
+                {
                     unplanned += amount;
+                    unmatched.Add((entry, amount));
+                }
                 else
                     spentBy[line] += amount;
             }
@@ -627,6 +631,17 @@ namespace MyFinances.Services
                 null,
                 drawnOpen,
                 VerdictText(verdict, drawnOpen, currency));
+
+            // Lines the plan could add: the categories of spending no line takes, biggest first.
+            month = month with
+            {
+                LineSuggestions = unmatched
+                    .Where(u => u.Entry.CategoryId != null && !string.IsNullOrWhiteSpace(u.Entry.CategoryName))
+                    .GroupBy(u => (Id: u.Entry.CategoryId!.Value, Name: u.Entry.CategoryName!))
+                    .Select(g => new PlanLineSuggestion(g.Key.Id, g.Key.Name, g.Count(), Money.Round(g.Sum(u => u.Amount)), Math.Ceiling(g.Sum(u => u.Amount) / 5) * 5))
+                    .OrderByDescending(s => s.Spent)
+                    .ToList()
+            };
 
             return new PlanEvaluation(month, keyed);
         }

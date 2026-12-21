@@ -11,6 +11,7 @@
     var arrangements = (m.Arrangements ?? []).ToLookup(a => a.LineId);
     var moves = m.Moves ?? [];
     var suggestions = m.Suggestions ?? [];
+    var lineSuggestions = m.IsCurrent ? m.LineSuggestions ?? [] : [];
     var savingForCycle = m.Saving.Planned is { } sp0 ? sp0 + m.Saving.Moved : (decimal?)null;
 }
 
@@ -242,7 +243,7 @@
                         <tr>
                             <td class="mf-table__main" data-label="Line">
                                 <div style="display:flex; align-items:center; gap:8px"><i class="bi bi-dash-circle" aria-hidden="true" style="color:var(--muted)"></i> <span class="mf-table__name">@Plans.NotInPlan</span></div>
-                                <small>Spending that no line of the plan takes. Add a line for it, or a group line to catch it.</small>
+                                <small>Spending that no line of the plan takes. Add a line for it, or a group line to catch it.@if (lineSuggestions.Any()) { <text> <a href="#suggested-lines">See suggested lines</a>.</text> }</small>
                             </td>
                             <td class="r" data-label="Planned">—</td>
                             <td class="r" data-label="Spent">@M(outside.Spent)</td>
@@ -271,6 +272,39 @@
     </section>
 
     <div class="mf-stack">
+        @if (lineSuggestions.Any())
+        {
+            <section class="mf-card" id="suggested-lines">
+                <div class="mf-card__head"><h2 class="mf-card__title">Suggested lines</h2><span class="mf-help" style="margin:0">From spending no line takes</span></div>
+                <ul class="list-rows">
+                    @foreach (var sg in lineSuggestions)
+                    {
+                        <li class="list-row">
+                            <div class="list-row-main">
+                                <span class="list-row-title">@sg.Name</span>
+                                <span class="list-row-sub">@sg.Count @(sg.Count == 1 ? "entry" : "entries") · @M(sg.Spent) spent so far</span>
+                            </div>
+                            <form asp-action="AddLines" method="post">
+                                <input type="hidden" name="categoryId" value="@sg.CategoryId" />
+                                <input type="hidden" name="amount" value="@sg.Suggested.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                                <button class="mf-btn mf-btn--outline mf-btn--sm" type="submit" aria-label="Add a line for @sg.Name planned at @M(sg.Suggested)">Add line · @M(sg.Suggested)</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+                @if (lineSuggestions.Count > 1)
+                {
+                    <form asp-action="AddLines" method="post" style="margin-top:12px">
+                        @foreach (var sg in lineSuggestions)
+                        {
+                            <input type="hidden" name="categoryId" value="@sg.CategoryId" />
+                            <input type="hidden" name="amount" value="@sg.Suggested.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                        }
+                        <button class="mf-btn mf-btn--primary mf-btn--sm" type="submit">Add all @lineSuggestions.Count lines</button>
+                    </form>
+                }
+            </section>
+        }
         @if (m.IsCurrent || moves.Any())
         {
             <section class="mf-card" id="moves">

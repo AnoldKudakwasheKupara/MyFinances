@@ -228,6 +228,43 @@ namespace MyFinances.Tests
         }
 
         [Fact]
+        public async Task Spending_no_line_takes_is_suggested_as_lines_and_adding_one_counts_it()
+        {
+            await using var me = await Person.SignUpAsync(database);
+            var bank = await me.AccountAsync("Bank", Currency.USD, 5000);
+            var food = await me.CategoryAsync("Food and Groceries");
+            var today = new DateOnly(2026, 3, 10);
+
+            Assert.True((await me.Plans.SaveAsync(Simple(food, 200), today)).Result.Succeeded);
+
+            await me.RecordAsync(TransactionType.Expense, 23, bank, "2026-03-05", "Entertainment");
+            await me.RecordAsync(TransactionType.Expense, 12, bank, "2026-03-06", "Entertainment");
+            await me.RecordAsync(TransactionType.Expense, 90, bank, "2026-03-07", "Transport and Fuel");
+            await me.RecordAsync(TransactionType.Expense, 40, bank, "2026-03-08", "Food and Groceries");
+
+            var month = await me.Plans.MonthAsync(today, today);
+
+            // Biggest first; the groceries are on a line already, so they are not suggested.
+            Assert.Equal(["Transport and Fuel", "Entertainment"], month.LineSuggestions!.Select(s => s.Name));
+            var fun = month.LineSuggestions!.Single(s => s.Name == "Entertainment");
+            Assert.Equal(2, fun.Count);
+            Assert.Equal(35m, fun.Spent);
+            Assert.Equal(35m, fun.Suggested);
+
+            var entertainment = await me.CategoryAsync("Entertainment");
+            var added = await me.Plans.AddLinesAsync([(entertainment, fun.Suggested)], today);
+            Assert.True(added.Succeeded, added.Message);
+
+            var after = await me.Plans.MonthAsync(today, today);
+            Assert.Equal(35m, after.Lines.Single(l => l.CategoryId == entertainment).Spent);
+            Assert.DoesNotContain(after.LineSuggestions!, s => s.Name == "Entertainment");
+            Assert.Equal(40m, after.Lines.Single(l => l.CategoryId == food).Spent);
+
+            // Adding the same line again is refused, not doubled.
+            Assert.False((await me.Plans.AddLinesAsync([(entertainment, 35)], today)).Succeeded);
+        }
+
+        [Fact]
         public async Task Changing_the_next_cycle_leaves_this_one_and_past_cycles_as_they_were()
         {
             await using var me = await Person.SignUpAsync(database);

@@ -120,6 +120,25 @@ namespace MyFinances.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        /// <summary>Adds suggested lines (a category and the amount to plan for each) to the plan.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddLines(int[] categoryId, decimal[] amount)
+        {
+            if (categoryId.Length == 0 || categoryId.Length != amount.Length)
+            {
+                TempData["FlashError"] = "Pick a line to add.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            var result = await _plans.AddLinesAsync(categoryId.Zip(amount).ToList(), UserPreferences.Today);
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+            return RedirectToAction(nameof(Index));
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UndoMove(int id)

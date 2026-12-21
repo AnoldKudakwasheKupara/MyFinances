@@ -784,6 +784,55 @@ namespace MyFinances.Services
             }, today);
         }
 
+        /// <summary>
+        /// Adds a line for each category given (with the amount to plan) to the
+        /// plan running this cycle, from this cycle, keeping everything else as it is.
+        /// </summary>
+        public async Task<ServiceResult> AddLinesAsync(IReadOnlyList<(int CategoryId, decimal Amount)> adds, DateOnly today)
+        {
+            var versions = await VersionsAsync();
+            var running = PlanMath.CycleOf(versions, today);
+
+            if (running.Plan is not { } plan)
+                return ServiceResult.Refused("There is no plan running this cycle. Set one up first.");
+
+            var request = RequestOf(Map(plan, versions, await _currency.LoadAsync(), today), PlanStart.ThisCycle);
+
+            // A cycle the person set by hand keeps its end.
+            if (plan.EffectiveFrom == running.Start)
+                request.FirstCycleEnd = plan.FirstCycleEnd;
+
+            var added = 0;
+
+            foreach (var (categoryId, amount) in adds.DistinctBy(a => a.CategoryId))
+            {
+                if (amount < 0 || !await _context.Categories.AnyAsync(c => c.Id == categoryId && c.Kind == CategoryKind.Expense))
+                    continue;
+
+                // One line per category: skip one the plan already has.
+                if (plan.Lines.Any(l => !PlanMath.IsSubLine(l) && l.CategoryId == categoryId && l.MemberId == null && l.Group == null))
+                    continue;
+
+                request.Lines.Add(new PlanLineRequest
+                {
+                    CategoryId = categoryId,
+                    Mode = PlanLineMode.Fixed,
+                    Value = Money.Round(amount),
+                    Behaviour = PlanLineBehaviour.Variable
+                });
+                added++;
+            }
+
+            if (added == 0)
+                return ServiceResult.Refused("Those lines are already in the plan.");
+
+            var (result, _) = await SaveAsync(request, today);
+
+            return result.Succeeded
+                ? ServiceResult.Ok($"Added {added} {(added == 1 ? "line" : "lines")} to your plan.")
+                : result;
+        }
+
         // ---------- Changing lines from the next cycle ----------
 
         /// <summary>

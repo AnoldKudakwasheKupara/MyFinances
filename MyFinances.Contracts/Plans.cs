@@ -469,7 +469,14 @@ namespace MyFinances.Contracts
         decimal Drawn = 0,
         string? VerdictText = null,
         IReadOnlyList<DrawdownResponse>? Covers = null,
-        UnrecordedDays? Unrecorded = null);
+        UnrecordedDays? Unrecorded = null,
+        IReadOnlyList<PlanLineSuggestion>? LineSuggestions = null);
+
+    /// <summary>
+    /// A line the plan could add for spending no line takes: a category, how
+    /// many entries and how much so far, and the amount to plan (rounded up).
+    /// </summary>
+    public record PlanLineSuggestion(int CategoryId, string Name, int Count, decimal Spent, decimal Suggested);
 
     /// <summary>The cycle in short, for the dashboard: left to spend and the verdict, with its first reason.</summary>
     public record PlanCycleSummary(
