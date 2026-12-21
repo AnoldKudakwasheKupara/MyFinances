@@ -146,9 +146,8 @@ namespace MyFinances.Tests
         {
             await using var me = await Person.SignUpAsync(database);
             var bank = await me.AccountAsync("Bank", Currency.USD, 5000);
-            var pot = await me.AccountAsync("Pot", Currency.USD, 0, "2026-01-01");
-            (await me.Db.Accounts.FirstAsync(a => a.Id == pot)).Type = AccountType.Savings;
-            await me.Db.SaveChangesAsync();
+            // Not typed as a savings account: its name says what it is.
+            var pot = await me.AccountAsync("Savings Account", Currency.USD, 0, "2026-01-01");
             var today = new DateOnly(2026, 3, 10);
 
             var saved = await me.Plans.SaveAsync(new PlanRequest

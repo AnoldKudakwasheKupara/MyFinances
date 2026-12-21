@@ -1374,7 +1374,8 @@ namespace MyFinances.Services
             var rows = await ledger
                 .AsNoTracking()
                 .Where(t => (t.Type == TransactionType.Income || t.Type == TransactionType.Expense
-                        || (t.Type == TransactionType.Transfer && t.ToAccount != null && t.ToAccount.Type == AccountType.Savings))
+                        || (t.Type == TransactionType.Transfer && t.ToAccount != null
+                            && (t.ToAccount.Type == AccountType.Savings || t.ToAccount.Name.ToLower().Contains("saving"))))
                     && t.Date >= from && t.Date <= to)
                 .Select(t => new
                 {
