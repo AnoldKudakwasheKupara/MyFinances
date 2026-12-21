@@ -123,7 +123,7 @@ namespace MyFinances.Services
                 return (ServiceResult.Refused("A transfer needs two accounts. Pick the one the money comes from."), null);
 
             var account = request.AccountId <= 0
-                ? await AutomaticAccount.GetAsync(_context)
+                ? await AutomaticAccount.GetAsync(_context, request.NextDate)
                 : await _context.Accounts.FirstOrDefaultAsync(a => a.Id == request.AccountId);
 
             if (account == null)

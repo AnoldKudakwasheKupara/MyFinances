@@ -72,7 +72,7 @@ namespace MyFinances.Tests
         }
 
         [Fact]
-        public async Task An_entry_needs_no_account_and_the_quiet_one_it_uses_stays_out_of_sight()
+        public async Task An_entry_with_no_account_goes_to_a_visible_cash_account_made_once()
         {
             await using var me = await Person.SignUpAsync(database);
             var salary = await me.CategoryAsync("Salary");
@@ -86,10 +86,13 @@ namespace MyFinances.Tests
             Assert.True((await income("First")).Succeeded);
             Assert.True((await income("Second")).Succeeded);
 
-            // Both went to one automatic account, which no list or balance shows.
+            // Both went to one real Cash account, which the lists and balances show.
             Assert.Equal(2, await me.Db.Transactions.CountAsync());
-            Assert.Equal(1, await me.Db.Accounts.CountAsync(a => a.IsAutomatic));
-            Assert.Empty(await me.Balances.BalancesAsync());
+            Assert.Equal(0, await me.Db.Accounts.CountAsync(a => a.IsAutomatic));
+            var cash = await me.Db.Accounts.SingleAsync();
+            Assert.Equal("Cash", cash.Name);
+            Assert.Equal(2, await me.Db.Transactions.CountAsync(t => t.AccountId == cash.Id));
+            Assert.Single(await me.Balances.BalancesAsync());
 
             // A transfer still needs real accounts.
             var transfer = await me.Ledger.CreateAsync(new TransactionInput
@@ -102,7 +105,7 @@ namespace MyFinances.Tests
         }
 
         [Fact]
-        public async Task A_regular_entry_needs_no_account_either_except_a_transfer()
+        public async Task A_regular_entry_with_no_account_uses_the_default_account_except_a_transfer()
         {
             await using var me = await Person.SignUpAsync(database);
             var rent = await me.CategoryAsync("Rent and Accommodation");
@@ -117,8 +120,8 @@ namespace MyFinances.Tests
 
             Assert.True(saved.Succeeded, saved.Message);
             Assert.NotNull(id);
-            Assert.Equal(1, await me.Db.Accounts.CountAsync(a => a.IsAutomatic));
-            Assert.Empty(await me.Balances.BalancesAsync());
+            Assert.Equal(0, await me.Db.Accounts.CountAsync(a => a.IsAutomatic));
+            Assert.Equal("Cash", (await me.Db.Accounts.SingleAsync()).Name);
 
             request.Type = TransactionType.Transfer;
             var (refused, _) = await me.Recurring.SaveAsync(null, request);

@@ -379,7 +379,7 @@ namespace MyFinances.Services
                 return "A transfer needs two accounts. Pick the one the money comes from.";
 
             var account = input.AccountId <= 0
-                ? await AutomaticAccount.GetAsync(_context)
+                ? await AutomaticAccount.GetAsync(_context, input.Date)
                 : await _context.Accounts.FirstOrDefaultAsync(a => a.Id == input.AccountId);
 
             if (account == null)

@@ -44,7 +44,7 @@ namespace MyFinances.Tests
         private static DateOnly Today => UserPreferences.Today;
 
         [Fact]
-        public async Task A_regular_entry_with_no_account_says_so_rather_than_naming_the_hidden_account()
+        public async Task A_regular_entry_with_no_account_goes_to_a_visible_cash_account()
         {
             var (client, _) = await SignedInAsync();
 
@@ -56,7 +56,7 @@ namespace MyFinances.Tests
             Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
 
             var entry = Assert.Single((await client.GetFromJsonAsync<List<RecurringEntryResponse>>("/api/v1/recurring", Json))!);
-            Assert.Equal("No account", entry.AccountName);
+            Assert.Equal("Cash", entry.AccountName);
         }
 
         [Fact]

@@ -49,7 +49,7 @@
                 <div class="col-md-6">
                     <label class="form-label" for="rec-account">Account</label>
                     <select id="rec-account" name="AccountId" class="form-select">
-                        <option value="0">No account</option>
+                        <option value="0">Default account</option>
                         @foreach (var a in accounts)
                         {
                             <option value="@a.Id" selected="@(a.Id == Model.AccountId)">@a.Name (@a.Currency)</option>

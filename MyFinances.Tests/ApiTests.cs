@@ -430,7 +430,7 @@ namespace MyFinances.Tests
             var client = await SignedInAsync();
             var food = (await CategoriesAsync(client)).First(c => c.Kind == CategoryKind.Expense).Id;
 
-            // The phone sends 0 for "No account"; the entry goes to the hidden automatic account.
+            // The phone sends 0 for "Default account"; the entry goes to a Cash account made for it.
             var response = await client.PostAsJsonAsync("/api/v1/transactions", new TransactionRequest
             {
                 Type = TransactionType.Expense, Date = new DateOnly(2026, 3, 5), Description = "Bread",
@@ -438,7 +438,7 @@ namespace MyFinances.Tests
             }, Json);
 
             Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            Assert.Empty((await client.GetFromJsonAsync<List<AccountResponse>>("/api/v1/accounts", Json))!);
+            Assert.Equal("Cash", Assert.Single((await client.GetFromJsonAsync<List<AccountResponse>>("/api/v1/accounts", Json))!).Name);
 
             // A transfer still needs an account to come from.
             var transfer = await client.PostAsJsonAsync("/api/v1/transactions", new TransactionRequest
