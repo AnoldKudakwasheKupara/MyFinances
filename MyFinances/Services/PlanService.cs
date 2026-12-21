@@ -204,9 +204,28 @@ namespace MyFinances.Services
                     return (ServiceResult.Refused("A cycle can run for up to about three months. Pick an earlier end date."), null);
             }
 
-            var existing = versions.FirstOrDefault(v => v.EffectiveFrom == from);
+            // A later version that starts inside this cycle would cut it short: it moves to start the day after the cycle ends.
+            var inside = firstEnd is { } stop
+                ? versions.Where(v => v.EffectiveFrom > from && v.EffectiveFrom <= stop).ToList()
+                : [];
 
-            return await WriteAsync(existing?.Id, from, request, firstEnd);
+            if (inside.Count > 1)
+                return (ServiceResult.Refused("More than one later version starts inside this cycle. Remove the extra ones first, or pick an earlier end date."), null);
+
+            if (inside.Count == 1 && versions.Any(v => v.EffectiveFrom == firstEnd!.Value.AddDays(1)))
+                return (ServiceResult.Refused($"Another version already starts on {firstEnd!.Value.AddDays(1):d MMM yyyy}. Remove it first, or pick another end date."), null);
+
+            var existing = versions.FirstOrDefault(v => v.EffectiveFrom == from);
+            var written = await WriteAsync(existing?.Id, from, request, firstEnd);
+
+            if (written.Result.Succeeded && inside.Count == 1)
+            {
+                var later = await _context.Plans.FirstAsync(p => p.Id == inside[0].Id);
+                later.EffectiveFrom = firstEnd!.Value.AddDays(1);
+                await _context.SaveChangesAsync();
+            }
+
+            return written;
         }
 
         /// <summary>

@@ -195,6 +195,37 @@ namespace MyFinances.Tests
         }
 
         [Fact]
+        public async Task A_longer_cycle_moves_a_later_version_to_start_after_it_instead_of_being_cut_short()
+        {
+            await using var me = await Person.SignUpAsync(database);
+            var food = await me.CategoryAsync("Food and Groceries");
+            var today = new DateOnly(2026, 12, 21);
+
+            var request = Simple(food, 200);
+            request.PayDay = 25;
+            request.From = PlanStart.OnDate;
+            request.StartDate = new DateOnly(2026, 12, 17);
+            Assert.True((await me.Plans.SaveAsync(request, today)).Result.Succeeded);
+
+            // A version for the next cycle already exists, starting 25 December.
+            var next = Simple(food, 260);
+            next.PayDay = 25;
+            next.From = PlanStart.NextCycle;
+            var second = await me.Plans.SaveAsync(next, today);
+            Assert.True(second.Result.Succeeded, second.Result.Message);
+            Assert.Equal(new DateOnly(2026, 12, 24), (await me.Plans.OverviewAsync(today)).CycleEnd);
+
+            // The cycle is set to run to 24 January: the later version starts the day after, keeping its plan.
+            request.FirstCycleEnd = new DateOnly(2027, 1, 24);
+            var longer = await me.Plans.SaveAsync(request, today);
+            Assert.True(longer.Result.Succeeded, longer.Result.Message);
+
+            Assert.Equal(new DateOnly(2027, 1, 24), (await me.Plans.OverviewAsync(today)).CycleEnd);
+            Assert.Equal(new DateOnly(2027, 1, 25), (await me.Db.Plans.AsNoTracking().SingleAsync(p => p.Id == second.Id)).EffectiveFrom);
+            Assert.Equal(260m, (await me.Plans.MonthAsync(new DateOnly(2027, 1, 30), today)).Lines.Single().Planned);
+        }
+
+        [Fact]
         public async Task Changing_the_next_cycle_leaves_this_one_and_past_cycles_as_they_were()
         {
             await using var me = await Person.SignUpAsync(database);
