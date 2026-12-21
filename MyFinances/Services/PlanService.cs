@@ -148,7 +148,8 @@ namespace MyFinances.Services
                 perIncome
                     .Where(p => p.Value == null)
                     .Select(p => $"{p.Key.Source?.Name ?? "An income"} is in {p.Key.Currency}, with no rate to {plan.Currency}, so it is left out.")
-                    .ToList());
+                    .ToList(),
+                plan.FirstCycleEnd);
         }
 
         // ---------- Saving ----------

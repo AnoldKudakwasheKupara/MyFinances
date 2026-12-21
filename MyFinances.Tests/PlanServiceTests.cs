@@ -221,6 +221,8 @@ namespace MyFinances.Tests
             Assert.True(longer.Result.Succeeded, longer.Result.Message);
 
             Assert.Equal(new DateOnly(2027, 1, 24), (await me.Plans.OverviewAsync(today)).CycleEnd);
+            // The editor starts from what is saved, so saving again does not clear the end.
+            Assert.Equal(new DateOnly(2027, 1, 24), (await me.Plans.OverviewAsync(today)).Current!.FirstCycleEnd);
             Assert.Equal(new DateOnly(2027, 1, 25), (await me.Db.Plans.AsNoTracking().SingleAsync(p => p.Id == second.Id)).EffectiveFrom);
             Assert.Equal(260m, (await me.Plans.MonthAsync(new DateOnly(2027, 1, 30), today)).Lines.Single().Planned);
         }
