@@ -16,7 +16,9 @@ namespace MyFinances.Services
         int? CategoryId,
         CategoryGroup? Group,
         int? SpenderId,
-        int? CounterpartyId);
+        int? CounterpartyId,
+        bool IntoSavings = false,
+        string? CategoryName = null);
 
     /// <summary>One cycle and the plan version that runs it (none before the first plan).</summary>
     public sealed record PlanCycle(DateOnly Start, DateOnly End, Plan? Plan)
@@ -177,9 +179,50 @@ namespace MyFinances.Services
         public static int Specificity(PlanLine line) =>
             (line.MemberId != null ? 4 : 0) + (line.CategoryId != null ? 2 : line.Group != null ? 1 : 0);
 
+        /// <summary>
+        /// A line with only a name (no category, group or person) counts the
+        /// entries that say its name in their description: "Home groceries"
+        /// goes to the line named Home Groceries. Whole words, any case.
+        /// </summary>
+        public static bool NamedIn(PlanLine line, string? description)
+        {
+            var name = Words(line.Name);
+
+            return name.Count > 0 && ContainsWords(Words(description), name);
+        }
+
+        private static List<string> Words(string? text) =>
+            string.IsNullOrWhiteSpace(text)
+                ? []
+                : text.ToLowerInvariant()
+                    .Split(new[] { ' ', '-', '_', '.', ',', ';', ':', '/', '\\', '(', ')', '\'', '"', '&' }, StringSplitOptions.RemoveEmptyEntries)
+                    .ToList();
+
+        private static bool ContainsWords(List<string> haystack, List<string> needle)
+        {
+            for (var i = 0; i + needle.Count <= haystack.Count; i++)
+            {
+                if (haystack.Skip(i).Take(needle.Count).SequenceEqual(needle))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>What a named line reads: the entry's description and its category's name.</summary>
+        public static string TextOf(string? description, string? categoryName) => $"{description} {categoryName}";
+
+        /// <summary>A line named for saving, which a move into a savings account counts on.</summary>
+        public static bool IsSavingLine(PlanLine line) =>
+            Specificity(line) == 0 && Words(line.Name).Any(w => w is "saving" or "savings");
+
         /// <summary>The line an expense counts on, or null for "Not in the plan".</summary>
-        public static PlanLine? Match(IEnumerable<PlanLine> lines, int? categoryId, CategoryGroup? group, int? spenderId) =>
+        public static PlanLine? Match(IEnumerable<PlanLine> lines, int? categoryId, CategoryGroup? group, int? spenderId, string? description = null) =>
             lines
+                .Where(l => Specificity(l) == 0 && NamedIn(l, description))
+                .OrderBy(l => l.SortOrder)
+                .FirstOrDefault()
+            ?? lines
                 .Where(l => Specificity(l) > 0)
                 .Where(l => l.MemberId == null || l.MemberId == spenderId)
                 .Where(l => l.CategoryId == null || l.CategoryId == categoryId)
@@ -200,7 +243,7 @@ namespace MyFinances.Services
             : $"{line.MemberId}|{line.CategoryId}|{line.Group}";
 
         /// <summary>The main line of a plan an expense counts on (a sub-line's parent), or null for none.</summary>
-        public static int? LineFor(Plan plan, int? categoryId, CategoryGroup? group, int? spenderId, int? counterpartyId)
+        public static int? LineFor(Plan plan, int? categoryId, CategoryGroup? group, int? spenderId, int? counterpartyId, string? description = null)
         {
             var lines = plan.Lines.Where(l => !IsSubLine(l)).ToList();
             var subs = plan.Lines.Where(IsSubLine).ToList();
@@ -208,7 +251,7 @@ namespace MyFinances.Services
             if (MatchSub(subs, categoryId, counterpartyId) is { } sub)
                 return ParentOf(sub, lines)?.Id;
 
-            return Match(lines, categoryId, group, spenderId)?.Id;
+            return Match(lines, categoryId, group, spenderId, description)?.Id;
         }
 
         public static bool IsSubLine(PlanLine line) => line.ParentId != null || line.Parent != null;
@@ -323,6 +366,7 @@ namespace MyFinances.Services
             var plan = cycle.Plan;
             var currency = plan?.Currency ?? fallbackCurrency;
             var inCycle = entries.Where(e => cycle.Contains(e.Date) && e.Type is TransactionType.Income or TransactionType.Expense).ToList();
+            var savingMoves = entries.Where(e => cycle.Contains(e.Date) && e.Type == TransactionType.Transfer && e.IntoSavings).ToList();
             var elapsed = Elapsed(cycle.Start, cycle.End, today);
             var isCurrent = cycle.Contains(today);
             var isPast = today > cycle.End;
@@ -418,12 +462,22 @@ namespace MyFinances.Services
                     continue;
                 }
 
-                var line = Match(lines, entry.CategoryId, entry.Group, entry.SpenderId);
+                var line = Match(lines, entry.CategoryId, entry.Group, entry.SpenderId, TextOf(entry.Description, entry.CategoryName));
 
                 if (line == null)
                     unplanned += amount;
                 else
                     spentBy[line] += amount;
+            }
+
+            // Money moved into a savings account counts on the line named for saving, if the plan has one.
+            if (lines.FirstOrDefault(IsSavingLine) is { } savingLine)
+            {
+                foreach (var move in savingMoves)
+                {
+                    if (Convert(move, currency, rates) is { } moved)
+                        spentBy[savingLine] += moved;
+                }
             }
 
             // Moves between lines for this cycle: the plan stays as it is.

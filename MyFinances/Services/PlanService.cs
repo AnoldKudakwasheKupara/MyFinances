@@ -958,7 +958,7 @@ namespace MyFinances.Services
             var versions = await VersionsAsync();
             var plan = PlanMath.CycleOf(versions, t.Date).Plan!;
             var group = t.Category == null ? null : CategoryGroups.Of(t.Category.Kind, t.Category.Group, t.Category.Name);
-            var lineId = PlanMath.LineFor(plan, t.CategoryId, group, t.SpenderId, t.CounterpartyId);
+            var lineId = PlanMath.LineFor(plan, t.CategoryId, group, t.SpenderId, t.CounterpartyId, PlanMath.TextOf(t.Description, t.Category?.Name));
             var line = lineId == null ? null : month.Lines.FirstOrDefault(l => l.LineId == lineId);
 
             if (line == null)
@@ -1373,7 +1373,9 @@ namespace MyFinances.Services
         {
             var rows = await ledger
                 .AsNoTracking()
-                .Where(t => (t.Type == TransactionType.Income || t.Type == TransactionType.Expense) && t.Date >= from && t.Date <= to)
+                .Where(t => (t.Type == TransactionType.Income || t.Type == TransactionType.Expense
+                        || (t.Type == TransactionType.Transfer && t.ToAccount != null && t.ToAccount.Type == AccountType.Savings))
+                    && t.Date >= from && t.Date <= to)
                 .Select(t => new
                 {
                     t.Id,
@@ -1389,7 +1391,8 @@ namespace MyFinances.Services
                     Group = t.Category != null ? t.Category.Group : null,
                     CategoryName = t.Category != null ? t.Category.Name : null,
                     t.SpenderId,
-                    t.CounterpartyId
+                    t.CounterpartyId,
+                    IntoSavings = t.Type == TransactionType.Transfer
                 })
                 .ToListAsync();
 
@@ -1399,7 +1402,9 @@ namespace MyFinances.Services
                     r.CategoryId,
                     r.Kind == null ? null : CategoryGroups.Of(r.Kind.Value, r.Group, r.CategoryName),
                     r.SpenderId,
-                    r.CounterpartyId))
+                    r.CounterpartyId,
+                    r.IntoSavings,
+                    r.CategoryName))
                 .ToList();
         }
     }

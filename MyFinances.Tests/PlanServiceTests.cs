@@ -142,6 +142,58 @@ namespace MyFinances.Tests
         }
 
         [Fact]
+        public async Task A_line_with_only_a_name_counts_entries_that_say_its_name_and_a_move_into_savings()
+        {
+            await using var me = await Person.SignUpAsync(database);
+            var bank = await me.AccountAsync("Bank", Currency.USD, 5000);
+            var pot = await me.AccountAsync("Pot", Currency.USD, 0, "2026-01-01");
+            (await me.Db.Accounts.FirstAsync(a => a.Id == pot)).Type = AccountType.Savings;
+            await me.Db.SaveChangesAsync();
+            var today = new DateOnly(2026, 3, 10);
+
+            var saved = await me.Plans.SaveAsync(new PlanRequest
+            {
+                Name = "Test plan",
+                Incomes = [new PlanIncomeRequest { Source = "Employer", ExpectedAmount = 3000, Currency = Currency.USD }],
+                Lines =
+                [
+                    new PlanLineRequest { Name = "Home Groceries", Value = 200 },
+                    new PlanLineRequest { Name = "Parents Groceries", Value = 100 },
+                    new PlanLineRequest { Name = "Rent", Value = 340 },
+                    new PlanLineRequest { Name = "Savings", Value = 1000 }
+                ]
+            }, today);
+            Assert.True(saved.Result.Succeeded, saved.Result.Message);
+
+            async Task Spend(string description, decimal amount, string category)
+            {
+                var made = await me.Ledger.CreateAsync(new TransactionInput
+                {
+                    Type = TransactionType.Expense, Amount = amount, AccountId = bank, Date = new DateOnly(2026, 3, 5),
+                    Description = description, CategoryId = await me.CategoryAsync(category)
+                });
+                Assert.True(made.Succeeded, made.Error);
+            }
+
+            // The two grocery lines share one category, told apart by what the entry says.
+            await Spend("Home groceries", 150, "Food and Groceries");
+            await Spend("Parents groceries", 60, "Food and Groceries");
+            // A line named Rent also reads the category: "Rent and Accommodation".
+            await Spend("Flat", 340, "Rent and Accommodation");
+            await Spend("Cinema", 20, "Entertainment");
+            await me.RecordAsync(TransactionType.Transfer, 1000, bank, "2026-03-06", to: pot, received: 1000);
+
+            var month = await me.Plans.MonthAsync(today, today);
+            decimal SpentOn(string name) => month.Lines.Single(l => l.Name == name).Spent;
+
+            Assert.Equal(150m, SpentOn("Home Groceries"));
+            Assert.Equal(60m, SpentOn("Parents Groceries"));
+            Assert.Equal(340m, SpentOn("Rent"));
+            Assert.Equal(1000m, SpentOn("Savings"));
+            Assert.Equal(20m, month.NotInPlan!.Spent);
+        }
+
+        [Fact]
         public async Task Changing_the_next_cycle_leaves_this_one_and_past_cycles_as_they_were()
         {
             await using var me = await Person.SignUpAsync(database);

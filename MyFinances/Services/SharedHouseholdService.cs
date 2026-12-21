@@ -274,7 +274,7 @@ namespace MyFinances.Services
                     // This cycle's spending on the shared lines, each entry on the line it counts on.
                     var spending = entries
                         .Where(e => e.Type == TransactionType.Expense && cycle.Contains(e.Date))
-                        .Select(e => (Entry: e, Line: PlanMath.LineFor(plan, e.CategoryId, e.Group, e.SpenderId, e.CounterpartyId), Amount: PlanMath.Convert(e, currency, rates)))
+                        .Select(e => (Entry: e, Line: PlanMath.LineFor(plan, e.CategoryId, e.Group, e.SpenderId, e.CounterpartyId, PlanMath.TextOf(e.Description, e.CategoryName)), Amount: PlanMath.Convert(e, currency, rates)))
                         .Where(x => x.Line is { } id && shared.ContainsKey(id) && x.Amount != null)
                         .Select(x => (x.Entry, Line: shared[x.Line!.Value], Amount: x.Amount!.Value))
                         .ToList();

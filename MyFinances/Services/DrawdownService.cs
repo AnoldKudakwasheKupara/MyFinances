@@ -78,7 +78,7 @@ namespace MyFinances.Services
 
             var plan = cycle.Plan;
             var group = t.Category == null ? null : CategoryGroups.Of(t.Category.Kind, t.Category.Group, t.Category.Name);
-            var lineId = PlanMath.LineFor(plan, t.CategoryId, group, t.SpenderId, t.CounterpartyId);
+            var lineId = PlanMath.LineFor(plan, t.CategoryId, group, t.SpenderId, t.CounterpartyId, PlanMath.TextOf(t.Description, t.Category?.Name));
 
             if (lineId == null)
                 return null;
