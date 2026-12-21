@@ -18,7 +18,7 @@
                         <i class="bi bi-@Display.AccountIcon(item.Account.Type)" aria-hidden="true" style="color:var(--muted)"></i>
                         <div>
                             <a class="mf-table__name" asp-action="Details" asp-route-id="@item.Account.Id">@item.Account.Name</a>
-                            <small>@item.Account.Type.Text()@(item.Account.IsArchived ? " · archived" : "")</small>
+                            <small>@item.Account.Type.Text()@(item.Account.IsArchived ? " · archived" : "")@(item.Account.Id == (ViewData["DefaultAccountId"] as int?) ? " · default" : "")</small>
                         </div>
                     </div>
                 </td>

@@ -45,6 +45,9 @@ namespace MyFinances.ViewModels
 
         public ConvertedTotal Total { get; init; } = new();
 
+        /// <summary>The account new entries start on, if one is set.</summary>
+        public int? DefaultAccountId { get; init; }
+
         public bool ShowArchived { get; init; }
     }
 
@@ -53,6 +56,8 @@ namespace MyFinances.ViewModels
         public Account Account { get; init; } = default!;
 
         public decimal Balance { get; init; }
+
+        public bool IsDefault { get; init; }
 
         public decimal InThisMonth { get; init; }
 

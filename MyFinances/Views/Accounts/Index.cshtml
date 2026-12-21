@@ -61,7 +61,7 @@
 @if (Model.Active.Any())
 {
     <section class="mf-card mf-card--flush" aria-label="Accounts">
-        <partial name="_AccountTable" model="Model.Active" />
+        <partial name="_AccountTable" model="Model.Active" view-data='new ViewDataDictionary(ViewData) { ["DefaultAccountId"] = Model.DefaultAccountId }' />
     </section>
 }
 

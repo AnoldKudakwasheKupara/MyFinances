@@ -48,6 +48,7 @@ namespace MyFinances.Services
                     .OrderBy(g => g.Key)
                     .ToDictionary(g => g.Key, g => g.Sum(b => b.Balance)),
                 Total = total,
+                DefaultAccountId = settings.DefaultAccountId,
                 ShowArchived = showArchived
             };
         }
@@ -85,6 +86,7 @@ namespace MyFinances.Services
             return new AccountDetailsViewModel
             {
                 Account = account,
+                IsDefault = (await _preferences.GetAsync()).DefaultAccountId == id,
                 Balance = await _balances.BalanceAsync(id) ?? account.OpeningBalance,
                 InThisMonth = moneyIn,
                 OutThisMonth = moneyOut,
@@ -209,11 +211,43 @@ namespace MyFinances.Services
                 return ServiceResult.Missing();
 
             account.IsArchived = archived;
+
+            // An archived account cannot be the one new entries start on.
+            if (archived)
+            {
+                var settings = await _context.UserSettings.FirstOrDefaultAsync();
+
+                if (settings?.DefaultAccountId == id)
+                    settings.DefaultAccountId = null;
+            }
+
             await _context.SaveChangesAsync();
 
             return ServiceResult.Ok(archived
                 ? $"{account.Name} is archived. Its history stays in your reports."
                 : $"{account.Name} is active again.");
+        }
+
+        /// <summary>Makes this the account new entries start on, and where an entry with none chosen goes.</summary>
+        public async Task<ServiceResult> SetDefaultAsync(int id)
+        {
+            var account = await _context.Accounts.FirstOrDefaultAsync(a => a.Id == id && !a.IsAutomatic && !a.IsForGoal);
+
+            if (account == null)
+                return ServiceResult.Missing();
+
+            if (account.IsArchived)
+                return ServiceResult.Refused($"{account.Name} is archived. Restore it first to make it the default.");
+
+            var settings = await _context.UserSettings.FirstOrDefaultAsync();
+
+            if (settings == null)
+                return ServiceResult.Missing();
+
+            settings.DefaultAccountId = id;
+            await _context.SaveChangesAsync();
+
+            return ServiceResult.Ok($"{account.Name} is now your default account.");
         }
 
         /// <summary>

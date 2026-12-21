@@ -77,6 +77,20 @@ namespace MyFinances.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MakeDefault(int id)
+        {
+            var result = await _accounts.SetDefaultAsync(id);
+
+            if (!result.Found)
+                return NotFound();
+
+            TempData[result.Succeeded ? "Flash" : "FlashError"] = result.Message;
+
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Archive(int id, bool archived = true)
         {
             var result = await _accounts.SetArchivedAsync(id, archived);

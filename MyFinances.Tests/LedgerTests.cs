@@ -10,6 +10,32 @@ namespace MyFinances.Tests
     public class LedgerTests(TestDatabase database)
     {
         [Fact]
+        public async Task An_account_can_be_made_the_default_and_archiving_it_clears_that()
+        {
+            await using var me = await Person.SignUpAsync(database);
+            var bank = await me.AccountAsync("Bank", Currency.USD);
+            var cash = await me.AccountAsync("Wallet", Currency.USD);
+            var accounts = new AccountService(me.Db, me.Balances, me.Currency, me.Preferences);
+
+            Assert.True((await accounts.SetDefaultAsync(bank)).Succeeded);
+            Assert.Equal(bank, (await me.Db.UserSettings.SingleAsync()).DefaultAccountId);
+
+            // An entry with none chosen goes to the default, not the first Cash account.
+            var made = await me.Ledger.CreateAsync(new TransactionInput
+            {
+                Type = TransactionType.Income, Amount = 5, AccountId = 0,
+                CategoryId = await me.CategoryAsync("Salary"), Date = new DateOnly(2026, 3, 5), Description = "Pay"
+            });
+            Assert.True(made.Succeeded);
+            Assert.Equal(bank, (await me.Db.Transactions.SingleAsync()).AccountId);
+
+            await accounts.SetArchivedAsync(bank, true);
+            Assert.Null((await me.Db.UserSettings.AsNoTracking().SingleAsync()).DefaultAccountId);
+            Assert.False((await accounts.SetDefaultAsync(bank)).Succeeded);
+            Assert.True((await accounts.SetDefaultAsync(cash)).Succeeded);
+        }
+
+        [Fact]
         public async Task A_new_account_holds_its_opening_balance()
         {
             await using var me = await Person.SignUpAsync(database);

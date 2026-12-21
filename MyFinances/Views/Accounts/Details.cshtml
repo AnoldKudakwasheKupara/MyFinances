@@ -16,12 +16,22 @@
         {
             <span class="mf-badge mf-badge--info ms-1">Archived</span>
         }
+        @if (Model.IsDefault)
+        {
+            <span class="mf-badge mf-badge--info ms-1">Default</span>
+        }
 
     </span>
     <span class="mf-topline__spacer"></span>
     <a class="mf-btn mf-btn--primary mf-btn--sm" asp-controller="Transactions" asp-action="Create" asp-route-accountId="@account.Id"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add transaction</a>
     <a class="mf-btn mf-btn--outline mf-btn--sm" asp-controller="Transactions" asp-action="Index" asp-route-accountId="@account.Id"><i class="bi bi-list-ul" aria-hidden="true"></i> All activity</a>
     <a class="mf-btn mf-btn--outline mf-btn--sm" asp-action="Edit" asp-route-id="@account.Id"><i class="bi bi-pencil" aria-hidden="true"></i> Edit</a>
+    @if (!Model.IsDefault && !account.IsArchived)
+    {
+        <form asp-action="MakeDefault" asp-route-id="@account.Id" method="post" class="d-inline">
+            <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm"><i class="bi bi-check-circle" aria-hidden="true"></i> Make default</button>
+        </form>
+    }
     <form asp-action="Archive" asp-route-id="@account.Id" method="post" class="d-inline">
         <input type="hidden" name="archived" value="@(!account.IsArchived)" />
         <button type="submit" class="mf-btn mf-btn--outline mf-btn--sm">
