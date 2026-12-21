@@ -170,6 +170,9 @@ namespace MyFinances.ViewModels
 
         public List<Account> Accounts { get; init; } = new();
 
+        /// <summary>Entries still on the old hidden "No account", waiting to be moved to a real one.</summary>
+        public int UnassignedCount { get; init; }
+
         public List<Category> Categories { get; init; } = new();
 
         public Currency ReportingCurrency { get; init; }

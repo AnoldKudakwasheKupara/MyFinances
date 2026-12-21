@@ -26,6 +26,28 @@
 
 <partial name="_PendingTray" />
 
+@if (Model.UnassignedCount > 0 && Model.Accounts.Any(a => !a.IsArchived))
+{
+    <div class="mf-card" style="margin-bottom:16px">
+        <form method="post" asp-action="MoveUnassigned" style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end">
+            <div style="flex:1; min-width:220px">
+                <strong>@Model.UnassignedCount @(Model.UnassignedCount == 1 ? "entry has" : "entries have") no account</strong>
+                <div class="mf-help">Move them all to one account. Their balances then count in it.</div>
+            </div>
+            <div>
+                <label class="mf-field__label" for="move-account">Move to</label>
+                <select class="form-select" id="move-account" name="accountId" required>
+                    @foreach (var a in Model.Accounts.Where(a => !a.IsArchived))
+                    {
+                        <option value="@a.Id">@a.Name (@a.Currency)</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="mf-btn mf-btn--primary"><i class="bi bi-arrow-right-circle" aria-hidden="true"></i> Move them</button>
+        </form>
+    </div>
+}
+
 <div class="mf-card" style="margin-bottom:16px">
     <div>
         <form method="get" role="search" aria-label="Filter transactions">

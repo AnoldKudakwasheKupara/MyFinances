@@ -72,11 +72,56 @@ namespace MyFinances.Controllers
                 TotalOut = totals.Out,
                 Unconverted = totals.Unconverted,
                 HasAccounts = await _context.Accounts.AnyAsync(),
+                UnassignedCount = await _context.Transactions.CountAsync(t => t.Account!.IsAutomatic),
                 CounterpartyName = filter.CounterpartyId == null ? null
                     : await _context.Counterparties.Where(c => c.Id == filter.CounterpartyId).Select(c => c.Name).FirstOrDefaultAsync(),
                 Members = await _household.ListAsync(),
                 Projects = await _context.Projects.AsNoTracking().OrderBy(p => p.Status == ProjectStatus.Done).ThenBy(p => p.Name).ToListAsync()
             });
+        }
+
+        /// <summary>Moves every entry on the old hidden "No account" to one real account.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> MoveUnassigned(int accountId)
+        {
+            var account = await _context.Accounts.FirstOrDefaultAsync(a => a.Id == accountId && !a.IsAutomatic);
+
+            if (account == null || account.IsArchived)
+            {
+                TempData["FlashError"] = "Pick one of your active accounts to move them to.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var entries = await _context.Transactions.Where(t => t.Account!.IsAutomatic).ToListAsync();
+
+            if (entries.Count == 0)
+            {
+                TempData["Flash"] = "Every entry already has an account.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            // Nothing is converted, so the entries must already be in the account's currency.
+            if (entries.Any(t => t.Currency != account.Currency))
+            {
+                TempData["FlashError"] = $"{account.Name} is in {account.Currency}, but some of these entries are in another currency. Pick an account in the same currency, or move those one at a time.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            // They were recorded before the account was opened: it starts from the first of them.
+            var first = entries.Min(t => t.Date);
+
+            if (first < account.OpeningDate)
+                account.OpeningDate = first;
+
+            foreach (var t in entries)
+                t.AccountId = account.Id;
+
+            await _context.SaveChangesAsync();
+
+            TempData["Flash"] = $"Moved {entries.Count} {(entries.Count == 1 ? "entry" : "entries")} to {account.Name}.";
+
+            return RedirectToAction(nameof(Index));
         }
 
         [ShowAmounts]
