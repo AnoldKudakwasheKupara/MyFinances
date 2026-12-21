@@ -165,7 +165,23 @@ namespace MyFinances.Services
 
             DateOnly from;
 
-            if (versions.Count == 0)
+            if (request.From == PlanStart.OnDate)
+            {
+                if (request.StartDate is not { } chosen)
+                    return (ServiceResult.Refused("Pick the date the plan starts."), null);
+
+                // Cycles already running or gone keep the plan they had, so a date can start no earlier than this cycle.
+                var floor = versions.Count == 0 ? today.AddYears(-1) : PlanMath.CycleOf(versions, today).Start;
+
+                if (chosen < floor)
+                    return (ServiceResult.Refused($"The plan cannot start before {floor:d MMM yyyy}: earlier cycles keep the plan they had."), null);
+
+                if (chosen > today.AddYears(1))
+                    return (ServiceResult.Refused("Pick a start date within the next year."), null);
+
+                from = chosen;
+            }
+            else if (versions.Count == 0)
             {
                 var (start, end) = Plans.Cycle(today, payDay);
                 from = request.From == PlanStart.NextCycle ? end.AddDays(1) : start;

@@ -201,6 +201,9 @@ namespace MyFinances.Contracts
 
         public PlanStart From { get; set; } = PlanStart.ThisCycle;
 
+        /// <summary>The day the plan starts, when From is OnDate.</summary>
+        public DateOnly? StartDate { get; set; }
+
         public string? Notes { get; set; }
 
         public List<PlanIncomeRequest> Incomes { get; set; } = new();

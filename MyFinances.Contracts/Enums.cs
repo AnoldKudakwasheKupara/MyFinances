@@ -419,7 +419,10 @@ namespace MyFinances.Entities
         ThisCycle,
 
         [Display(Name = "From the next cycle")]
-        NextCycle
+        NextCycle,
+
+        [Display(Name = "From a date I choose")]
+        OnDate
     }
 
     /// <summary>Where a project stands. Only active ones are offered in quick add.</summary>

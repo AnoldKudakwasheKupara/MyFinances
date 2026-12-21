@@ -29,6 +29,9 @@ namespace MyFinances.ViewModels
 
         public PlanStart From { get; set; } = PlanStart.ThisCycle;
 
+        /// <summary>The day the plan starts, when From is a date chosen.</summary>
+        public DateOnly? StartDate { get; set; }
+
         public string? Notes { get; set; }
 
         public List<PlanIncomeForm> Incomes { get; set; } = new();
@@ -54,6 +57,7 @@ namespace MyFinances.ViewModels
             PayDay = PayDay,
             Currency = Currency,
             From = From,
+            StartDate = StartDate,
             Notes = Notes,
             Incomes = Incomes
                 .Where(i => !string.IsNullOrWhiteSpace(i.Source) || (i.ExpectedAmount ?? 0) != 0)

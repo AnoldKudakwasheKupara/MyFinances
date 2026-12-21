@@ -83,6 +83,32 @@ namespace MyFinances.Tests
         }
 
         [Fact]
+        public async Task A_plan_can_start_on_a_chosen_date_but_not_before_this_cycle()
+        {
+            await using var me = await Person.SignUpAsync(database);
+            var food = await me.CategoryAsync("Food and Groceries");
+            var march = new DateOnly(2026, 3, 10);
+
+            Assert.True((await me.Plans.SaveAsync(Simple(food, 200), march)).Result.Succeeded);
+
+            // Chosen inside this cycle: the new version starts that day, the old one stops the day before.
+            var chosen = Simple(food, 260);
+            chosen.From = PlanStart.OnDate;
+            chosen.StartDate = new DateOnly(2026, 3, 5);
+            var saved = await me.Plans.SaveAsync(chosen, march);
+            Assert.True(saved.Result.Succeeded, saved.Result.Message);
+
+            Assert.Equal(200m, (await me.Plans.MonthAsync(new DateOnly(2026, 3, 4), march)).Lines.Single().Planned);
+            Assert.Equal(260m, (await me.Plans.MonthAsync(new DateOnly(2026, 3, 6), march)).Lines.Single().Planned);
+
+            // Before this cycle began, and no date at all, are refused.
+            chosen.StartDate = new DateOnly(2026, 2, 20);
+            Assert.False((await me.Plans.SaveAsync(chosen, march)).Result.Succeeded);
+            chosen.StartDate = null;
+            Assert.False((await me.Plans.SaveAsync(chosen, march)).Result.Succeeded);
+        }
+
+        [Fact]
         public async Task Changing_the_next_cycle_leaves_this_one_and_past_cycles_as_they_were()
         {
             await using var me = await Person.SignUpAsync(database);
