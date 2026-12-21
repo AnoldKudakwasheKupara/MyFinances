@@ -513,7 +513,8 @@ namespace MyFinances.Services
                 var covered = drawnCovers.Where(c => c.LineKey == key).Sum(c => c.Amount);
                 var amount = planned + carry + moved + borrowed;
                 var spent = spentBy[line];
-                var projected = Project(line.Behaviour, amount, spent, elapsed);
+                // Money set aside in one go is not spent at a pace: a saving line stays what it planned (or what was moved, if more).
+                var projected = Project(IsSavingLine(line) ? PlanLineBehaviour.Fixed : line.Behaviour, amount, spent, elapsed);
                 var status = Status(spent, amount, line.Ceiling);
                 PlanLineStatus? projectedStatus = projected == null ? null : Status(projected.Value, amount, line.Ceiling);
                 var name = Name(line);

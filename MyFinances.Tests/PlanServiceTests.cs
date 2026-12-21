@@ -189,6 +189,8 @@ namespace MyFinances.Tests
             Assert.Equal(60m, SpentOn("Parents Groceries"));
             Assert.Equal(340m, SpentOn("Rent"));
             Assert.Equal(1000m, SpentOn("Savings"));
+            // Set aside in one go: not projected at a pace into "heading over".
+            Assert.Equal(1000m, month.Lines.Single(l => l.Name == "Savings").Projected);
             Assert.Equal(20m, month.NotInPlan!.Spent);
         }
 
