@@ -103,7 +103,21 @@ namespace MyFinances.Services
 
             var (start, normalEnd) = Plans.Cycle(date, plan.PayDay);
 
-            if (start < plan.EffectiveFrom)
+            if (plan.FirstCycleEnd is { } firstEnd && firstEnd >= plan.EffectiveFrom)
+            {
+                // A first cycle the person set: from the start of this version to the day they chose.
+                if (date <= firstEnd)
+                {
+                    start = plan.EffectiveFrom;
+                    normalEnd = firstEnd;
+                }
+                else if (start <= firstEnd)
+                {
+                    // The cycles after it follow the pay day, never overlapping it.
+                    start = firstEnd.AddDays(1);
+                }
+            }
+            else if (start < plan.EffectiveFrom)
                 start = plan.EffectiveFrom;
 
             var next = versions.FirstOrDefault(v => v.EffectiveFrom > plan.EffectiveFrom);

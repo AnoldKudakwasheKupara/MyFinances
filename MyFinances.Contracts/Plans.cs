@@ -81,7 +81,8 @@ namespace MyFinances.Contracts
         decimal GuaranteedIncome,
         decimal PlannedLines,
         decimal? PlannedSaving,
-        IReadOnlyList<string> MissingRates);
+        IReadOnlyList<string> MissingRates,
+        DateOnly? FirstCycleEnd = null);
 
     /// <summary>A version of the plan in the list: when it starts, and when it stops (the next one's start, less a day).</summary>
     public record PlanVersionResponse(int Id, string Name, DateOnly EffectiveFrom, DateOnly? EffectiveTo, bool IsCurrent, bool CanChange);
@@ -203,6 +204,9 @@ namespace MyFinances.Contracts
 
         /// <summary>The day the plan starts, when From is OnDate.</summary>
         public DateOnly? StartDate { get; set; }
+
+        /// <summary>The last day of the first cycle, to make it longer or shorter than the pay day gives. Empty: the usual end.</summary>
+        public DateOnly? FirstCycleEnd { get; set; }
 
         public string? Notes { get; set; }
 

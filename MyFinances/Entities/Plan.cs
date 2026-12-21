@@ -21,6 +21,13 @@ namespace MyFinances.Entities
         /// <summary>The day of the month a cycle starts, 1 to 28; it ends the day before the next one.</summary>
         public int PayDay { get; set; } = 1;
 
+        /// <summary>
+        /// The last day of this version's first cycle, when the person set it
+        /// (a late or early pay day makes one cycle longer or shorter). Empty:
+        /// the first cycle ends the day before the next pay day. Cycles after it follow the pay day.
+        /// </summary>
+        public DateOnly? FirstCycleEnd { get; set; }
+
         /// <summary>The currency the plan is in; spending in others is converted at each entry's own date.</summary>
         public Currency Currency { get; set; }
 

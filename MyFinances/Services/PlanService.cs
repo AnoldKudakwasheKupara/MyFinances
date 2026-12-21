@@ -192,9 +192,21 @@ namespace MyFinances.Services
                 from = request.From == PlanStart.NextCycle ? cycle.End.AddDays(1) : cycle.Start;
             }
 
+            // A custom end belongs to a plan that starts now or on a chosen day, not to the next cycle.
+            var firstEnd = request.From == PlanStart.NextCycle ? null : request.FirstCycleEnd;
+
+            if (firstEnd is { } last)
+            {
+                if (last < from)
+                    return (ServiceResult.Refused($"The cycle cannot end before it starts on {from:d MMM yyyy}."), null);
+
+                if (last > from.AddDays(92))
+                    return (ServiceResult.Refused("A cycle can run for up to about three months. Pick an earlier end date."), null);
+            }
+
             var existing = versions.FirstOrDefault(v => v.EffectiveFrom == from);
 
-            return await WriteAsync(existing?.Id, from, request);
+            return await WriteAsync(existing?.Id, from, request, firstEnd);
         }
 
         /// <summary>
@@ -214,7 +226,7 @@ namespace MyFinances.Services
             if (plan.EffectiveFrom < cycle.Start)
                 return (ServiceResult.Refused("This version has already planned past cycles, which stay as they were. Save your changes from this cycle or the next instead."), null);
 
-            return await WriteAsync(id, plan.EffectiveFrom, request);
+            return await WriteAsync(id, plan.EffectiveFrom, request, request.FirstCycleEnd is { } e && e >= plan.EffectiveFrom ? e : null);
         }
 
         /// <summary>Removes a version that has not run a cycle before this one; the one before carries on.</summary>
@@ -242,7 +254,7 @@ namespace MyFinances.Services
             return ServiceResult.Ok($"The plan starting {plan.EffectiveFrom:d MMM yyyy} was removed.");
         }
 
-        private async Task<(ServiceResult Result, int? Id)> WriteAsync(int? id, DateOnly from, PlanRequest request)
+        private async Task<(ServiceResult Result, int? Id)> WriteAsync(int? id, DateOnly from, PlanRequest request, DateOnly? firstCycleEnd = null)
         {
             var settings = await _preferences.GetAsync();
             var name = Counterparties.Clean(request.Name);
@@ -542,6 +554,7 @@ namespace MyFinances.Services
 
                     target.Name = name;
                     target.PayDay = request.PayDay;
+                    target.FirstCycleEnd = firstCycleEnd;
                     target.Currency = request.Currency ?? settings.ReportingCurrency;
                     target.Notes = notes;
 

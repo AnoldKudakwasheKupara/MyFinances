@@ -109,6 +109,39 @@ namespace MyFinances.Tests
         }
 
         [Fact]
+        public async Task A_cycle_can_start_and_end_on_chosen_days_and_the_pay_day_takes_over_after()
+        {
+            await using var me = await Person.SignUpAsync(database);
+            var food = await me.CategoryAsync("Food and Groceries");
+            var today = new DateOnly(2026, 12, 21);
+
+            // Paid on 17 December instead of the 25th; the next pay day is 25 January.
+            var request = Simple(food, 200);
+            request.PayDay = 25;
+            request.From = PlanStart.OnDate;
+            request.StartDate = new DateOnly(2026, 12, 17);
+            request.FirstCycleEnd = new DateOnly(2027, 1, 24);
+            var saved = await me.Plans.SaveAsync(request, today);
+            Assert.True(saved.Result.Succeeded, saved.Result.Message);
+
+            var now = await me.Plans.OverviewAsync(today);
+            Assert.Equal(new DateOnly(2026, 12, 17), now.CycleStart);
+            Assert.Equal(new DateOnly(2027, 1, 24), now.CycleEnd);
+            Assert.Equal(new DateOnly(2027, 1, 25), now.NextCycleStart);
+
+            // After it, cycles follow the pay day again.
+            var later = await me.Plans.OverviewAsync(new DateOnly(2027, 1, 30));
+            Assert.Equal(new DateOnly(2027, 1, 25), later.CycleStart);
+            Assert.Equal(new DateOnly(2027, 2, 24), later.CycleEnd);
+
+            // An end before the start, or months away, is refused.
+            request.FirstCycleEnd = new DateOnly(2026, 12, 10);
+            Assert.False((await me.Plans.SaveAsync(request, today)).Result.Succeeded);
+            request.FirstCycleEnd = new DateOnly(2027, 6, 1);
+            Assert.False((await me.Plans.SaveAsync(request, today)).Result.Succeeded);
+        }
+
+        [Fact]
         public async Task Changing_the_next_cycle_leaves_this_one_and_past_cycles_as_they_were()
         {
             await using var me = await Person.SignUpAsync(database);

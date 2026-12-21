@@ -124,6 +124,11 @@
                             <label class="form-check-label" for="from-date">From a date I choose</label>
                             <input class="form-control form-control-sm w-auto" type="date" name="StartDate" id="start-date" aria-label="Plan start date" min="@o.CycleStart.ToString("yyyy-MM-dd")" value="@(Model.StartDate?.ToString("yyyy-MM-dd"))" onfocus="document.getElementById('from-date').checked = true" />
                         </div>
+                        <div class="mt-3">
+                            <label class="form-label" for="first-end">This cycle ends on <span class="text-muted">(optional)</span></label>
+                            <input class="form-control w-auto" type="date" name="FirstCycleEnd" id="first-end" value="@(Model.FirstCycleEnd?.ToString("yyyy-MM-dd"))" />
+                            <div class="form-text">Paid early or late? Set the last day of this cycle, for example the day before your next pay day. Leave it empty to end on the day before the usual pay day. Later cycles follow your pay day again.</div>
+                        </div>
                         <div class="form-text">Cycles that have already ended keep the plan they had. A date inside this cycle starts the new plan that day and ends the old one the day before.</div>
                     </fieldset>
                     <input type="hidden" name="Notes" value="@Model.Notes" />

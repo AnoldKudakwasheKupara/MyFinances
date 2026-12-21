@@ -32,6 +32,9 @@ namespace MyFinances.ViewModels
         /// <summary>The day the plan starts, when From is a date chosen.</summary>
         public DateOnly? StartDate { get; set; }
 
+        /// <summary>The last day of the first cycle, when set by hand.</summary>
+        public DateOnly? FirstCycleEnd { get; set; }
+
         public string? Notes { get; set; }
 
         public List<PlanIncomeForm> Incomes { get; set; } = new();
@@ -58,6 +61,7 @@ namespace MyFinances.ViewModels
             Currency = Currency,
             From = From,
             StartDate = StartDate,
+            FirstCycleEnd = FirstCycleEnd,
             Notes = Notes,
             Incomes = Incomes
                 .Where(i => !string.IsNullOrWhiteSpace(i.Source) || (i.ExpectedAmount ?? 0) != 0)
@@ -103,6 +107,7 @@ namespace MyFinances.ViewModels
             Name = plan.Name,
             PayDay = plan.PayDay,
             Currency = plan.Currency,
+            FirstCycleEnd = plan.FirstCycleEnd,
             Notes = plan.Notes,
             Incomes = plan.Incomes.Select(i => new PlanIncomeForm
             {
